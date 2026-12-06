@@ -19,10 +19,10 @@ This log tracks genuine, reviewable work across **Beenish**, **Rida**, and **Ham
 | **Chunk 0** | *(Read-only)* | Full repo, branch, security, DB & UI audit | Beenish + Team review | Approved |
 | **Chunk 1** | `b/foundation-schema-design-system` | Hardened migrations + RLS + RPCs, SSR Supabase clients, Design System & 3 role shells, CI, unit tests | Beenish | Pushed (`430f545`) |
 | **Chunk 2** | `b/auth-and-project-setup` | Stitch v2 Design System alignment, SSR Auth (`/login`, `/signup`, callback, signout), Manager Dashboard, Projects/Sites/Milestones/Assignments CRUD & Settings | Beenish | Pushed (`844626f`) |
-| **Chunk 3** | `r/worker-evidence-geofence` | Mobile-first Worker Dashboard/Capture/History, live `getUserMedia` capture, PostGIS server geofencing, magic-byte validation, private Storage + orphan cleanup, atomic submission RPC | Rida *(prepared from Beenish's authenticated session — no forged commits)* | In Progress |
-| **Chunk 4** | `feature/duplicate-detection` | Server SHA-256 + 64-bit pHash Hamming search | Rida + Beenish | Pending |
-| **Chunk 5** | `feature/manager-review-locking` | Review Queue, Evidence Inspector, `FOR UPDATE` RPC & concurrency tests | Hamiza + Beenish | Pending |
-| **Chunk 6** | `feature/weather-penalties-notifications` | Open-Meteo adapter, penalty breakdown & decoupled email | Hamiza | Pending |
-| **Chunk 7** | `feature/client-portal-and-landing` | Read-only Client Portal & 7-section animated SaaS Landing Page | Rida + Hamiza | Pending |
-| **Chunk 8** | `chore/qa-security-visual-hardening` | Cross-role RLS/IDOR suite & desktop/mobile browser visual QA | All three | Pending |
-| **Chunk 9** | `chore/docs-and-demo-prep` | Docs, free-tier check, diff review & final demo script | All three | Pending |
+| **Chunk 3** | `r/worker-evidence-geofence` | Mobile-first Worker Dashboard/Capture/History, live `getUserMedia` capture, PostGIS server geofencing, magic-byte validation, private Storage + orphan cleanup, atomic submission RPC | Rida *(prepared from Beenish's authenticated session — no forged commits)* | Pushed (`59b0b80`) |
+| **Chunk 4** | `r/duplicate-detection` | Server-side SHA-256 exact match + `sharp` 64-bit DCT pHash (`dct64-v1`), PostgreSQL `pg_advisory_xact_lock` race-safe duplicate RPC & configurable policy controls | Rida *(prepared from Beenish's authenticated session — no forged commits)* | Ready to Push |
+| **Chunk 5** | `h/manager-review-locking` *(create only when Chunk 5 starts)* | Review Queue, Evidence Inspector, `FOR UPDATE` RPC & concurrency tests | Hamiza + Beenish | Pending |
+| **Chunk 6** | `h/weather-penalties-notifications` *(create only when Chunk 6 starts)* | Open-Meteo adapter, penalty breakdown & decoupled email | Hamiza | Pending |
+| **Chunk 7** | `h/client-portal` / `r/landing-page` *(create only when Chunk 7 starts)* | Read-only Client Portal & 7-section animated SaaS Landing Page | Rida + Hamiza | Pending |
+| **Chunk 8** | `b/qa-security-visual-hardening` *(create only when Chunk 8 starts)* | Cross-role RLS/IDOR suite & desktop/mobile browser visual QA | Beenish + Team | Pending |
+| **Chunk 9** | `b/docs-and-demo-prep` *(create only when Chunk 9 starts)* | Docs, free-tier check, diff review & final demo script | Beenish + Team | Pending |

@@ -115,6 +115,15 @@ export function ProjectWorkspaceClient({
 
   // Policy saving state
   const [policySaving, setPolicySaving] = React.useState(false);
+  const [dupScope, setDupScope] = React.useState<"project" | "global">(
+    policy?.duplicate_check_scope ?? "project"
+  );
+  const [phashThresholdInput, setPhashThresholdInput] = React.useState<string>(
+    policy?.phash_hamming_threshold !== null &&
+      policy?.phash_hamming_threshold !== undefined
+      ? String(policy.phash_hamming_threshold)
+      : ""
+  );
 
   const workers = members.filter((m) => m.role === "worker");
   const siteNameById = new Map(sites.map((s) => [s.id, s.name]));
@@ -401,6 +410,52 @@ export function ProjectWorkspaceClient({
         return;
       }
       setFeedback({ tone: "success", message: "Project policy updated." });
+      router.refresh();
+    } finally {
+      setPolicySaving(false);
+    }
+  }
+
+  async function handleSaveDuplicatePolicy(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    const trimmed = phashThresholdInput.trim();
+    const parsedThreshold = trimmed === "" ? null : Number(trimmed);
+    if (
+      parsedThreshold !== null &&
+      (!Number.isInteger(parsedThreshold) ||
+        parsedThreshold < 0 ||
+        parsedThreshold > 64)
+    ) {
+      setFeedback({
+        tone: "danger",
+        message: "pHash Hamming threshold must be blank (unconfirmed) or an integer from 0 to 64.",
+      });
+      return;
+    }
+
+    setPolicySaving(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/policies`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          duplicate_check_scope: dupScope,
+          phash_hamming_threshold: parsedThreshold,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        setFeedback({
+          tone: "danger",
+          message: json?.message ?? "Failed to update duplicate detection settings.",
+        });
+        return;
+      }
+      setFeedback({
+        tone: "success",
+        message: "Duplicate detection scope & pHash threshold saved.",
+      });
       router.refresh();
     } finally {
       setPolicySaving(false);
@@ -894,6 +949,39 @@ export function ProjectWorkspaceClient({
                 </div>
               ))}
             </div>
+
+            {/* Configurable SHA-256 & 64-bit pHash Duplicate Detection Policy */}
+            <form
+              onSubmit={handleSaveDuplicatePolicy}
+              className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-canvas p-4 md:grid-cols-3 md:items-end"
+            >
+              <Select
+                label="Duplicate Check Scope"
+                value={dupScope}
+                onChange={(e) =>
+                  setDupScope(e.target.value as "project" | "global")
+                }
+                options={[
+                  { value: "project", label: "Single Project Only (Privacy Default)" },
+                  { value: "global", label: "Global Across All Projects" },
+                ]}
+              />
+              <Input
+                label="pHash Hamming Threshold (0–64)"
+                type="number"
+                min={0}
+                max={64}
+                step={1}
+                telemetry
+                value={phashThresholdInput}
+                onChange={(e) => setPhashThresholdInput(e.target.value)}
+                placeholder="Unconfirmed (leave blank)"
+                hint="Exact SHA-256 always runs; pHash flags Needs Review once set."
+              />
+              <Button type="submit" size="md" loading={policySaving}>
+                Save Duplicate Policy
+              </Button>
+            </form>
           </section>
         )}
       </div>

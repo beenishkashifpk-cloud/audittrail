@@ -5,6 +5,7 @@ import { History } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
 import {
   CardSkeleton,
+  DuplicateStatusPill,
   EmptyState,
   LocationStatusPill,
   MilestoneStatusPill,
@@ -135,6 +136,7 @@ async function WorkerSubmissionsLoader() {
                 <div className="flex flex-wrap items-center gap-2">
                   <SystemVerificationPill status={verStatus} />
                   <LocationStatusPill status={s.location_status as LocationStatus} />
+                  <DuplicateStatusPill status={s.duplicate_status as DuplicateStatus} />
                   <MilestoneStatusPill status={revStatus} />
                 </div>
 

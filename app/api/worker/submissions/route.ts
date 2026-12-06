@@ -3,6 +3,10 @@ import { z } from "zod";
 import { apiError, apiSuccess } from "@/lib/api/response";
 import { classifyGeofenceSignal } from "@/lib/domain/geofence";
 import {
+  evaluateDuplicateSignals,
+  hammingToSimilarityPercent,
+} from "@/lib/domain/phash";
+import {
   canSubmitForMilestone,
   deriveSystemVerificationStatus,
 } from "@/lib/domain/state-machine";
@@ -16,6 +20,7 @@ import {
   ImageValidationError,
   validateUploadedImageBytes,
 } from "@/lib/server/image-validation";
+import { computeImagePhash } from "@/lib/server/phash";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -155,6 +160,18 @@ export async function POST(request: Request) {
     return apiError("IMAGE_VALIDATION_FAILED", "Failed to validate uploaded photo.", 400);
   }
 
+  // Decode image via sharp & compute canonical 64-bit DCT perceptual hash (dct64-v1)
+  let computedPhash;
+  try {
+    computedPhash = await computeImagePhash(bytes);
+  } catch {
+    return apiError(
+      "IMAGE_DECODE_FAILED",
+      "Uploaded image could not be decoded safely. Capture a fresh live photo and retry.",
+      400
+    );
+  }
+
   // Deterministic request hash for idempotency conflict detection
   const requestHash = crypto
     .createHash("sha256")
@@ -183,7 +200,47 @@ export async function POST(request: Request) {
 
   if (existingIdem) {
     if (existingIdem.request_hash === requestHash) {
-      return apiSuccess(existingIdem.response_body, existingIdem.response_status ?? 201, {
+      const stored = (existingIdem.response_body ?? {}) as Record<string, unknown>;
+      const replayedLocationStatus = (stored.location_status ?? "unavailable") as LocationStatus;
+      const replayedDupStatus = (stored.duplicate_status ?? "none") as DuplicateStatus;
+      const replayedHamming =
+        stored.duplicate_hamming_distance !== null &&
+        stored.duplicate_hamming_distance !== undefined
+          ? Number(stored.duplicate_hamming_distance)
+          : null;
+      const replayedThresholdConfigured = Boolean(stored.phash_threshold_configured);
+      const replayedExplanation =
+        replayedDupStatus === "exact_match"
+          ? "Exact cryptographic SHA-256 file match detected against an earlier submission."
+          : replayedDupStatus === "similar_match" && replayedHamming !== null
+          ? `Visually similar image flagged (${hammingToSimilarityPercent(replayedHamming)}% match, Hamming distance ${replayedHamming}). Requires human Manager review—not an automatic fraud determination.`
+          : replayedThresholdConfigured
+          ? "No exact file duplicate or visual similarity match detected within the configured scope."
+          : "No exact SHA-256 duplicate found. Perceptual similarity fingerprint stored; visual similarity threshold awaits team policy confirmation.";
+
+      const replayedData = {
+        ...stored,
+        site_radius_meters:
+          typeof stored.site_radius_meters === "number" ? stored.site_radius_meters : 0,
+        geofence_explanation:
+          typeof stored.geofence_explanation === "string"
+            ? stored.geofence_explanation
+            : "Idempotent replay returned the original server-verified receipt.",
+        phash_hex:
+          typeof stored.phash_hex === "string" ? stored.phash_hex : computedPhash.phashHex,
+        duplicate_similarity_percent:
+          replayedHamming !== null ? hammingToSimilarityPercent(replayedHamming) : null,
+        duplicate_explanation:
+          typeof stored.duplicate_explanation === "string"
+            ? stored.duplicate_explanation
+            : replayedExplanation,
+        system_verification_status: deriveSystemVerificationStatus({
+          locationStatus: replayedLocationStatus,
+          duplicateStatus: replayedDupStatus,
+        }),
+      };
+
+      return apiSuccess(replayedData, existingIdem.response_status ?? 201, {
         replayed: true,
       });
     }
@@ -225,7 +282,7 @@ export async function POST(request: Request) {
   const { data: policy } = await admin
     .from("project_policies")
     .select(
-      "max_acceptable_gps_accuracy_meters, gps_borderline_band_meters, max_resubmissions"
+      "max_acceptable_gps_accuracy_meters, gps_borderline_band_meters, max_resubmissions, phash_hamming_threshold"
     )
     .eq("project_id", milestoneRes.data.project_id)
     .maybeSingle();
@@ -337,8 +394,7 @@ export async function POST(request: Request) {
         p_distance_from_site_meters: distanceMeters,
         p_location_status: geofence.locationStatus,
         p_sha256: validatedImage.sha256,
-        // Chunk 4 will plug in 64-bit DCT pHash + duplicate_status detection here
-        p_phash: null,
+        p_phash: computedPhash.phashDecimalString,
         p_duplicate_status: "none",
         p_duplicate_match_submission_id: null,
         p_duplicate_hamming_distance: null,
@@ -362,13 +418,42 @@ export async function POST(request: Request) {
       await cleanupOrphanObject();
     }
 
+    const savedDupStatus = (rpcResult.data.duplicate_status ?? "none") as DuplicateStatus;
+    const savedHamming =
+      rpcResult.data.duplicate_hamming_distance !== null &&
+      rpcResult.data.duplicate_hamming_distance !== undefined
+        ? Number(rpcResult.data.duplicate_hamming_distance)
+        : null;
+    const configuredThreshold =
+      policy?.phash_hamming_threshold !== null &&
+      policy?.phash_hamming_threshold !== undefined
+        ? Number(policy.phash_hamming_threshold)
+        : null;
+
+    const dupSummary = evaluateDuplicateSignals({
+      exactMatchSubmissionId:
+        savedDupStatus === "exact_match"
+          ? (rpcResult.data.duplicate_match_submission_id as string | null)
+          : null,
+      closestSimilarSubmissionId:
+        savedDupStatus === "similar_match"
+          ? (rpcResult.data.duplicate_match_submission_id as string | null)
+          : null,
+      closestHammingDistance: savedHamming,
+      configuredPhashThreshold: configuredThreshold,
+    });
+
     const receiptData = {
       ...rpcResult.data,
       site_radius_meters: siteRadiusMeters,
       geofence_explanation: geofence.explanation,
+      phash_hex: computedPhash.phashHex,
+      duplicate_similarity_percent:
+        savedHamming !== null ? hammingToSimilarityPercent(savedHamming) : null,
+      duplicate_explanation: dupSummary.explanation,
       system_verification_status: deriveSystemVerificationStatus({
         locationStatus: rpcResult.data.location_status as LocationStatus,
-        duplicateStatus: rpcResult.data.duplicate_status as DuplicateStatus,
+        duplicateStatus: savedDupStatus,
       }),
     };
 

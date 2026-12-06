@@ -19,6 +19,7 @@ import {
   Alert,
   Badge,
   Button,
+  DuplicateStatusPill,
   EmptyState,
   MilestoneStatusPill,
   SystemVerificationPill,
@@ -28,6 +29,7 @@ import {
   formatCoordinates,
 } from "@/lib/domain/geofence";
 import type {
+  DuplicateStatus,
   LocationStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
@@ -69,6 +71,11 @@ interface ServerReceipt {
   site_radius_meters: number;
   gps_accuracy_meters: number | null;
   location_status: LocationStatus;
+  duplicate_status?: DuplicateStatus;
+  duplicate_hamming_distance?: number | null;
+  duplicate_similarity_percent?: number | null;
+  duplicate_explanation?: string;
+  phash_hex?: string;
   sha256: string;
   system_verification_status: SystemVerificationStatus;
   geofence_explanation: string;
@@ -443,6 +450,7 @@ export function EvidenceCaptureClient({
 
             <div className="flex flex-wrap items-center gap-2">
               <SystemVerificationPill status={receipt.system_verification_status} />
+              <DuplicateStatusPill status={receipt.duplicate_status ?? "none"} />
               <MilestoneStatusPill status="submitted" />
             </div>
 
@@ -467,6 +475,12 @@ export function EvidenceCaptureClient({
                   {receipt.sha256.slice(0, 16)}…
                 </span>
               </div>
+              {receipt.phash_hex && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-ink-secondary">64-bit pHash (dct64-v1)</span>
+                  <span className="telemetry text-ink">{receipt.phash_hex}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Server Receipt Time</span>
                 <span className="telemetry text-ink">
@@ -474,6 +488,20 @@ export function EvidenceCaptureClient({
                 </span>
               </div>
             </div>
+
+            {receipt.duplicate_explanation && (
+              <Alert
+                tone={
+                  receipt.duplicate_status === "exact_match"
+                    ? "danger"
+                    : receipt.duplicate_status === "similar_match"
+                    ? "warning"
+                    : "info"
+                }
+              >
+                {receipt.duplicate_explanation}
+              </Alert>
+            )}
 
             <p className="text-xs text-ink-secondary leading-relaxed">
               {receipt.geofence_explanation} A project manager must still review
