@@ -2,58 +2,110 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Camera,
+  ChevronDown,
   ClipboardList,
   History,
   LogOut,
+  ShieldCheck,
   User,
 } from "lucide-react";
-import { BrandLogo, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 
 export interface WorkerShellProps {
+  pageTitle?: string;
+  backHref?: string;
   userName?: string;
+  userEmail?: string;
+  authorizedRoles?: string[];
   onSignOut?: () => void;
   children: React.ReactNode;
 }
 
-const workerNav = [
-  { href: "/worker", label: "Assigned", icon: ClipboardList, exact: true },
-  { href: "/worker/capture", label: "Capture", icon: Camera },
-  { href: "/worker/submissions", label: "Submissions", icon: History },
-  { href: "/settings", label: "Profile", icon: User },
+const workerTabs = [
+  { href: "/worker", label: "Milestones", icon: ClipboardList, exact: true },
+  { href: "/worker/capture", label: "Submit", icon: Camera },
+  { href: "/worker/submissions", label: "History", icon: History },
 ];
 
 /**
- * Mobile-first field operations layout: high-contrast outdoor-readable header
- * and thumb-reachable bottom navigation on small screens.
+ * Stitch v2 Mobile-First Field Worker Shell:
+ * Sticky Deep Navy (#0F172A) top bar, authorized-role-only account menu,
+ * and sticky 44px+ touch-friendly bottom navigation dock on phones.
  */
 export function WorkerShell({
+  pageTitle = "My Milestones",
+  backHref,
   userName = "Field Worker",
+  userEmail,
+  authorizedRoles = ["Worker"],
   onSignOut,
   children,
 }: WorkerShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [accountOpen, setAccountOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
+
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
+  const initials = userName
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const handleSignOut = async () => {
+    if (onSignOut) {
+      onSignOut();
+      return;
+    }
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-canvas pb-20 md:pb-0">
-      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/worker">
-              <BrandLogo size="sm" />
-            </Link>
-            <Badge tone="warning" className="hidden sm:inline-flex">
-              Field Mode
-            </Badge>
+    <div className="flex min-h-screen flex-col bg-canvas pb-18 md:pb-0">
+      {/* Stitch v2 Deep Navy Mobile-First Header */}
+      <header className="sticky top-0 z-30 border-b border-navy-border bg-navy text-on-navy">
+        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6 md:h-16">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {backHref ? (
+              <Link
+                href={backHref}
+                aria-label="Go back"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-navy-surface"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                href="/worker"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-white"
+                aria-label="AuditTrail Worker Home"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
+            <h1 className="truncate font-headline text-base font-semibold text-on-navy">
+              {pageTitle}
+            </h1>
           </div>
 
-          <nav aria-label="Worker navigation" className="hidden items-center gap-1 md:flex">
-            {workerNav.map((item) => {
+          {/* Tablet / Desktop Inline Nav */}
+          <nav aria-label="Worker Navigation" className="hidden items-center gap-1 md:flex">
+            {workerTabs.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href, item.exact);
               return (
@@ -62,67 +114,97 @@ export function WorkerShell({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
                     active
-                      ? "bg-brand text-white"
-                      : "text-ink-secondary hover:bg-subtle hover:text-ink"
+                      ? "bg-accent text-white"
+                      : "text-on-navy-surface hover:bg-navy-surface hover:text-on-navy"
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.label}
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <span className="hidden text-xs font-medium text-ink-secondary sm:inline">
-              {userName}
-            </span>
-            {onSignOut && (
-              <button
-                type="button"
-                onClick={onSignOut}
-                aria-label="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </button>
+          {/* Authorized-Role-Only Account Menu */}
+          <div className="relative flex items-center">
+            <button
+              type="button"
+              onClick={() => setAccountOpen((prev) => !prev)}
+              aria-expanded={accountOpen}
+              aria-label="Account menu"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-on-navy hover:bg-navy-surface cursor-pointer"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-navy-border bg-navy-surface text-[11px] font-bold">
+                {initials || "FW"}
+              </span>
+              <ChevronDown className="h-4 w-4 text-on-navy-surface" aria-hidden="true" />
+            </button>
+
+            {accountOpen && (
+              <div className="absolute right-0 top-13 z-40 w-60 rounded-xl border border-border bg-surface p-3 text-ink shadow-[var(--shadow-elevated)]">
+                <div className="border-b border-border pb-2.5">
+                  <p className="truncate text-xs font-semibold text-ink">{userName}</p>
+                  {userEmail && (
+                    <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
+                  )}
+                  <p className="mt-1 text-[11px] font-medium text-accent">
+                    Assigned Role(s): {authorizedRoles.join(", ")}
+                  </p>
+                </div>
+                <div className="mt-2 flex flex-col gap-1">
+                  <Link
+                    href="/settings"
+                    onClick={() => setAccountOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  >
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    Profile &amp; Settings
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    {signingOut ? "Signing out..." : "Sign Out"}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 sm:px-6 sm:py-6">
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Sticky 3-Tab Mobile Bottom Dock (Stitch v2, 44px+ touch targets) */}
       <nav
-        aria-label="Mobile field navigation"
-        className="fixed right-0 bottom-0 left-0 z-40 border-t border-border bg-surface/95 backdrop-blur-sm md:hidden"
+        aria-label="Mobile Field Navigation"
+        className="fixed right-0 bottom-0 left-0 z-30 grid h-16 grid-cols-3 border-t border-border bg-surface md:hidden"
       >
-        <div className="grid grid-cols-4">
-          {workerNav.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex min-h-15 flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-semibold transition-colors",
-                  active ? "text-accent" : "text-ink-muted hover:text-ink"
-                )}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+        {workerTabs.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.href, item.exact);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors",
+                active ? "text-accent" : "text-ink-secondary hover:text-ink"
+              )}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );
