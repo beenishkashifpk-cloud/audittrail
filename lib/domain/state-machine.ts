@@ -1,4 +1,36 @@
-import type { MilestoneStatus, ProjectPolicy } from "./types";
+import type {
+  DuplicateStatus,
+  LocationStatus,
+  MilestoneStatus,
+  ProjectPolicy,
+  SystemVerificationStatus,
+} from "./types";
+
+/**
+ * Strictly separates automated system verification from human manager approval:
+ * - Exact SHA-256 duplicates or out-of-radius GPS => "failed"
+ * - Perceptual visual similarity or borderline/low-accuracy/unavailable GPS => "needs_review"
+ * - Inside geofence + no reuse flags => "passed" (NEVER auto-approves the milestone!)
+ */
+export function deriveSystemVerificationStatus(params: {
+  locationStatus: LocationStatus;
+  duplicateStatus: DuplicateStatus;
+}): SystemVerificationStatus {
+  const { locationStatus, duplicateStatus } = params;
+  if (duplicateStatus === "exact_match" || locationStatus === "outside") {
+    return "failed";
+  }
+  if (
+    duplicateStatus === "similar_match" ||
+    locationStatus === "borderline" ||
+    locationStatus === "poor_accuracy" ||
+    locationStatus === "unavailable" ||
+    locationStatus === "manual_review"
+  ) {
+    return "needs_review";
+  }
+  return "passed";
+}
 
 const ALLOWED_TRANSITIONS: Record<MilestoneStatus, readonly MilestoneStatus[]> = {
   pending: ["submitted"],

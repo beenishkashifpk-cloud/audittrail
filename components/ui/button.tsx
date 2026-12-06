@@ -11,6 +11,27 @@ export type ButtonVariant =
 
 export type ButtonSize = "sm" | "md" | "lg" | "field";
 
+// Stitch v2: precision cobalt (#1E40AF -> #00288E) for primary interactive actions
+const variantClasses: Record<ButtonVariant, string> = {
+  primary:
+    "bg-accent text-white hover:bg-accent-hover border border-accent shadow-xs",
+  accent:
+    "bg-navy text-on-navy hover:bg-navy-surface border border-navy shadow-xs",
+  secondary:
+    "bg-surface text-ink hover:bg-subtle border border-border shadow-xs",
+  ghost:
+    "bg-transparent text-ink-secondary hover:bg-subtle hover:text-ink border border-transparent",
+  danger:
+    "bg-danger text-white hover:bg-[#93000a] border border-danger shadow-xs",
+};
+
+const sizeClasses: Record<ButtonSize, string> = {
+  sm: "h-8 px-3 text-xs gap-1.5 rounded-md",
+  md: "h-10 px-4 text-sm gap-2 rounded-lg",
+  lg: "h-11 px-5 text-sm gap-2 rounded-lg",
+  field: "min-h-12 px-5 py-3 text-base gap-2.5 rounded-xl",
+};
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -18,27 +39,6 @@ export interface ButtonProps
   loading?: boolean;
   fullWidth?: boolean;
 }
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    "bg-brand text-white hover:bg-brand-hover border border-brand shadow-xs",
-  accent:
-    "bg-accent text-white hover:bg-accent-hover border border-accent shadow-xs",
-  secondary:
-    "bg-surface text-ink hover:bg-subtle border border-border-strong shadow-xs",
-  ghost:
-    "bg-transparent text-ink-secondary hover:bg-subtle hover:text-ink border border-transparent",
-  danger:
-    "bg-danger text-white hover:bg-[#9f1239] border border-danger shadow-xs",
-};
-
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5 rounded-md",
-  md: "h-10 px-4 text-sm gap-2 rounded-lg",
-  lg: "h-11 px-5 text-sm gap-2 rounded-lg",
-  // Outdoor mobile-first field tap target (>= 48px)
-  field: "min-h-12 px-5 py-3 text-base gap-2.5 rounded-xl",
-};
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(
@@ -64,7 +64,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={loading || undefined}
         className={cn(
-          "inline-flex items-center justify-center font-medium transition-colors duration-150 cursor-pointer",
+          "inline-flex items-center justify-center font-semibold transition-colors duration-120 ease-out cursor-pointer",
           "disabled:opacity-55 disabled:cursor-not-allowed",
           variantClasses[variant],
           sizeClasses[size],

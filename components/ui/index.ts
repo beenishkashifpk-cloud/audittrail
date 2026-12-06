@@ -7,3 +7,4 @@ export * from "./feedback";
 export * from "./metric-card";
 export * from "./modal";
 export * from "./data-table";
+export * from "./unauthorized-state";

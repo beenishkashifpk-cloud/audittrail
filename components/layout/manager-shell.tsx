@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CheckSquare,
+  ChevronDown,
   CloudRain,
   FolderKanban,
   LayoutDashboard,
@@ -13,134 +14,154 @@ import {
   Settings,
   X,
 } from "lucide-react";
-import { BrandLogo, Badge } from "@/components/ui";
+import { BrandLogo } from "@/components/ui";
 import { cn } from "@/lib/utils/cn";
 
 export interface ManagerShellProps {
+  pageTitle?: string;
   userName?: string;
   userEmail?: string;
+  authorizedRoles?: string[];
   pendingReviewCount?: number;
+  headerAction?: React.ReactNode;
   onSignOut?: () => void;
   children: React.ReactNode;
 }
 
 const navItems = [
-  { href: "/manager", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/manager", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/manager/projects", label: "Projects & Sites", icon: FolderKanban },
-  { href: "/manager/reviews", label: "Review Queue", icon: CheckSquare },
+  { href: "/manager/reviews", label: "Evidence Review", icon: CheckSquare },
   { href: "/manager/penalties", label: "Weather & Penalties", icon: CloudRain },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/settings", label: "Account & Settings", icon: Settings },
 ];
 
+/**
+ * Stitch v2 Manager Command Center layout:
+ * Persistent 256px Deep Navy (#0F172A) left sidebar with precision cobalt active pills,
+ * responsive mobile drawer (< 1024px), and authorized-role-only Account menu.
+ */
 export function ManagerShell({
+  pageTitle = "Manager Dashboard",
   userName = "Project Manager",
   userEmail,
+  authorizedRoles = ["Manager"],
   pendingReviewCount = 0,
+  headerAction,
   onSignOut,
   children,
 }: ManagerShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [accountOpen, setAccountOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
+  const handleSignOut = async () => {
+    if (onSignOut) {
+      onSignOut();
+      return;
+    }
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const initials = userName
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between border-b border-border px-5">
-        <Link href="/manager" onClick={() => setMobileOpen(false)}>
-          <BrandLogo size="sm" showSubtitle />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation menu"
-          className="rounded-lg p-1.5 text-ink-muted hover:bg-subtle lg:hidden"
-        >
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="px-4 pt-4 pb-2">
-        <Badge tone="info" className="w-full justify-center py-1">
-          Manager Workspace
-        </Badge>
-      </div>
-
-      <nav aria-label="Manager navigation" className="flex-1 space-y-1 px-3 py-2">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href, item.exact);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-brand text-white shadow-xs"
-                  : "text-ink-secondary hover:bg-subtle hover:text-ink"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {item.label}
-              </span>
-              {item.href === "/manager/reviews" && pendingReviewCount > 0 && (
-                <span
-                  className={cn(
-                    "telemetry rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    active
-                      ? "bg-accent text-white"
-                      : "bg-accent-soft text-accent"
-                  )}
-                >
-                  {pendingReviewCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-border p-4">
-        <div className="mb-3 truncate">
-          <p className="truncate text-sm font-semibold text-ink">{userName}</p>
-          {userEmail && (
-            <p className="truncate text-xs text-ink-muted">{userEmail}</p>
-          )}
-        </div>
-        {onSignOut && (
+    <div className="flex h-full flex-col justify-between bg-navy text-on-navy">
+      <div className="flex flex-col gap-6 p-5">
+        <div className="flex items-center justify-between">
+          <Link href="/manager" onClick={() => setMobileOpen(false)}>
+            <BrandLogo size="md" tone="dark" />
+          </Link>
           <button
             type="button"
-            onClick={onSignOut}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink transition-colors cursor-pointer"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation menu"
+            className="rounded-lg p-1.5 text-on-navy-surface hover:bg-navy-surface lg:hidden cursor-pointer"
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign Out
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
-        )}
+        </div>
+
+        <nav aria-label="Manager Navigation" className="flex flex-col gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href, item.exact);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-120",
+                  active
+                    ? "bg-accent font-semibold text-white"
+                    : "font-medium text-on-navy-surface hover:bg-navy-surface hover:text-on-navy"
+                )}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </span>
+                {item.href === "/manager/reviews" && pendingReviewCount > 0 && (
+                  <span className="telemetry rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-ink)]">
+                    {pendingReviewCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="border-t border-navy-border p-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-surface text-xs font-semibold text-on-navy border border-navy-border">
+            {initials || "AT"}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-on-navy">{userName}</p>
+            <p className="truncate text-[11px] text-on-navy-surface/80">
+              {userEmail ?? authorizedRoles.join(" · ")}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-canvas">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-surface lg:block">
+      {/* Persistent 256px Deep Navy Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r border-navy-border bg-navy lg:flex lg:flex-col">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 flex bg-brand/50 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-50 flex bg-navy/60 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileOpen(false)}
         >
           <aside
-            className="h-full w-72 bg-surface shadow-xl"
+            className="h-full w-72 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {sidebarContent}
@@ -148,22 +169,76 @@ export function ManagerShell({
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur-sm lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation menu"
-            className="rounded-lg p-2 text-ink hover:bg-subtle"
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <BrandLogo size="sm" />
-          <div className="w-9" aria-hidden="true" />
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation menu"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:bg-subtle lg:hidden cursor-pointer"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <h1 className="truncate font-headline text-lg font-semibold tracking-tight text-ink sm:text-[22px]">
+              {pageTitle}
+            </h1>
+          </div>
+
+          <div className="relative flex items-center gap-2.5 shrink-0">
+            {headerAction}
+
+            <button
+              type="button"
+              onClick={() => setAccountOpen((prev) => !prev)}
+              aria-expanded={accountOpen}
+              aria-label="Account menu"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-on-navy">
+                {initials || "AT"}
+              </span>
+              <span className="hidden sm:inline max-w-28 truncate">{userName}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+            </button>
+
+            {accountOpen && (
+              <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-border bg-surface p-3 shadow-[var(--shadow-elevated)]">
+                <div className="border-b border-border pb-2.5">
+                  <p className="truncate text-xs font-semibold text-ink">{userName}</p>
+                  {userEmail && (
+                    <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
+                  )}
+                  <p className="mt-1 text-[11px] font-medium text-accent">
+                    Authorized Role(s): {authorizedRoles.join(", ")}
+                  </p>
+                </div>
+                <div className="mt-2 flex flex-col gap-1">
+                  <Link
+                    href="/settings"
+                    onClick={() => setAccountOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                  >
+                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                    Profile &amp; Settings
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={handleSignOut}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    {signingOut ? "Signing out..." : "Sign Out"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
           {children}
         </main>
       </div>

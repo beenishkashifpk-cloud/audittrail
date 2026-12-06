@@ -38,6 +38,65 @@ export const createProjectSchema = z.object({
     .nullable(),
 });
 
+export const updateProjectSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  code: z.string().trim().max(32).optional().nullable(),
+  description: z.string().trim().max(1000).optional().nullable(),
+  status: z.enum(["active", "completed", "archived"]).optional(),
+});
+
+export const addProjectMemberSchema = z.object({
+  email: z.string().trim().email("Enter the user's registered email address."),
+  role: z.enum(["manager", "worker", "client"]),
+});
+
+export const updateProjectPolicySchema = z.object({
+  penalty_enforcement_enabled: z.boolean().optional(),
+  penalty_currency: z.string().trim().min(1).max(10).nullable().optional(),
+  penalty_rate_per_day: z.number().min(0).max(1_000_000).nullable().optional(),
+  penalty_max_cap: z.number().min(0).max(100_000_000).nullable().optional(),
+  penalty_binding: z.boolean().optional(),
+  rain_weather_variable: z
+    .enum(["precipitation_sum", "rain_sum"])
+    .nullable()
+    .optional(),
+  rain_threshold_mm: z.number().min(0).max(1000).nullable().optional(),
+  weather_archive_lag_policy: z
+    .enum(["manual_review", "provisional_forecast"])
+    .optional(),
+  deadline_day_mode: z
+    .enum(["calendar_days", "working_days"])
+    .nullable()
+    .optional(),
+  grace_period_hours: z.number().int().min(0).max(720).nullable().optional(),
+  resubmission_clock_policy: z
+    .enum(["first_submission", "final_approved_submission"])
+    .nullable()
+    .optional(),
+  max_resubmissions: z.number().int().min(0).max(50).nullable().optional(),
+  max_photos_per_submission: z.number().int().min(1).max(10).optional(),
+  default_site_radius_meters: z.number().positive().max(50000).nullable().optional(),
+  max_acceptable_gps_accuracy_meters: z
+    .number()
+    .positive()
+    .max(5000)
+    .nullable()
+    .optional(),
+  gps_borderline_band_meters: z.number().min(0).max(5000).nullable().optional(),
+  duplicate_check_scope: z.enum(["project", "global"]).optional(),
+  phash_hamming_threshold: z.number().int().min(0).max(64).nullable().optional(),
+  allow_manager_self_approval: z.boolean().optional(),
+  client_can_view_gps: z.boolean().optional(),
+  client_can_view_duplicate_flags: z.boolean().optional(),
+  client_can_view_penalties: z.boolean().optional(),
+  client_can_comment: z.boolean().optional(),
+  retention_days: z.number().int().positive().max(3650).nullable().optional(),
+});
+
+export const assignWorkerSchema = z.object({
+  workerId: z.string().uuid("Invalid worker user ID."),
+});
+
 export const createSiteSchema = z.object({
   projectId: z.string().uuid("Invalid project ID."),
   name: z.string().trim().min(2, "Site name must be at least 2 characters.").max(120),

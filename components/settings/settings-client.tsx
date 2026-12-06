@@ -1,0 +1,205 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LogOut, ShieldCheck } from "lucide-react";
+import {
+  Alert,
+  Badge,
+  BrandLogo,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+} from "@/components/ui";
+import type { ProjectRole } from "@/lib/domain/types";
+
+export interface SettingsClientProps {
+  initialFullName: string;
+  email: string;
+  accountRole: string;
+  memberships: Array<{
+    projectId: string;
+    projectName: string;
+    role: ProjectRole;
+  }>;
+  defaultWorkspace: string;
+}
+
+export function SettingsClient({
+  initialFullName,
+  email,
+  accountRole,
+  memberships,
+  defaultWorkspace,
+}: SettingsClientProps) {
+  const router = useRouter();
+  const [fullName, setFullName] = React.useState(initialFullName);
+  const [saving, setSaving] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
+  const [status, setStatus] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setStatus(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: fullName.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        setStatus({
+          tone: "danger",
+          message: json?.message ?? "Unable to update profile.",
+        });
+        return;
+      }
+      setStatus({ tone: "success", message: "Profile display name updated." });
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+          <Link href={defaultWorkspace}>
+            <BrandLogo size="sm" />
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href={defaultWorkspace}
+              className="text-xs font-semibold text-accent hover:underline"
+            >
+              Return to Workspace
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={signingOut}
+              onClick={handleSignOut}
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <div>
+          <h1 className="font-headline text-2xl font-semibold text-ink">
+            Account &amp; Authorized Access
+          </h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Manage your display name and review your project-scoped permissions.
+          </p>
+        </div>
+
+        {status && <Alert tone={status.tone}>{status.message}</Alert>}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Profile Details</CardTitle>
+            <CardDescription>
+              Email and system privilege attributes are locked server-side to
+              prevent role tampering.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSave} className="max-w-md space-y-4">
+              <Input
+                label="Display Name"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <Input
+                label="Registered Email"
+                value={email}
+                disabled
+                hint="Managed via Supabase Auth."
+              />
+              <div className="flex items-center gap-2 text-xs text-ink-secondary">
+                <ShieldCheck className="h-4 w-4 text-verified" aria-hidden="true" />
+                <span>
+                  System account scope:{" "}
+                  <strong className="text-ink">{accountRole}</strong>
+                </span>
+              </div>
+              <Button type="submit" loading={saving}>
+                Save Changes
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Authorized Project Memberships</CardTitle>
+            <CardDescription>
+              Roles apply strictly per project and are provisioned by project
+              managers.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {memberships.length === 0 ? (
+              <p className="text-sm text-ink-secondary">
+                You are not assigned to any projects yet. Create your own
+                project in the Manager workspace or wait for a Manager to add
+                your email.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {memberships.map((m) => (
+                  <li
+                    key={`${m.projectId}-${m.role}`}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <span className="text-sm font-semibold text-ink">
+                      {m.projectName}
+                    </span>
+                    <Badge
+                      tone={
+                        m.role === "manager"
+                          ? "info"
+                          : m.role === "worker"
+                          ? "warning"
+                          : "verified"
+                      }
+                    >
+                      {m.role}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}

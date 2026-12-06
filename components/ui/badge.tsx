@@ -7,26 +7,28 @@ import {
   MapPin,
   MapPinOff,
   ShieldAlert,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import type {
   DuplicateStatus,
   LocationStatus,
   MilestoneStatus,
+  SystemVerificationStatus,
 } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
 
 export type BadgeTone = "neutral" | "verified" | "warning" | "danger" | "info";
 
 const toneClasses: Record<BadgeTone, string> = {
-  neutral: "bg-subtle text-ink-secondary border-border-strong",
+  neutral: "bg-subtle text-ink-secondary border-border",
   verified:
-    "bg-[var(--status-verified-bg)] text-[var(--status-verified)] border-[var(--status-verified-border)]",
+    "bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)] border-[var(--status-verified-border)]",
   warning:
-    "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border-[var(--status-warning-border)]",
+    "bg-[var(--status-warning-bg)] text-[var(--status-warning-ink)] border-[var(--status-warning-border)]",
   danger:
-    "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border-[var(--status-danger-border)]",
-  info: "bg-[var(--status-info-bg)] text-[var(--status-info)] border-[var(--status-info-border)]",
+    "bg-[var(--status-danger-bg)] text-[var(--status-danger-ink)] border-[var(--status-danger-border)]",
+  info: "bg-[var(--status-info-bg)] text-[var(--status-info-ink)] border-[var(--status-info-border)]",
 };
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -42,7 +44,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
         toneClasses[tone],
         className
       )}
@@ -51,6 +53,50 @@ export function Badge({
       {children}
     </span>
   );
+}
+
+/**
+ * Automated system verification badge — strictly separate from human Manager Review!
+ */
+export function SystemVerificationPill({
+  status,
+  detail,
+}: {
+  status: SystemVerificationStatus;
+  detail?: string;
+}) {
+  const suffix = detail ? ` · ${detail}` : "";
+  switch (status) {
+    case "passed":
+      return (
+        <Badge tone="verified">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Passed{suffix}
+        </Badge>
+      );
+    case "failed":
+      return (
+        <Badge tone="danger">
+          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Failed{suffix}
+        </Badge>
+      );
+    case "needs_review":
+      return (
+        <Badge tone="warning">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          Needs Review{suffix}
+        </Badge>
+      );
+    case "pending":
+    default:
+      return (
+        <Badge tone="neutral">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          Pending{suffix}
+        </Badge>
+      );
+  }
 }
 
 export function MilestoneStatusPill({ status }: { status: MilestoneStatus }) {
@@ -64,7 +110,7 @@ export function MilestoneStatusPill({ status }: { status: MilestoneStatus }) {
       );
     case "submitted":
       return (
-        <Badge tone="info">
+        <Badge tone="warning">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
           Pending Review
         </Badge>
@@ -93,7 +139,7 @@ export function LocationStatusPill({ status }: { status: LocationStatus }) {
       return (
         <Badge tone="verified">
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          Inside Geofence
+          Inside Radius
         </Badge>
       );
     case "borderline":
@@ -135,14 +181,14 @@ export function DuplicateStatusPill({ status }: { status: DuplicateStatus }) {
       return (
         <Badge tone="danger">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Exact File Match Flag
+          Exact SHA-256 Match
         </Badge>
       );
     case "similar_match":
       return (
         <Badge tone="warning">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Visual Similarity Flag
+          Visually Similar (Review)
         </Badge>
       );
     case "none":

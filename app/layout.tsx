@@ -1,16 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Instrument_Sans,
+  Red_Hat_Mono,
+  Red_Hat_Text,
+} from "next/font/google";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta",
+const redHatText = Red_Hat_Text({
+  variable: "--font-red-hat-text",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
+const instrumentSans = Instrument_Sans({
+  variable: "--font-instrument-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const redHatMono = Red_Hat_Mono({
+  variable: "--font-red-hat-mono",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
@@ -20,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s | AuditTrail",
   },
   description:
-    "Role-based site evidence verification with live camera capture, PostGIS geofencing, SHA-256 and perceptual duplicate checks, transaction-safe manager review, and weather-aware penalty tracking.",
+    "High-trust milestone evidence verification with live camera capture, PostGIS geofencing, SHA-256 and perceptual similarity flags, transaction-safe manager review, and weather-aware penalty tracking.",
 };
 
 export const viewport: Viewport = {
@@ -33,9 +46,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${redHatText.variable} ${instrumentSans.variable} ${redHatMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-canvas text-ink">
+      <body className="min-h-full flex flex-col bg-canvas text-ink font-sans">
         {children}
       </body>
     </html>

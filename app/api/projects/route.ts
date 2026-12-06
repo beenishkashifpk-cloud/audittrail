@@ -1,0 +1,119 @@
+import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import { createProjectSchema } from "@/lib/domain/schemas";
+import { getAuthenticatedContext } from "@/lib/server/auth";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) {
+    return apiError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: memberships, error: memErr } = await supabase
+    .from("project_members")
+    .select("project_id, role")
+    .eq("user_id", ctx.userId);
+
+  if (memErr) {
+    return apiError("QUERY_FAILED", memErr.message, 500);
+  }
+
+  if (!memberships || memberships.length === 0) {
+    return apiSuccess([]);
+  }
+
+  const projectIds = memberships.map((m) => m.project_id);
+  const roleByProject = new Map(
+    memberships.map((m) => [m.project_id as string, m.role as string])
+  );
+
+  const [projectsRes, sitesRes, milestonesRes] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, code, description, status, created_by, created_at, updated_at")
+      .in("id", projectIds)
+      .order("created_at", { ascending: false }),
+    supabase.from("sites").select("id, project_id").in("project_id", projectIds),
+    supabase
+      .from("milestones")
+      .select("id, project_id, status")
+      .in("project_id", projectIds),
+  ]);
+
+  if (projectsRes.error) {
+    return apiError("QUERY_FAILED", projectsRes.error.message, 500);
+  }
+
+  const siteCount = new Map<string, number>();
+  for (const s of sitesRes.data ?? []) {
+    siteCount.set(s.project_id, (siteCount.get(s.project_id) ?? 0) + 1);
+  }
+
+  const milestoneStats = new Map<
+    string,
+    { total: number; approved: number; submitted: number; rejected: number; pending: number }
+  >();
+  for (const m of milestonesRes.data ?? []) {
+    const stat = milestoneStats.get(m.project_id) ?? {
+      total: 0,
+      approved: 0,
+      submitted: 0,
+      rejected: 0,
+      pending: 0,
+    };
+    stat.total += 1;
+    if (m.status === "approved") stat.approved += 1;
+    else if (m.status === "submitted") stat.submitted += 1;
+    else if (m.status === "rejected") stat.rejected += 1;
+    else stat.pending += 1;
+    milestoneStats.set(m.project_id, stat);
+  }
+
+  const enriched = (projectsRes.data ?? []).map((p) => ({
+    ...p,
+    myRole: roleByProject.get(p.id) ?? "client",
+    siteCount: siteCount.get(p.id) ?? 0,
+    milestones: milestoneStats.get(p.id) ?? {
+      total: 0,
+      approved: 0,
+      submitted: 0,
+      rejected: 0,
+      pending: 0,
+    },
+  }));
+
+  return apiSuccess(enriched);
+}
+
+export async function POST(request: Request) {
+  const ctx = await getAuthenticatedContext();
+  if (!ctx) {
+    return apiError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError("INVALID_JSON", "Request body must be valid JSON.", 400);
+  }
+
+  const parsed = createProjectSchema.safeParse(body);
+  if (!parsed.success) {
+    return apiValidationError(parsed.error);
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("create_project_with_owner", {
+    p_name: parsed.data.name,
+    p_code: parsed.data.code ?? null,
+    p_description: parsed.data.description ?? null,
+  });
+
+  if (error) {
+    return apiError("PROJECT_CREATE_FAILED", error.message, 400);
+  }
+
+  return apiSuccess(data, 201);
+}

@@ -10,6 +10,11 @@ export type LocationStatus =
   | "unavailable"
   | "manual_review";
 export type DuplicateStatus = "none" | "exact_match" | "similar_match";
+export type SystemVerificationStatus =
+  | "pending"
+  | "passed"
+  | "failed"
+  | "needs_review";
 export type SubmissionReviewStatus =
   | "pending_review"
   | "approved"
