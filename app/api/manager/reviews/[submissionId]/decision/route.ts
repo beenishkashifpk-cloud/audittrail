@@ -1,6 +1,7 @@
 import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
 import { submissionDecisionSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext } from "@/lib/server/auth";
+import { dispatchReviewDecisionNotifications } from "@/lib/server/notifications";
 import { submitManagerReviewDecision } from "@/lib/server/reviews";
 
 export async function POST(
@@ -41,6 +42,15 @@ export async function POST(
       outcome.status,
       outcome.details
     );
+  }
+
+  if (!outcome.replayed) {
+    await dispatchReviewDecisionNotifications({
+      submissionId,
+      milestoneId: outcome.data.milestone_id,
+      decision: parsed.data.decision,
+      reason: parsed.data.reason,
+    });
   }
 
   return apiSuccess(outcome.data, outcome.status, {

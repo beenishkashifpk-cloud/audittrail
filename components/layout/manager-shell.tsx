@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils/cn";
 
 export interface ManagerShellProps {
@@ -188,6 +189,7 @@ export function ManagerShell({
 
           <div className="relative flex items-center gap-2.5 shrink-0">
             {headerAction}
+            <NotificationBell tone="light" />
 
             <button
               type="button"

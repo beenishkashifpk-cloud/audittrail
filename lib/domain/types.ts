@@ -33,6 +33,82 @@ export type NotificationDeliveryStatus =
   | "failed"
   | "skipped_demo";
 
+export type WeatherDataSource =
+  | "era5_archive"
+  | "forecast_past_days"
+  | "unavailable";
+
+export type WeatherFetchStatus = "success" | "pending_archive" | "failed";
+
+export interface WeatherRecord {
+  id: string;
+  site_id: string;
+  local_date: string;
+  timezone: string;
+  provider: string;
+  data_source: WeatherDataSource;
+  weather_variable: string | null;
+  rainfall_mm: number | null;
+  fetch_status: WeatherFetchStatus;
+  raw_metadata: Record<string, unknown>;
+  fetched_at: string;
+}
+
+export interface PenaltyDayBreakdown {
+  localDate: string;
+  dayStatus:
+    | "chargeable"
+    | "rain_exempt"
+    | "manual_review"
+    | "review_wait_excluded";
+  rainfallMm: number | null;
+  thresholdMm: number | null;
+  weatherVariable: "precipitation_sum" | "rain_sum" | null;
+  dataSource: WeatherDataSource | null;
+  fetchStatus: WeatherFetchStatus | null;
+  reason: string;
+}
+
+export interface PenaltyAssessment {
+  id: string;
+  project_id: string;
+  milestone_id: string;
+  enforcement_enabled: boolean;
+  status: PenaltyAssessmentStatus;
+  total_late_days: number;
+  rain_exempt_days: number;
+  manual_review_days: number;
+  chargeable_days: number;
+  rate_per_day_snapshot: number | null;
+  currency_snapshot: string | null;
+  computed_amount: number | null;
+  override_amount: number | null;
+  override_reason: string | null;
+  overridden_by: string | null;
+  overridden_at: string | null;
+  breakdown: PenaltyDayBreakdown[];
+  calculated_at: string;
+  updated_at: string;
+}
+
+export interface NotificationRecord {
+  id: string;
+  project_id: string;
+  milestone_id: string | null;
+  event_type: string;
+  recipient_user_id: string | null;
+  recipient_email: string;
+  subject: string;
+  payload: Record<string, unknown>;
+  delivery_status: NotificationDeliveryStatus;
+  attempt_count: number;
+  provider_message_id: string | null;
+  last_error: string | null;
+  last_attempt_at: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
 export interface Profile {
   id: string;
   full_name: string;

@@ -1,0 +1,758 @@
+import "server-only";
+
+import crypto from "node:crypto";
+import { z } from "zod";
+import {
+  calculateMilestonePenalty,
+  computeCandidateLateDates,
+  type SubmissionAttemptWindow,
+  type WeatherDayInput,
+} from "@/lib/domain/penalties";
+import type {
+  MilestoneStatus,
+  NotificationRecord,
+  PenaltyAssessment,
+  PenaltyDayBreakdown,
+  ProjectPolicy,
+  SubmissionReviewStatus,
+  WeatherRecord,
+} from "@/lib/domain/types";
+import {
+  getUserProjectMemberships,
+  verifyProjectRole,
+} from "@/lib/server/auth";
+import { queueAndAttemptNotification } from "@/lib/server/notifications";
+import { checkRateLimit } from "@/lib/server/rate-limit";
+import { ensureSiteWeatherForDates } from "@/lib/server/weather";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export interface PenaltyOverviewItem {
+  assessment: PenaltyAssessment | null;
+  projectId: string;
+  projectName: string;
+  milestoneId: string;
+  milestoneTitle: string;
+  milestoneDueAt: string;
+  milestoneStatus: MilestoneStatus;
+  siteId: string;
+  siteName: string;
+  siteTimezone: string;
+  overriddenByName: string | null;
+  policyConfigured: boolean;
+  missingPolicyFields: string[];
+}
+
+export interface PenaltyHistoryRow {
+  id: string;
+  assessmentId: string;
+  milestoneTitle: string;
+  eventType: string;
+  previousStatus: string | null;
+  newStatus: string;
+  previousAmount: number | null;
+  newAmount: number | null;
+  actorName: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface ManagerPenaltiesOverview {
+  projects: Array<{ id: string; name: string; code: string | null; policy: ProjectPolicy }>;
+  items: PenaltyOverviewItem[];
+  weatherRecords: Array<WeatherRecord & { siteName: string }>;
+  history: PenaltyHistoryRow[];
+  notifications: NotificationRecord[];
+  counts: {
+    evaluatedMilestones: number;
+    disabledUnconfirmed: number;
+    manualReviewRequired: number;
+    overridden: number;
+    totalRainExemptDays: number;
+    failedEmails: number;
+  };
+}
+
+export async function getManagerPenaltiesOverview(
+  userId: string,
+  filterProjectId?: string
+): Promise<
+  | { ok: true; data: ManagerPenaltiesOverview }
+  | { ok: false; status: 403 | 500; code: string; message: string }
+> {
+  const memberships = await getUserProjectMemberships(userId);
+  const managerProjectIds = memberships
+    .filter((m) => m.role === "manager")
+    .map((m) => m.project_id);
+
+  if (memberships.length > 0 && managerProjectIds.length === 0) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Only authorized project managers can manage weather exemptions and penalties.",
+    };
+  }
+
+  if (filterProjectId && !managerProjectIds.includes(filterProjectId)) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN_PROJECT",
+      message: "You are not authorized to inspect penalties for that project.",
+    };
+  }
+
+  if (managerProjectIds.length === 0) {
+    return {
+      ok: true,
+      data: {
+        projects: [],
+        items: [],
+        weatherRecords: [],
+        history: [],
+        notifications: [],
+        counts: {
+          evaluatedMilestones: 0,
+          disabledUnconfirmed: 0,
+          manualReviewRequired: 0,
+          overridden: 0,
+          totalRainExemptDays: 0,
+          failedEmails: 0,
+        },
+      },
+    };
+  }
+
+  const targetProjectIds = filterProjectId ? [filterProjectId] : managerProjectIds;
+  const supabase = await createServerSupabaseClient();
+
+  const [
+    projectsRes,
+    policiesRes,
+    sitesRes,
+    milestonesRes,
+    assessmentsRes,
+    historyRes,
+    notificationsRes,
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, code")
+      .in("id", managerProjectIds)
+      .order("name", { ascending: true }),
+    supabase.from("project_policies").select("*").in("project_id", managerProjectIds),
+    supabase
+      .from("sites")
+      .select("id, project_id, name, timezone")
+      .in("project_id", targetProjectIds),
+    supabase
+      .from("milestones")
+      .select("id, project_id, site_id, title, due_at, status")
+      .in("project_id", targetProjectIds)
+      .order("due_at", { ascending: true }),
+    supabase
+      .from("penalty_assessments")
+      .select("*")
+      .in("project_id", targetProjectIds)
+      .order("calculated_at", { ascending: false }),
+    supabase
+      .from("penalty_assessment_history")
+      .select("*")
+      .in("project_id", targetProjectIds)
+      .order("created_at", { ascending: false })
+      .limit(40),
+    supabase
+      .from("notifications")
+      .select("*")
+      .in("project_id", targetProjectIds)
+      .order("created_at", { ascending: false })
+      .limit(40),
+  ]);
+
+  if (
+    projectsRes.error ||
+    policiesRes.error ||
+    sitesRes.error ||
+    milestonesRes.error ||
+    assessmentsRes.error
+  ) {
+    return {
+      ok: false,
+      status: 500,
+      code: "PENALTIES_LOAD_FAILED",
+      message:
+        assessmentsRes.error?.message ??
+        milestonesRes.error?.message ??
+        "Failed to load penalty & weather overview.",
+    };
+  }
+
+  const sites = sitesRes.data ?? [];
+  const siteIds = sites.map((s) => s.id as string);
+  const { data: weatherRows } =
+    siteIds.length > 0
+      ? await supabase
+          .from("weather_records")
+          .select("*")
+          .in("site_id", siteIds)
+          .order("local_date", { ascending: false })
+          .limit(60)
+      : { data: [] };
+
+  const actorIds = Array.from(
+    new Set(
+      [
+        ...(assessmentsRes.data ?? []).map((a) => a.overridden_by as string | null),
+        ...(historyRes.data ?? []).map((h) => h.actor_id as string | null),
+      ].filter((id): id is string => Boolean(id))
+    )
+  );
+  const { data: profileRows } =
+    actorIds.length > 0
+      ? await supabase.from("profiles").select("id, full_name").in("id", actorIds)
+      : { data: [] };
+
+  const profileMap = new Map(
+    (profileRows ?? []).map((p) => [p.id as string, p.full_name as string])
+  );
+  const policyByProject = new Map(
+    (policiesRes.data ?? []).map((p) => [p.project_id as string, p as ProjectPolicy])
+  );
+  const projectById = new Map(
+    (projectsRes.data ?? []).map((p) => [p.id as string, p])
+  );
+  const siteById = new Map(sites.map((s) => [s.id as string, s]));
+  const assessmentByMilestone = new Map(
+    (assessmentsRes.data ?? []).map((a) => [
+      a.milestone_id as string,
+      {
+        ...(a as PenaltyAssessment),
+        total_late_days: Number(a.total_late_days),
+        rain_exempt_days: Number(a.rain_exempt_days),
+        manual_review_days: Number(a.manual_review_days),
+        chargeable_days: Number(a.chargeable_days),
+        rate_per_day_snapshot:
+          a.rate_per_day_snapshot !== null ? Number(a.rate_per_day_snapshot) : null,
+        computed_amount: a.computed_amount !== null ? Number(a.computed_amount) : null,
+        override_amount: a.override_amount !== null ? Number(a.override_amount) : null,
+        breakdown: Array.isArray(a.breakdown)
+          ? (a.breakdown as PenaltyDayBreakdown[])
+          : [],
+      },
+    ])
+  );
+  const milestoneById = new Map(
+    (milestonesRes.data ?? []).map((m) => [m.id as string, m])
+  );
+
+  const items: PenaltyOverviewItem[] = (milestonesRes.data ?? []).map((m) => {
+    const proj = projectById.get(m.project_id as string);
+    const site = siteById.get(m.site_id as string);
+    const assessment = assessmentByMilestone.get(m.id as string) ?? null;
+    const pol = policyByProject.get(m.project_id as string);
+    const missing: string[] = [];
+    if (pol) {
+      if (!pol.penalty_currency) missing.push("penalty_currency");
+      if (pol.penalty_rate_per_day === null) missing.push("penalty_rate_per_day");
+      if (!pol.rain_weather_variable) missing.push("rain_weather_variable");
+      if (pol.rain_threshold_mm === null) missing.push("rain_threshold_mm");
+      if (!pol.deadline_day_mode) missing.push("deadline_day_mode");
+      if (!pol.resubmission_clock_policy) missing.push("resubmission_clock_policy");
+    }
+
+    return {
+      assessment,
+      projectId: m.project_id as string,
+      projectName: (proj?.name as string) ?? "Project",
+      milestoneId: m.id as string,
+      milestoneTitle: m.title as string,
+      milestoneDueAt: m.due_at as string,
+      milestoneStatus: m.status as MilestoneStatus,
+      siteId: m.site_id as string,
+      siteName: (site?.name as string) ?? "Site",
+      siteTimezone: (site?.timezone as string) ?? "UTC",
+      overriddenByName: assessment?.overridden_by
+        ? profileMap.get(assessment.overridden_by) ?? "Project Manager"
+        : null,
+      policyConfigured: Boolean(pol?.penalty_enforcement_enabled && missing.length === 0),
+      missingPolicyFields: missing,
+    };
+  });
+
+  const weatherRecords = (weatherRows ?? []).map((w) => ({
+    ...(w as WeatherRecord),
+    rainfall_mm: w.rainfall_mm !== null ? Number(w.rainfall_mm) : null,
+    siteName: (siteById.get(w.site_id as string)?.name as string) ?? "Site",
+  }));
+
+  const history: PenaltyHistoryRow[] = (historyRes.data ?? []).map((h) => ({
+    id: h.id as string,
+    assessmentId: h.assessment_id as string,
+    milestoneTitle:
+      (milestoneById.get(h.milestone_id as string)?.title as string) ?? "Milestone",
+    eventType: h.event_type as string,
+    previousStatus: (h.previous_status as string | null) ?? null,
+    newStatus: h.new_status as string,
+    previousAmount: h.previous_amount !== null ? Number(h.previous_amount) : null,
+    newAmount: h.new_amount !== null ? Number(h.new_amount) : null,
+    actorName: profileMap.get(h.actor_id as string) ?? "Project Manager",
+    reason: (h.reason as string | null) ?? null,
+    createdAt: h.created_at as string,
+  }));
+
+  const notifications = (notificationsRes.data ?? []) as NotificationRecord[];
+  const assessedOnly = items
+    .map((i) => i.assessment)
+    .filter((a): a is PenaltyAssessment => Boolean(a));
+
+  return {
+    ok: true,
+    data: {
+      projects: (projectsRes.data ?? [])
+        .map((p) => {
+          const policy = policyByProject.get(p.id as string);
+          return policy
+            ? {
+                id: p.id as string,
+                name: p.name as string,
+                code: (p.code as string | null) ?? null,
+                policy,
+              }
+            : null;
+        })
+        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+      items,
+      weatherRecords,
+      history,
+      notifications,
+      counts: {
+        evaluatedMilestones: assessedOnly.length,
+        disabledUnconfirmed: assessedOnly.filter(
+          (a) => a.status === "disabled_unconfirmed"
+        ).length,
+        manualReviewRequired: assessedOnly.filter(
+          (a) => a.status === "manual_review_required"
+        ).length,
+        overridden: assessedOnly.filter((a) => a.status === "overridden").length,
+        totalRainExemptDays: assessedOnly.reduce(
+          (sum, a) => sum + a.rain_exempt_days,
+          0
+        ),
+        failedEmails: notifications.filter((n) => n.delivery_status === "failed")
+          .length,
+      },
+    },
+  };
+}
+
+/**
+ * Evaluates (or recalculates) penalties and Open-Meteo weather exemptions across a
+ * project's milestones strictly on the server inside locked PostgreSQL transactions.
+ */
+export async function evaluateProjectPenalties(params: {
+  actorId: string;
+  projectId: string;
+  milestoneId?: string;
+  preserveOverride?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      evaluatedCount: number;
+      results: Array<{ milestoneId: string; status: string; chargeableDays: number; computedAmount: number | null }>;
+    }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  const { actorId, projectId, milestoneId, preserveOverride = true } = params;
+
+  const role = await verifyProjectRole(projectId, actorId, ["manager"]);
+  if (!role) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Only authorized project managers can evaluate milestone penalties.",
+    };
+  }
+
+  const rate = await checkRateLimit({
+    actorKey: actorId,
+    endpoint: "POST:/api/manager/penalties",
+    limit: 30,
+    windowSeconds: 600,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      code: "RATE_LIMITED",
+      message: "Too many penalty evaluation requests. Wait a moment and retry.",
+    };
+  }
+
+  const admin = createAdminSupabaseClient();
+
+  const [policyRes, projRes, sitesRes, milestonesRes] = await Promise.all([
+    admin
+      .from("project_policies")
+      .select("*")
+      .eq("project_id", projectId)
+      .maybeSingle(),
+    admin.from("projects").select("id, name").eq("id", projectId).maybeSingle(),
+    admin
+      .from("sites")
+      .select("id, name, timezone")
+      .eq("project_id", projectId),
+    (() => {
+      let q = admin
+        .from("milestones")
+        .select("id, site_id, title, due_at, status, reviewed_at")
+        .eq("project_id", projectId);
+      if (milestoneId) q = q.eq("id", milestoneId);
+      return q;
+    })(),
+  ]);
+
+  if (policyRes.error || !policyRes.data) {
+    return {
+      ok: false,
+      status: 404,
+      code: "POLICY_NOT_FOUND",
+      message: "Project policy configuration not found.",
+    };
+  }
+
+  const policy = policyRes.data as ProjectPolicy;
+  const projectName = (projRes.data?.name as string) ?? "Project";
+  const siteMap = new Map((sitesRes.data ?? []).map((s) => [s.id as string, s]));
+  const targetMilestones = milestonesRes.data ?? [];
+
+  if (targetMilestones.length === 0) {
+    return { ok: true, evaluatedCount: 0, results: [] };
+  }
+
+  const milestoneIds = targetMilestones.map((m) => m.id as string);
+  const [subsRes, histRes] = await Promise.all([
+    admin
+      .from("submissions")
+      .select("id, milestone_id, received_at, review_status")
+      .in("milestone_id", milestoneIds)
+      .order("received_at", { ascending: true }),
+    admin
+      .from("milestone_status_history")
+      .select("milestone_id, submission_id, old_status, new_status, created_at")
+      .in("milestone_id", milestoneIds)
+      .order("created_at", { ascending: true }),
+  ]);
+
+  const decisionTimeBySub = new Map<string, string>();
+  for (const h of histRes.data ?? []) {
+    if (
+      h.submission_id &&
+      h.old_status === "submitted" &&
+      (h.new_status === "approved" || h.new_status === "rejected")
+    ) {
+      decisionTimeBySub.set(h.submission_id as string, h.created_at as string);
+    }
+  }
+
+  const subsByMilestone = new Map<string, SubmissionAttemptWindow[]>();
+  for (const s of subsRes.data ?? []) {
+    const mid = s.milestone_id as string;
+    const arr = subsByMilestone.get(mid) ?? [];
+    arr.push({
+      submissionId: s.id as string,
+      receivedAt: s.received_at as string,
+      reviewStatus: s.review_status as SubmissionReviewStatus,
+      reviewedAt: decisionTimeBySub.get(s.id as string) ?? null,
+    });
+    subsByMilestone.set(mid, arr);
+  }
+
+  // Group required weather dates per site so we batch Open-Meteo lookups cleanly
+  const nowIso = new Date().toISOString();
+  const datesBySite = new Map<string, Set<string>>();
+  for (const m of targetMilestones) {
+    const site = siteMap.get(m.site_id as string);
+    const tz = (site?.timezone as string) ?? "UTC";
+    const win = computeCandidateLateDates({
+      milestoneDueAt: m.due_at as string,
+      milestoneStatus: m.status as MilestoneStatus,
+      milestoneReviewedAt: (m.reviewed_at as string | null) ?? null,
+      siteTimezone: tz,
+      gracePeriodHours: policy.grace_period_hours,
+      resubmissionClockPolicy: policy.resubmission_clock_policy,
+      submissions: subsByMilestone.get(m.id as string) ?? [],
+      nowIso,
+    });
+    if (win.candidateDates.length > 0 && policy.penalty_enforcement_enabled) {
+      const set = datesBySite.get(m.site_id as string) ?? new Set<string>();
+      for (const d of win.candidateDates) set.add(d);
+      datesBySite.set(m.site_id as string, set);
+    }
+  }
+
+  const weatherBySite = new Map<string, Map<string, WeatherDayInput>>();
+  const variable = policy.rain_weather_variable ?? "precipitation_sum";
+  const allowProvisional =
+    policy.weather_archive_lag_policy === "provisional_forecast";
+
+  for (const [siteId, dateSet] of datesBySite.entries()) {
+    const ensured = await ensureSiteWeatherForDates({
+      siteId,
+      dates: Array.from(dateSet),
+      weatherVariable: variable,
+      allowProvisionalForecast: allowProvisional,
+    });
+    const map = new Map<string, WeatherDayInput>();
+    for (const [d, rec] of ensured.entries()) {
+      map.set(d, {
+        localDate: d,
+        rainfallMm: rec.rainfallMm,
+        weatherVariable: rec.weatherVariable,
+        dataSource: rec.dataSource,
+        fetchStatus: rec.fetchStatus,
+      });
+    }
+    weatherBySite.set(siteId, map);
+  }
+
+  const results: Array<{
+    milestoneId: string;
+    status: string;
+    chargeableDays: number;
+    computedAmount: number | null;
+  }> = [];
+
+  for (const m of targetMilestones) {
+    const site = siteMap.get(m.site_id as string);
+    const tz = (site?.timezone as string) ?? "UTC";
+    const calc = calculateMilestonePenalty({
+      milestoneDueAt: m.due_at as string,
+      milestoneStatus: m.status as MilestoneStatus,
+      milestoneReviewedAt: (m.reviewed_at as string | null) ?? null,
+      siteTimezone: tz,
+      policy,
+      submissions: subsByMilestone.get(m.id as string) ?? [],
+      weatherByDate: weatherBySite.get(m.site_id as string) ?? new Map(),
+      nowIso,
+    });
+
+    const { data: rpcRes, error: rpcErr } = await admin.rpc(
+      "upsert_penalty_assessment_atomic",
+      {
+        p_actor_id: actorId,
+        p_milestone_id: m.id,
+        p_enforcement_enabled: calc.enforcementEnabled,
+        p_status: calc.status,
+        p_total_late_days: calc.totalLateDays,
+        p_rain_exempt_days: calc.rainExemptDays,
+        p_manual_review_days: calc.manualReviewDays,
+        p_chargeable_days: calc.chargeableDays,
+        p_rate_per_day_snapshot: calc.ratePerDaySnapshot,
+        p_currency_snapshot: calc.currencySnapshot,
+        p_computed_amount: calc.computedAmount,
+        p_breakdown: calc.breakdown,
+        p_preserve_override: preserveOverride,
+      }
+    );
+
+    if (rpcErr || !rpcRes?.ok) {
+      return {
+        ok: false,
+        status: Number(rpcRes?.status ?? 500),
+        code: String(rpcRes?.code ?? "ASSESSMENT_UPSERT_FAILED"),
+        message: String(
+          rpcRes?.message ?? rpcErr?.message ?? "Failed to persist penalty assessment."
+        ),
+      };
+    }
+
+    const saved = rpcRes.data as PenaltyAssessment;
+    results.push({
+      milestoneId: m.id as string,
+      status: saved.status,
+      chargeableDays: Number(saved.chargeable_days),
+      computedAmount:
+        saved.computed_amount !== null ? Number(saved.computed_amount) : null,
+    });
+
+    // Post-commit non-blocking notification when enforcement active and either
+    // a rain exemption OR chargeable penalty is recorded (combined to save Resend quota)
+    if (calc.enforcementEnabled && (calc.rainExemptDays > 0 || calc.chargeableDays > 0)) {
+      const { data: assignees } = await admin
+        .from("milestone_assignments")
+        .select("worker_id")
+        .eq("milestone_id", m.id)
+        .eq("status", "active");
+
+      const workerIds = (assignees ?? []).map((a) => a.worker_id as string);
+      if (workerIds.length > 0) {
+        const { data: workerProfiles } = await admin
+          .from("profiles")
+          .select("id, full_name, email")
+          .in("id", workerIds);
+
+        const eventType =
+          calc.chargeableDays > 0
+            ? "penalty_applied"
+            : "weather_exemption_granted";
+        const dedupeSignature = `${eventType}:${m.id}:${calc.chargeableDays}:${calc.rainExemptDays}:${calc.computedAmount ?? 0}`;
+
+        for (const wp of workerProfiles ?? []) {
+          await queueAndAttemptNotification({
+            projectId,
+            milestoneId: m.id as string,
+            eventType,
+            recipientUserId: wp.id as string,
+            recipientEmail: wp.email as string,
+            recipientName: (wp.full_name as string) ?? "Assigned Worker",
+            subject:
+              eventType === "penalty_applied"
+                ? `Penalty Assessment Updated: ${m.title} (${projectName})`
+                : `Weather Exemption Granted: ${m.title} (${projectName})`,
+            summaryText: `${calc.explanation}${
+              calc.computedAmount !== null && calc.currencySnapshot
+                ? ` Computed amount: ${calc.currencySnapshot} ${calc.computedAmount}.`
+                : ""
+            }`,
+            actionPath: `/worker/capture?milestoneId=${m.id}`,
+            dedupeKey: `${dedupeSignature}:${wp.id}`,
+            metadata: {
+              projectName,
+              milestoneTitle: m.title,
+              rainExemptDays: calc.rainExemptDays,
+              chargeableDays: calc.chargeableDays,
+              computedAmount: calc.computedAmount,
+              currency: calc.currencySnapshot,
+            },
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    evaluatedCount: results.length,
+    results,
+  };
+}
+
+const uuidSchema = z.string().uuid();
+
+export async function overrideManagerPenaltyAssessment(params: {
+  actorId: string;
+  assessmentId: string;
+  overrideAmount: number;
+  overrideReason: string;
+  idempotencyKey: string;
+}) {
+  const {
+    actorId,
+    assessmentId,
+    overrideAmount,
+    overrideReason,
+    idempotencyKey,
+  } = params;
+
+  if (!uuidSchema.safeParse(assessmentId).success) {
+    return {
+      ok: false as const,
+      status: 400,
+      code: "INVALID_ASSESSMENT_ID",
+      message: "Invalid penalty assessment identifier.",
+    };
+  }
+
+  const rate = await checkRateLimit({
+    actorKey: actorId,
+    endpoint: "POST:/api/manager/penalties/override",
+    limit: 30,
+    windowSeconds: 600,
+  });
+  if (!rate.allowed) {
+    return {
+      ok: false as const,
+      status: 429,
+      code: "RATE_LIMITED",
+      message: "Too many override attempts. Wait a moment before retrying.",
+    };
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { data: row, error: fetchErr } = await admin
+    .from("penalty_assessments")
+    .select("id, project_id")
+    .eq("id", assessmentId)
+    .maybeSingle();
+
+  if (fetchErr || !row) {
+    return {
+      ok: false as const,
+      status: 404,
+      code: "ASSESSMENT_NOT_FOUND",
+      message: "Penalty assessment not found.",
+    };
+  }
+
+  const role = await verifyProjectRole(row.project_id as string, actorId, [
+    "manager",
+  ]);
+  if (!role) {
+    return {
+      ok: false as const,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Only authorized project managers can override penalty assessments.",
+    };
+  }
+
+  const requestHash = crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify({
+        assessmentId,
+        overrideAmount: Math.round(overrideAmount * 100) / 100,
+        overrideReason: overrideReason.trim(),
+      })
+    )
+    .digest("hex");
+
+  const { data: rpcRes, error: rpcErr } = await admin.rpc(
+    "override_penalty_atomic",
+    {
+      p_actor_id: actorId,
+      p_assessment_id: assessmentId,
+      p_override_amount: overrideAmount,
+      p_override_reason: overrideReason.trim(),
+      p_idempotency_key: idempotencyKey.trim(),
+      p_request_hash: requestHash,
+    }
+  );
+
+  if (rpcErr) {
+    return {
+      ok: false as const,
+      status: 500,
+      code: "OVERRIDE_RPC_FAILED",
+      message: rpcErr.message,
+    };
+  }
+
+  if (!rpcRes?.ok) {
+    return {
+      ok: false as const,
+      status: Number(rpcRes?.status ?? 500),
+      code: String(rpcRes?.code ?? "OVERRIDE_FAILED"),
+      message: String(rpcRes?.message ?? "Failed to record penalty override."),
+    };
+  }
+
+  return {
+    ok: true as const,
+    status: Number(rpcRes.status ?? 200),
+    replayed: Boolean(rpcRes.replayed),
+    data: rpcRes.data as PenaltyAssessment,
+  };
+}

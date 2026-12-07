@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils/cn";
 
 export interface WorkerShellProps {
@@ -127,8 +128,9 @@ export function WorkerShell({
             })}
           </nav>
 
-          {/* Authorized-Role-Only Account Menu */}
-          <div className="relative flex items-center">
+          {/* Notifications + Authorized-Role-Only Account Menu */}
+          <div className="relative flex items-center gap-2">
+            <NotificationBell tone="dark" />
             <button
               type="button"
               onClick={() => setAccountOpen((prev) => !prev)}

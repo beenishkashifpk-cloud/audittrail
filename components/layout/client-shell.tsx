@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Eye, FolderKanban, LogOut, ShieldCheck } from "lucide-react";
 import { BrandLogo, Badge } from "@/components/ui";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { cn } from "@/lib/utils/cn";
 
 export interface ClientShellProps {
@@ -69,6 +70,7 @@ export function ClientShell({
           </nav>
 
           <div className="flex items-center gap-3">
+            <NotificationBell tone="light" />
             <span className="hidden text-xs font-medium text-ink-secondary md:inline">
               {userName}
             </span>

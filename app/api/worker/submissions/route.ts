@@ -21,6 +21,7 @@ import {
   validateUploadedImageBytes,
 } from "@/lib/server/image-validation";
 import { computeImagePhash } from "@/lib/server/phash";
+import { dispatchSubmissionNotifications } from "@/lib/server/notifications";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -456,6 +457,15 @@ export async function POST(request: Request) {
         duplicateStatus: savedDupStatus,
       }),
     };
+
+    if (!rpcResult.replayed && rpcResult.data?.submission_id) {
+      await dispatchSubmissionNotifications({
+        projectId: milestoneRes.data.project_id,
+        milestoneId: milestoneIdRaw,
+        submissionId: String(rpcResult.data.submission_id),
+        workerUserId: ctx.userId,
+      });
+    }
 
     return apiSuccess(receiptData, rpcResult.status ?? 201, {
       replayed: Boolean(rpcResult.replayed),

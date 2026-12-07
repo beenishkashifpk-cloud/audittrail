@@ -182,3 +182,26 @@ export const reviewQueueFilterSchema = z.object({
     .optional()
     .default("all"),
 });
+
+export const evaluatePenaltiesSchema = z.object({
+  projectId: z.string().uuid("Invalid project ID."),
+  milestoneId: z.string().uuid("Invalid milestone ID.").optional(),
+  preserveOverride: z.boolean().optional().default(true),
+});
+
+export const overridePenaltySchema = z.object({
+  overrideAmount: z
+    .number({ message: "Override amount must be a valid number." })
+    .min(0, "Override amount cannot be negative.")
+    .max(100_000_000, "Override amount exceeds maximum allowed value."),
+  overrideReason: z
+    .string()
+    .trim()
+    .min(5, "Provide a clear override reason (at least 5 characters).")
+    .max(1000, "Override reason must be 1000 characters or fewer."),
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(8, "Idempotency key must be at least 8 characters.")
+    .max(128),
+});

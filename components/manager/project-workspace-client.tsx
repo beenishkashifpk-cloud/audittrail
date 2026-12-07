@@ -26,6 +26,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { getMissingPenaltyRuleFields } from "@/lib/domain/state-machine";
+import { APPROVED_CHUNK6_BASELINE_RULES } from "@/lib/domain/penalties";
 import type {
   Milestone,
   Project,
@@ -122,6 +123,46 @@ export function ProjectWorkspaceClient({
     policy?.phash_hamming_threshold !== null &&
       policy?.phash_hamming_threshold !== undefined
       ? String(policy.phash_hamming_threshold)
+      : ""
+  );
+
+  // Weather & Penalty policy configuration state (project-editable)
+  const [penaltyCurrencyInput, setPenaltyCurrencyInput] = React.useState(
+    policy?.penalty_currency ?? ""
+  );
+  const [penaltyRateInput, setPenaltyRateInput] = React.useState(
+    policy?.penalty_rate_per_day !== null &&
+      policy?.penalty_rate_per_day !== undefined
+      ? String(policy.penalty_rate_per_day)
+      : ""
+  );
+  const [penaltyCapInput, setPenaltyCapInput] = React.useState(
+    policy?.penalty_max_cap !== null && policy?.penalty_max_cap !== undefined
+      ? String(policy.penalty_max_cap)
+      : ""
+  );
+  const [rainVariableInput, setRainVariableInput] = React.useState<
+    "precipitation_sum" | "rain_sum" | ""
+  >(policy?.rain_weather_variable ?? "");
+  const [rainThresholdInput, setRainThresholdInput] = React.useState(
+    policy?.rain_threshold_mm !== null &&
+      policy?.rain_threshold_mm !== undefined
+      ? String(policy.rain_threshold_mm)
+      : ""
+  );
+  const [lagPolicyInput, setLagPolicyInput] = React.useState<
+    "manual_review" | "provisional_forecast"
+  >(policy?.weather_archive_lag_policy ?? "manual_review");
+  const [deadlineDayModeInput, setDeadlineDayModeInput] = React.useState<
+    "calendar_days" | "working_days" | ""
+  >(policy?.deadline_day_mode ?? "");
+  const [resubmissionClockInput, setResubmissionClockInput] = React.useState<
+    "first_submission" | "final_approved_submission" | ""
+  >(policy?.resubmission_clock_policy ?? "");
+  const [graceHoursInput, setGraceHoursInput] = React.useState(
+    policy?.grace_period_hours !== null &&
+      policy?.grace_period_hours !== undefined
+      ? String(policy.grace_period_hours)
       : ""
   );
 
@@ -455,6 +496,81 @@ export function ProjectWorkspaceClient({
       setFeedback({
         tone: "success",
         message: "Duplicate detection scope & pHash threshold saved.",
+      });
+      router.refresh();
+    } finally {
+      setPolicySaving(false);
+    }
+  }
+
+  function handleApplyApprovedWeatherBaseline() {
+    setRainVariableInput(APPROVED_CHUNK6_BASELINE_RULES.rain_weather_variable);
+    setRainThresholdInput(String(APPROVED_CHUNK6_BASELINE_RULES.rain_threshold_mm));
+    setLagPolicyInput(APPROVED_CHUNK6_BASELINE_RULES.weather_archive_lag_policy);
+    setDeadlineDayModeInput(APPROVED_CHUNK6_BASELINE_RULES.deadline_day_mode);
+    setResubmissionClockInput(
+      APPROVED_CHUNK6_BASELINE_RULES.resubmission_clock_policy
+    );
+    setGraceHoursInput(String(APPROVED_CHUNK6_BASELINE_RULES.grace_period_hours));
+  }
+
+  async function handleSaveWeatherPenaltyRules(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+
+    const parsedRate =
+      penaltyRateInput.trim() === "" ? null : Number(penaltyRateInput);
+    const parsedCap =
+      penaltyCapInput.trim() === "" ? null : Number(penaltyCapInput);
+    const parsedRainMm =
+      rainThresholdInput.trim() === "" ? null : Number(rainThresholdInput);
+    const parsedGrace =
+      graceHoursInput.trim() === "" ? null : Number(graceHoursInput);
+
+    if (
+      (parsedRate !== null && (!Number.isFinite(parsedRate) || parsedRate < 0)) ||
+      (parsedCap !== null && (!Number.isFinite(parsedCap) || parsedCap < 0)) ||
+      (parsedRainMm !== null &&
+        (!Number.isFinite(parsedRainMm) || parsedRainMm < 0)) ||
+      (parsedGrace !== null &&
+        (!Number.isInteger(parsedGrace) || parsedGrace < 0 || parsedGrace > 720))
+    ) {
+      setFeedback({
+        tone: "danger",
+        message: "Enter valid non-negative numbers for rate, cap, rainfall threshold, and grace hours.",
+      });
+      return;
+    }
+
+    setPolicySaving(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/policies`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          penalty_currency: penaltyCurrencyInput.trim() || null,
+          penalty_rate_per_day: parsedRate,
+          penalty_max_cap: parsedCap,
+          rain_weather_variable: rainVariableInput || null,
+          rain_threshold_mm: parsedRainMm,
+          weather_archive_lag_policy: lagPolicyInput,
+          deadline_day_mode: deadlineDayModeInput || null,
+          resubmission_clock_policy: resubmissionClockInput || null,
+          grace_period_hours: parsedGrace,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.ok) {
+        setFeedback({
+          tone: "danger",
+          message: json?.message ?? "Failed to update weather & penalty rules.",
+        });
+        return;
+      }
+      setFeedback({
+        tone: "success",
+        message:
+          "Weather & penalty rule configuration saved. Use the toggle above if you want to enable enforcement.",
       });
       router.refresh();
     } finally {
@@ -981,6 +1097,195 @@ export function ProjectWorkspaceClient({
               <Button type="submit" size="md" loading={policySaving}>
                 Save Duplicate Policy
               </Button>
+            </form>
+
+            {/* Configurable Weather Exemption & Daily Penalty Rule Controls */}
+            <form
+              onSubmit={handleSaveWeatherPenaltyRules}
+              className="space-y-4 rounded-lg border border-border bg-canvas p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-ink">
+                    Open-Meteo Weather &amp; Penalty Rule Configuration
+                  </h3>
+                  <p className="text-xs text-ink-secondary">
+                    Specify financial currency, daily rate, cap, rainfall threshold,
+                    and grace window. Enforcement stays off until explicitly enabled.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleApplyApprovedWeatherBaseline}
+                  >
+                    Load Recommended Defaults
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      policy.penalty_enforcement_enabled ? "secondary" : "primary"
+                    }
+                    loading={policySaving}
+                    onClick={() =>
+                      void handleTogglePolicyField(
+                        "penalty_enforcement_enabled",
+                        !policy.penalty_enforcement_enabled
+                      )
+                    }
+                  >
+                    {policy.penalty_enforcement_enabled
+                      ? "Disable Penalty Enforcement"
+                      : "Enable Penalty Enforcement"}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Input
+                  label="Penalty Currency"
+                  value={penaltyCurrencyInput}
+                  onChange={(e) =>
+                    setPenaltyCurrencyInput(e.target.value.toUpperCase())
+                  }
+                  placeholder="e.g. PKR or USD"
+                />
+                <Input
+                  label="Daily Penalty Rate"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  telemetry
+                  value={penaltyRateInput}
+                  onChange={(e) => setPenaltyRateInput(e.target.value)}
+                  placeholder="Unconfirmed (project rate)"
+                />
+                <Input
+                  label="Maximum Penalty Cap"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  telemetry
+                  value={penaltyCapInput}
+                  onChange={(e) => setPenaltyCapInput(e.target.value)}
+                  placeholder="Optional max cap"
+                />
+                <Select
+                  label="Open-Meteo Rain Variable"
+                  value={rainVariableInput}
+                  onChange={(e) =>
+                    setRainVariableInput(
+                      e.target.value as "precipitation_sum" | "rain_sum" | ""
+                    )
+                  }
+                  options={[
+                    { value: "", label: "Select variable..." },
+                    {
+                      value: "precipitation_sum",
+                      label: "precipitation_sum (All precipitation — Recommended)",
+                    },
+                    {
+                      value: "rain_sum",
+                      label: "rain_sum (Liquid rain only)",
+                    },
+                  ]}
+                />
+                <Input
+                  label="Heavy-Rain Exemption Threshold (mm/day)"
+                  type="number"
+                  min={0}
+                  step="0.1"
+                  telemetry
+                  value={rainThresholdInput}
+                  onChange={(e) => setRainThresholdInput(e.target.value)}
+                  placeholder="Recommended: 10.0"
+                />
+                <Select
+                  label="~5-Day ERA5 Lag Handling"
+                  value={lagPolicyInput}
+                  onChange={(e) =>
+                    setLagPolicyInput(
+                      e.target.value as "manual_review" | "provisional_forecast"
+                    )
+                  }
+                  options={[
+                    {
+                      value: "manual_review",
+                      label: "Hold Recent Days for Manual Review (Recommended)",
+                    },
+                    {
+                      value: "provisional_forecast",
+                      label: "Use Provisional Forecast (Upgrade when ERA5 lands)",
+                    },
+                  ]}
+                />
+                <Select
+                  label="Deadline Day Mode"
+                  value={deadlineDayModeInput}
+                  onChange={(e) =>
+                    setDeadlineDayModeInput(
+                      e.target.value as "calendar_days" | "working_days" | ""
+                    )
+                  }
+                  options={[
+                    { value: "", label: "Select mode..." },
+                    {
+                      value: "calendar_days",
+                      label: "Calendar Days (Recommended)",
+                    },
+                    { value: "working_days", label: "Working Days" },
+                  ]}
+                />
+                <Select
+                  label="Resubmission Clock Rule"
+                  value={resubmissionClockInput}
+                  onChange={(e) =>
+                    setResubmissionClockInput(
+                      e.target.value as
+                        | "first_submission"
+                        | "final_approved_submission"
+                        | ""
+                    )
+                  }
+                  options={[
+                    { value: "", label: "Select clock rule..." },
+                    {
+                      value: "final_approved_submission",
+                      label: "Final Approved (Excludes Manager Wait — Recommended)",
+                    },
+                    {
+                      value: "first_submission",
+                      label: "First Submission",
+                    },
+                  ]}
+                />
+                <Input
+                  label="Grace Period (Hours)"
+                  type="number"
+                  min={0}
+                  max={720}
+                  step={1}
+                  telemetry
+                  value={graceHoursInput}
+                  onChange={(e) => setGraceHoursInput(e.target.value)}
+                  placeholder="Recommended: 12"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Link
+                  href="/manager/penalties"
+                  className="text-xs font-semibold text-accent hover:underline"
+                >
+                  Open Weather Exemptions &amp; Penalty Evaluations &rarr;
+                </Link>
+                <Button type="submit" size="md" loading={policySaving}>
+                  Save Weather &amp; Penalty Rules
+                </Button>
+              </div>
             </form>
           </section>
         )}
