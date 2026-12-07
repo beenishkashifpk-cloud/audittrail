@@ -14,6 +14,7 @@ import type {
   DuplicateStatus,
   LocationStatus,
   MilestoneStatus,
+  SubmissionReviewStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
@@ -197,6 +198,48 @@ export function DuplicateStatusPill({ status }: { status: DuplicateStatus }) {
         <Badge tone="verified">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           No Reuse Flag
+        </Badge>
+      );
+  }
+}
+
+/**
+ * Human Manager Review status for an individual submission attempt — strictly
+ * separate from automated SystemVerificationPill!
+ */
+export function SubmissionReviewStatusPill({
+  status,
+}: {
+  status: SubmissionReviewStatus;
+}) {
+  switch (status) {
+    case "approved":
+      return (
+        <Badge tone="verified">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Approved
+        </Badge>
+      );
+    case "rejected":
+      return (
+        <Badge tone="danger">
+          <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          Rejected
+        </Badge>
+      );
+    case "superseded":
+      return (
+        <Badge tone="neutral">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          Superseded
+        </Badge>
+      );
+    case "pending_review":
+    default:
+      return (
+        <Badge tone="warning">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          Pending Review
         </Badge>
       );
   }

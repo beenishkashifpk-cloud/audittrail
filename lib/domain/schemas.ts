@@ -143,3 +143,42 @@ export const reviewDecisionSchema = z
       });
     }
   });
+
+export const submissionDecisionSchema = z
+  .object({
+    decision: z.enum(["approved", "rejected"]),
+    reason: z.string().trim().max(1000).optional().default(""),
+    idempotencyKey: z
+      .string()
+      .trim()
+      .min(8, "Idempotency key must be at least 8 characters.")
+      .max(128),
+    milestoneId: z.string().uuid("Invalid milestone ID.").optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.decision === "rejected" && val.reason.trim().length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "A rejection reason (at least 3 characters) is required.",
+      });
+    }
+  });
+
+export const reviewQueueFilterSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  siteId: z.string().uuid().optional(),
+  milestoneId: z.string().uuid().optional(),
+  reviewStatus: z
+    .enum(["all", "pending_review", "approved", "rejected", "superseded"])
+    .optional()
+    .default("all"),
+  verificationStatus: z
+    .enum(["all", "pending", "passed", "needs_review", "failed"])
+    .optional()
+    .default("all"),
+  duplicateStatus: z
+    .enum(["all", "none", "exact_match", "similar_match"])
+    .optional()
+    .default("all"),
+});

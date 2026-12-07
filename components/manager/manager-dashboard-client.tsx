@@ -304,9 +304,17 @@ export function ManagerDashboardClient({
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-headline text-lg font-semibold text-ink">
-                Evidence Review Queue
-              </h2>
+              <div className="flex items-center gap-3">
+                <h2 className="font-headline text-lg font-semibold text-ink">
+                  Evidence Review Queue
+                </h2>
+                <Link
+                  href="/manager/reviews"
+                  className="text-xs font-semibold text-accent hover:underline"
+                >
+                  Open Full Queue &rarr;
+                </Link>
+              </div>
               <p className="text-xs text-ink-secondary">
                 System verification signals are displayed separately from human
                 Manager review decisions.
@@ -389,7 +397,7 @@ export function ManagerDashboardClient({
                     <tr key={item.submissionId} className="hover:bg-canvas/70">
                       <td className="px-4 py-3.5">
                         <Link
-                          href={`/manager/projects/${item.projectId}`}
+                          href={`/manager/reviews/${item.submissionId}`}
                           className="font-semibold text-accent hover:underline"
                         >
                           {item.milestoneTitle}
