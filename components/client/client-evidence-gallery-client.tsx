@@ -1,0 +1,239 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  Image as ImageIcon,
+  RefreshCw,
+} from "lucide-react";
+import { ClientShell } from "@/components/layout";
+import { Badge, Button, EmptyState } from "@/components/ui";
+import type { ClientApprovedEvidenceItem } from "@/lib/domain/client-portal";
+
+export interface ClientEvidenceGalleryClientProps {
+  userName: string;
+  userEmail: string;
+  authorizedRoles: string[];
+  projects: Array<{
+    id: string;
+    name: string;
+    code: string | null;
+    sites: Array<{ id: string; name: string }>;
+  }>;
+  initialEvidence: ClientApprovedEvidenceItem[];
+}
+
+export function ClientEvidenceGalleryClient({
+  userName,
+  userEmail,
+  authorizedRoles,
+  projects,
+  initialEvidence,
+}: ClientEvidenceGalleryClientProps) {
+  const [evidence, setEvidence] = React.useState(initialEvidence);
+  const [projectId, setProjectId] = React.useState("");
+  const [siteId, setSiteId] = React.useState("");
+  const [loading, setLoading] = React.useState(false);
+
+  const availableSites = React.useMemo(() => {
+    if (!projectId) {
+      return projects.flatMap((p) => p.sites);
+    }
+    return projects.find((p) => p.id === projectId)?.sites ?? [];
+  }, [projects, projectId]);
+
+  const refreshGallery = React.useCallback(
+    async (nextProjectId?: string, nextSiteId?: string) => {
+      const targetProj =
+        nextProjectId !== undefined ? nextProjectId : projectId;
+      const targetSite = nextSiteId !== undefined ? nextSiteId : siteId;
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        if (targetProj) params.set("projectId", targetProj);
+        if (targetSite) params.set("siteId", targetSite);
+        const qs = params.toString();
+        const res = await fetch(
+          `/api/client/evidence${qs ? `?${qs}` : ""}`,
+          { cache: "no-store" }
+        );
+        const json = await res.json();
+        if (res.ok && json?.ok) {
+          setEvidence(json.data.evidence ?? []);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [projectId, siteId]
+  );
+
+  return (
+    <ClientShell
+      userName={userName}
+      userEmail={userEmail}
+      authorizedRoles={authorizedRoles}
+    >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+                Approved Evidence Gallery
+              </h1>
+              <Badge tone="verified">
+                <Eye className="h-3 w-3" aria-hidden="true" />
+                Manager-Approved Only
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs text-ink-secondary">
+              Every photograph shown here is stored privately and served via
+              short-lived 120s server-signed URLs after Manager approval.
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={loading}
+            onClick={() => void refreshGallery()}
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh Signed Links</span>
+          </Button>
+        </div>
+
+        {/* Filters */}
+        {projects.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="client-gallery-project"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                Project
+              </label>
+              <select
+                id="client-gallery-project"
+                value={projectId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProjectId(val);
+                  setSiteId("");
+                  void refreshGallery(val, "");
+                }}
+                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+              >
+                <option value="">All Authorized Projects</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.code ? ` (${p.code})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="client-gallery-site"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                Site
+              </label>
+              <select
+                id="client-gallery-site"
+                value={siteId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSiteId(val);
+                  void refreshGallery(projectId, val);
+                }}
+                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+              >
+                <option value="">All Sites</option>
+                {availableSites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {evidence.length === 0 ? (
+          <EmptyState
+            icon={<ImageIcon className="h-5 w-5" />}
+            title="No approved evidence found"
+            description="Only milestone evidence approved by a Project Manager appears here. Pending or rejected submissions remain strictly hidden."
+            action={
+              <Link
+                href="/client"
+                className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+              >
+                Return to Client Overview
+              </Link>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {evidence.map((item) => (
+              <Link
+                key={item.submissionId}
+                href={`/client/evidence/${item.submissionId}`}
+                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+              >
+                <div className="relative h-52 w-full bg-canvas overflow-hidden">
+                  {item.signedImageUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={item.signedImageUrl}
+                      alt={`Approved evidence for ${item.milestoneTitle}`}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
+                      Signed preview expired — click to open and refresh
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold text-accent">
+                      {item.projectName} · {item.siteName}
+                    </p>
+                    <h2 className="font-headline text-base font-semibold text-ink group-hover:text-accent">
+                      {item.milestoneTitle}
+                    </h2>
+                    <p className="telemetry text-[11px] text-ink-muted">
+                      Submitted {new Date(item.receivedAt).toLocaleDateString()}{" "}
+                      · Approved{" "}
+                      {new Date(
+                        item.approvedAt ?? item.receivedAt
+                      ).toLocaleDateString()}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-border pt-3">
+                    <Badge tone="verified">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      Approved
+                    </Badge>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                      Inspect
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </ClientShell>
+  );
+}
