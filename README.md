@@ -1,36 +1,99 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AuditTrail
 
-## Getting Started
+**Verifiable field evidence, PostGIS geofencing, server-side duplicate detection, atomic manager review locking, weather-aware penalties, and strict read-only client reporting for construction and solar-site milestones.**
 
-First, run the development server:
+AuditTrail separates system verification (`pending`, `passed`, `failed`, `needs_review`) from human manager review (`pending_review`, `approved`, `rejected`) and isolates three distinct role experiences: **Manager**, **Worker**, and **Client**.
+
+---
+
+## Tech Stack (Verified Against `package.json`)
+
+- **Framework:** Next.js `16.4.6` (App Router, Turbopack, `cacheComponents: true`, `proxy.ts`)
+- **UI & Styling:** React `19.3.0`, TypeScript `5`, Tailwind CSS `4.3.3`, `lucide-react` `1.88.0`
+- **Backend & Database:** `@supabase/ssr` `0.12.7`, `@supabase/supabase-js` `2.119.0`, PostgreSQL + PostGIS, private Supabase Storage (`evidence` bucket)
+- **Validation & Imaging:** `zod` `4.6.7`, `sharp` `0.35.6` (64-bit DCT pHash `dct64-v1` + server image normalization)
+- **Integrations:** Open-Meteo Archive & Forecast APIs (free non-commercial tier, CC BY 4.0 attribution), Resend Free Tier (email alerts with in-app notification fallback)
+- **Testing:** Vitest `5.1.2` (`vitest.config.mts`)
+
+---
+
+## Quick Local Setup
+
+### 1. Install Dependencies
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+*(On Windows PowerShell when script execution policy restricts `.ps1` shims, use `npm.cmd` and `npx.cmd`.)*
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 2. Configure Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Copy `.env.example` to `.env.local` (never commit `.env.local`):
 
-## Learn More
+| Variable | Visibility | Purpose |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Public | Your Supabase project URL (`https://<ref>.supabase.co`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase project anonymous/publishable key |
+| `NEXT_PUBLIC_APP_URL` | Public | Canonical app base URL (e.g., `http://localhost:3000`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server-Only** | Privileged server key for signed URLs, Storage cleanup, and `service_role` RPCs |
+| `RESEND_API_KEY` | **Server-Only** | Optional Resend API key for transactional email alerts |
+| `EMAIL_FROM` | Server Config | Sender address (`AuditTrail <onboarding@resend.dev>` in sandbox) |
+| `EMAIL_DEMO_OVERRIDE_TO` | Server Config | Optional verified inbox override when using Resend sandbox testing |
+| `OPEN_METEO_ARCHIVE_URL` | Server Config | Open-Meteo Historical Archive endpoint (`https://archive-api.open-meteo.com/v1/archive`) |
+| `OPEN_METEO_FORECAST_URL` | Server Config | Open-Meteo Forecast endpoint (`https://api.open-meteo.com/v1/forecast`) |
 
-To learn more about Next.js, take a look at the following resources:
+### 3. Provision Supabase Schema, PostGIS & Private Storage
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. `supabase/migrations/0001_core_schema_and_rls.sql`
+2. `supabase/migrations/0002_rpc_locking_geofence_phash.sql`
+3. `supabase/migrations/0003_site_helpers_and_views.sql`
+4. `supabase/migrations/0004_worker_submission_rpc.sql`
+5. `supabase/migrations/0005_duplicate_detection_race_safety.sql`
+6. `supabase/migrations/0006_manager_review_locking_and_helpers.sql`
+7. `supabase/migrations/0007_weather_penalties_notifications.sql`
+8. `supabase/migrations/0008_client_portal_privacy_rpcs.sql`
 
-## Deploy on Vercel
+Confirm that:
+- The `postgis` extension is enabled.
+- The `evidence` Storage bucket remains **private** (accessed strictly via short-lived 120-second server-signed URLs).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 4. Load Synthetic Demo Data (Optional)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+In Supabase Auth, create the three synthetic demo users:
+- `manager.demo@audittrail.example`
+- `worker.demo@audittrail.example`
+- `client.demo@audittrail.example`
+
+Then run `supabase/seed.sql` in the Supabase SQL Editor to seed the synthetic **SunGrid Commercial Rooftop 250kW (Demo)** (`SG-250-DEMO`) project, synthetic site coordinates (`150.00m` radius, `Asia/Karachi`), three milestones, worker assignments, and `penalty_enforcement_enabled = FALSE`.
+
+### 5. Run & Verify Locally
+
+```bash
+npm.cmd run dev        # Start local Next.js dev server on http://localhost:3000
+npm.cmd run typecheck  # tsc --noEmit
+npm.cmd run lint       # eslint
+npx.cmd vitest run     # 20 unit & SQL security-invariant test files
+npm.cmd run build      # Production Next.js build (Turbopack)
+```
+
+*(Note: For offline CI builds without live Supabase credentials, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to non-secret placeholder values.)*
+
+---
+
+## Free-Tier Deployment & Maintenance Checklist
+
+1. **Supabase Free Tier (7-Day Inactivity Pause):** Free-tier Supabase projects pause automatically after 7 days of inactivity. Ping `GET /api/health` or open the Supabase dashboard 24–48 hours before any live demo/evaluation.
+2. **Vercel Hobby Tier:** Configure all server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`) strictly in Vercel Environment Variables (never `NEXT_PUBLIC_*`). Keep `sharp` running in Node.js server handlers (`next build` + Vercel serverless Node runtime).
+3. **Open-Meteo Weather Data (CC BY 4.0):** AuditTrail displays attribution in the public footer and caches settled archive queries in `weather_records`. Archive data carries an ~5-day lag; unconfirmed days trigger explicit `manual_review` instead of assuming zero rain.
+4. **Resend Sandbox Mode:** Without a verified custom sending domain, set `EMAIL_DEMO_OVERRIDE_TO` to your verified Resend test address; in-app notifications always persist in `notifications`.
+
+---
+
+## Documentation Index
+
+- [Architecture, Routes, Schema & Business Rules](docs/SPEC_AND_ARCHITECTURE.md)
+- [Security Controls, Testing Matrix, Honest Limitations & Demo Script](docs/SECURITY_AND_TESTING.md)
+- [Team Contribution Log (`Beenish`, `Rida`, `Hamiza`)](CONTRIBUTIONS.md)
