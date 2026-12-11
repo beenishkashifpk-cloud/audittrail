@@ -25,7 +25,7 @@ export function PublicHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-7 lg:flex"
         >
           {publicLinks.map((link) => (
             <Link
@@ -38,7 +38,7 @@ export function PublicHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <Link
             href="/login"
             className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
@@ -58,7 +58,7 @@ export function PublicHeader() {
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="rounded-lg p-2 text-ink hover:bg-subtle md:hidden"
+          className="rounded-lg p-2 text-ink hover:bg-subtle lg:hidden"
         >
           {menuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -69,7 +69,7 @@ export function PublicHeader() {
       </div>
 
       {menuOpen && (
-        <div className="border-t border-border bg-surface px-4 py-4 md:hidden">
+        <div className="border-t border-border bg-surface px-4 py-4 lg:hidden">
           <nav className="flex flex-col space-y-1">
             {publicLinks.map((link) => (
               <Link

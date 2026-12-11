@@ -42,14 +42,13 @@ npm.cmd run build
 
 ---
 
-## 3. Honest Limitations & Pre-Submission Runtime Checklist
+## 3. Verified Live Browser Checks & Remaining Live Supabase Checklist
 
-1. **Live Browser Visual QA (`1440px`, `768px`, `390px`):** In the headless Antigravity verification session, automated WebView attachment returned `WEBVIEW_BROWSER_UNAVAILABLE` (`conversation is not open in any Hub window`). Before grading/demo, run `npm.cmd run dev` (or `npm.cmd run build && npm.cmd run start`) and spot-check in Chrome DevTools at `1440×900`, `768×1024`, and `390×844`:
-   - Zero horizontal overflow (`scrollWidth <= innerWidth`)
-   - Hero preview role switcher (`Manager Review` / `Worker Capture` / `Client Portal`)
-   - Mobile navigation drawer open/close state
-   - Clean unauthenticated redirects from `/manager`, `/worker`, and `/client` to `/login`
-2. **Live Supabase Runtime End-to-End Test:** Unit and SQL-invariant suites run offline without live database credentials. Before final demo presentation, connect a real Supabase project in `.env.local`, apply migrations `0001`–`0008`, run `supabase/seed.sql`, and verify one full Manager -> Worker -> Manager -> Client evidence lifecycle end-to-end.
+1. **Live Browser Visual, Responsive & Unauthenticated Guard QA (`http://localhost:3000`, offline production build) — PASSED:**
+   - **Landing Page (`/`):** Verified at Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) with zero horizontal overflow, zero console/page errors, working Hero role switcher (`Manager Review`, `Worker Capture`, `Client Portal`), and working mobile/tablet navigation drawer (`PublicHeader` switches to the responsive menu below `lg` / `1024px` to avoid tablet navbar crowding).
+   - **Auth Pages (`/login`, `/signup`):** Verified clean rendering, zero console errors, and zero horizontal overflow at `1440×900` and `390×844` (without submitting credentials against placeholder CI Supabase URLs).
+   - **Unauthenticated Route Guards:** Verified direct visits to `/manager`, `/worker`, and `/client` each redirect cleanly to `/login` without exposing role dashboards.
+2. **Live Supabase Runtime End-to-End Test — Pending Live Credentials:** Unit and SQL-invariant suites run offline without live database credentials (`.env.local` not present in workspace). Before final demo presentation, connect a real Supabase project in `.env.local`, apply migrations `0001`–`0008`, run `supabase/seed.sql`, and verify one full Manager -> Worker -> Manager -> Client evidence lifecycle end-to-end.
 
 ---
 
