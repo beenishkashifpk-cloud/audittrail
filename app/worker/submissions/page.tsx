@@ -8,7 +8,7 @@ import {
   DuplicateStatusPill,
   EmptyState,
   LocationStatusPill,
-  MilestoneStatusPill,
+  SubmissionReviewStatusPill,
   SystemVerificationPill,
   UnauthorizedState,
 } from "@/components/ui";
@@ -16,7 +16,7 @@ import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
 import type {
   DuplicateStatus,
   LocationStatus,
-  MilestoneStatus,
+  SubmissionReviewStatus,
 } from "@/lib/domain/types";
 import {
   getUserProjectMemberships,
@@ -107,12 +107,9 @@ async function WorkerSubmissionsLoader() {
               locationStatus: s.location_status as LocationStatus,
               duplicateStatus: s.duplicate_status as DuplicateStatus,
             });
-            const revStatus: MilestoneStatus =
-              s.review_status === "approved"
-                ? "approved"
-                : s.review_status === "rejected"
-                ? "rejected"
-                : "submitted";
+            const revStatus: SubmissionReviewStatus =
+              (s.review_status as SubmissionReviewStatus | null) ??
+              "pending_review";
 
             return (
               <article
@@ -137,7 +134,7 @@ async function WorkerSubmissionsLoader() {
                   <SystemVerificationPill status={verStatus} />
                   <LocationStatusPill status={s.location_status as LocationStatus} />
                   <DuplicateStatusPill status={s.duplicate_status as DuplicateStatus} />
-                  <MilestoneStatusPill status={revStatus} />
+                  <SubmissionReviewStatusPill status={revStatus} />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 border-t border-border pt-2.5 text-xs">

@@ -12,10 +12,12 @@ import { WorkerShell } from "@/components/layout";
 import {
   EmptyState,
   MilestoneStatusPill,
+  SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
 import type {
   MilestoneStatus,
+  SubmissionReviewStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
 
@@ -50,7 +52,7 @@ export interface WorkerSubmissionHistoryItem {
   distanceMeters: number | null;
   siteRadiusMeters: number | null;
   systemVerificationStatus: SystemVerificationStatus;
-  reviewStatus: MilestoneStatus;
+  reviewStatus: SubmissionReviewStatus;
 }
 
 export interface WorkerDashboardClientProps {
@@ -271,7 +273,7 @@ export function WorkerDashboardClient({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <SystemVerificationPill status={item.systemVerificationStatus} />
-                    <MilestoneStatusPill status={item.reviewStatus} />
+                    <SubmissionReviewStatusPill status={item.reviewStatus} />
                   </div>
                 </div>
               ))}

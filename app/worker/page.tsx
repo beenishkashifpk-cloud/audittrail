@@ -10,7 +10,7 @@ import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
 import type {
   DuplicateStatus,
   LocationStatus,
-  MilestoneStatus,
+  SubmissionReviewStatus,
 } from "@/lib/domain/types";
 import {
   getUserProjectMemberships,
@@ -70,12 +70,6 @@ async function WorkerDashboardLoader() {
 
   const history: WorkerSubmissionHistoryItem[] = (subsRes.data ?? []).map((s) => {
     const m = milestoneById.get(s.milestone_id);
-    const mappedReview: MilestoneStatus =
-      s.review_status === "approved"
-        ? "approved"
-        : s.review_status === "rejected"
-        ? "rejected"
-        : "submitted";
 
     return {
       id: s.id as string,
@@ -93,7 +87,8 @@ async function WorkerDashboardLoader() {
         locationStatus: s.location_status as LocationStatus,
         duplicateStatus: s.duplicate_status as DuplicateStatus,
       }),
-      reviewStatus: mappedReview,
+      reviewStatus:
+        (s.review_status as SubmissionReviewStatus | null) ?? "pending_review",
     };
   });
 

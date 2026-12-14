@@ -57,6 +57,14 @@ export async function POST(
     );
   }
 
+  if (targetProfile.id === ctx.userId && parsed.data.role !== "manager") {
+    return apiError(
+      "CANNOT_DEMOTE_SELF",
+      "You cannot demote yourself from the manager role.",
+      400
+    );
+  }
+
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("project_members")
