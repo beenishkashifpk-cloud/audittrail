@@ -12,13 +12,120 @@ const migration1 = fs.readFileSync(
   "utf8"
 );
 
-const migration2 = fs.readFileSync(
-  path.resolve(process.cwd(), "supabase/migrations/0002_rpc_locking_geofence_phash.sql"),
-  "utf8"
+const migrationFiles = fs
+  .readdirSync(path.resolve(process.cwd(), "supabase/migrations"))
+  .filter((name) => name.endsWith(".sql"))
+  .sort();
+
+const migrationsByName = new Map(
+  migrationFiles.map((name) => [
+    name,
+    fs.readFileSync(
+      path.resolve(process.cwd(), "supabase/migrations", name),
+      "utf8"
+    ),
+  ])
 );
+
+const allMigrationsSql = migrationFiles
+  .map((name) => migrationsByName.get(name) ?? "")
+  .join("\n\n");
+
+function stripComments(sql: string): string {
+  return sql.replace(/('(?:''|[^'])*')|--[^\r\n]*|\/\*[\s\S]*?\*\//g, (m, str) =>
+    str ? m : " "
+  );
+}
+
+function stripDollarQuotedBlocks(sql: string): string {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "'" && sql[j + 1] === "'") {
+          j += 2;
+        } else if (sql[j] === "'") {
+          j += 1;
+          break;
+        } else {
+          j += 1;
+        }
+      }
+      out += sql.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    if (sql[i] === "$") {
+      const tagMatch = sql.slice(i).match(/^\$(?:[a-zA-Z_][a-zA-Z0-9_]*)?\$/);
+      if (tagMatch) {
+        const tag = tagMatch[0];
+        const closeIdx = sql.indexOf(tag, i + tag.length);
+        if (closeIdx !== -1) {
+          out += " $$ /*dollar*/ $$ ";
+          i = closeIdx + tag.length;
+          continue;
+        }
+      }
+    }
+
+    out += sql[i];
+    i += 1;
+  }
+  return out;
+}
+
+function evaluateCompatSql(
+  compat: string,
+  migrations: Array<{ name: string; sql: string }>
+) {
+  const [stepA = "", stepB = ""] = compat.split("-- STEP B (POST-0001)");
+  const combinedClean = migrations.map((m) => stripComments(m.sql)).join("\n\n");
+  const topLevelClean = migrations
+    .map((m) => stripDollarQuotedBlocks(stripComments(m.sql)))
+    .join("\n\n");
+
+  const hasDestructiveDdl =
+    /\bDROP\s+TABLE\b/i.test(stripComments(compat)) ||
+    /\bTRUNCATE\b/i.test(stripComments(compat)) ||
+    /\bDELETE\s+FROM\b/i.test(stripComments(compat));
+
+  const createdIndexes = [
+    ...topLevelClean.matchAll(
+      /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_]+)\s+ON\s+(?:public\.)?([a-zA-Z0-9_]+)/gi
+    ),
+  ].map((m) => ({
+    idempotent: Boolean(m[1]),
+    indexName: m[2].toLowerCase(),
+    tableName: m[3].toLowerCase(),
+  }));
+
+  const stepBInsertMatch = stepB.match(
+    /INSERT INTO public\.profiles\s*\(([^)]+)\)\s*SELECT[\s\S]*?FROM auth\.users[\s\S]*?ON CONFLICT DO NOTHING;/i
+  );
+
+  return {
+    stepA,
+    stepB,
+    hasDestructiveDdl,
+    hasCurrentUserRoleInMigrations: /\bcurrent_user_role\b/i.test(combinedClean),
+    createdIndexes,
+    stepBInsertColumns: stepBInsertMatch
+      ? stepBInsertMatch[1].split(",").map((c) => c.trim().toLowerCase())
+      : [],
+    stepBInsertSql: stepBInsertMatch ? stepBInsertMatch[0] : "",
+  };
+}
 
 describe("Pre-Migration Compatibility SQL Static Invariants", () => {
   const [stepA, stepB = ""] = compatSql.split("-- STEP B (POST-0001)");
+  const allMigrationList = migrationFiles.map((name) => ({
+    name,
+    sql: migrationsByName.get(name) ?? "",
+  }));
+  const evaluated = evaluateCompatSql(compatSql, allMigrationList);
 
   it("never drops tables, truncates data, or deletes rows", () => {
     expect(compatSql).not.toMatch(/\bDROP\s+TABLE\b/i);
@@ -101,6 +208,115 @@ describe("Pre-Migration Compatibility SQL Static Invariants", () => {
     expect(stepA).toContain(
       "REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon, authenticated;"
     );
-    expect(migration2).not.toContain("current_user_role");
+    expect(stripComments(allMigrationsSql)).not.toMatch(/\bcurrent_user_role\b/i);
+  });
+
+  it("renames every colliding legacy schema.sql index and isolates all archived backup tables across 0001-0009", () => {
+    expect(migrationFiles.length).toBeGreaterThanOrEqual(9);
+
+    const legacyIndexRenames: Array<[string, string, string]> = [
+      ["legacy_sites_backup", "idx_sites_location", "idx_legacy_sites_backup_location"],
+      ["legacy_milestones_backup", "idx_milestones_site_id", "idx_legacy_milestones_backup_site_id"],
+      ["legacy_milestones_backup", "idx_milestones_status", "idx_legacy_milestones_backup_status"],
+      ["legacy_photos_backup", "idx_photos_milestone_id", "idx_legacy_photos_backup_milestone_id"],
+      ["legacy_photos_backup", "idx_photos_uploaded_by", "idx_legacy_photos_backup_uploaded_by"],
+      ["legacy_photos_backup", "idx_photos_file_hash", "idx_legacy_photos_backup_file_hash"],
+      ["legacy_photos_backup", "idx_photos_phash", "idx_legacy_photos_backup_phash"],
+    ];
+
+    for (const [backupTable, oldIdx, newIdx] of legacyIndexRenames) {
+      expect(stepA).toContain(`tablename = '${backupTable}' AND indexname = '${oldIdx}'`);
+      expect(stepA).toContain(`ALTER INDEX public.${oldIdx} RENAME TO ${newIdx};`);
+    }
+
+    // Parse top-level CREATE [UNIQUE] INDEX statements across 0001-0009 (comment & dollar-body safe)
+    const { createdIndexes, hasCurrentUserRoleInMigrations, hasDestructiveDdl } = evaluated;
+    expect(hasDestructiveDdl).toBe(false);
+    expect(hasCurrentUserRoleInMigrations).toBe(false);
+    expect(createdIndexes.length).toBeGreaterThanOrEqual(18);
+
+    const renamedBackupIndexes = new Set(legacyIndexRenames.map(([, , renamed]) => renamed));
+    for (const idx of createdIndexes) {
+      expect(idx.idempotent, `Index ${idx.indexName} must use IF NOT EXISTS`).toBe(true);
+      expect(
+        renamedBackupIndexes.has(idx.indexName),
+        `Migration index ${idx.indexName} collides with archived backup index`
+      ).toBe(false);
+    }
+
+    // Confirm post-0001 extension tables/indexes in 0006-0009 remain idempotent & collision-free
+    const migration7TopLevel = stripDollarQuotedBlocks(
+      stripComments(migrationsByName.get("0007_weather_penalties_notifications.sql") ?? "")
+    );
+    for (const expected0007Index of [
+      "idx_penalty_history_milestone",
+      "idx_penalty_history_project",
+      "idx_notifications_dedupe_key",
+      "idx_notifications_recipient_created",
+    ]) {
+      expect(createdIndexes.some((i) => i.indexName === expected0007Index)).toBe(true);
+      expect(migration7TopLevel).toMatch(
+        new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+${expected0007Index}\\b`, "i")
+      );
+    }
+
+    // Confirm conflict guards run before archiving legacy tables and policies are cleaned on backup tables
+    for (const [origTable, backupTable] of [
+      ["photos", "legacy_photos_backup"],
+      ["milestones", "legacy_milestones_backup"],
+      ["sites", "legacy_sites_backup"],
+    ]) {
+      expect(stepA).toMatch(
+        new RegExp(
+          `table_name = '${backupTable}'[\\s\\S]*?RAISE EXCEPTION[\\s\\S]*?ALTER TABLE public\\.${origTable} RENAME TO ${backupTable};`
+        )
+      );
+    }
+    expect(stepA).toContain(
+      "tablename IN ('legacy_sites_backup', 'legacy_milestones_backup', 'legacy_photos_backup')"
+    );
+    expect(stepA).toContain("DROP POLICY IF EXISTS %I ON %I.%I;");
+  });
+
+  it("handles repeat-run profile nullability safely and backfills only non-privileged member roles in STEP B", () => {
+    // Repeat-run ELSIF branch must catch legacy_schema_role if a prior partial run left NOT NULL
+    expect(stepA).toMatch(
+      /column_name = 'legacy_schema_role'[\s\S]*?is_nullable = 'NO'[\s\S]*?ALTER TABLE public\.profiles ALTER COLUMN legacy_schema_role DROP NOT NULL;/
+    );
+
+    expect(evaluated.stepBInsertSql).not.toBe("");
+    expect(evaluated.stepBInsertColumns).toEqual([
+      "id",
+      "full_name",
+      "email",
+      "account_role",
+    ]);
+    expect(evaluated.stepBInsertColumns).not.toContain("role");
+    expect(evaluated.stepBInsertColumns).not.toContain("legacy_schema_role");
+    expect(evaluated.stepBInsertSql).toContain("'member'");
+    expect(evaluated.stepBInsertSql).not.toContain("'admin'");
+    expect(evaluated.stepBInsertSql).toContain("u.deleted_at IS NULL");
+  });
+
+  it("flags destructive SQL, colliding non-idempotent indexes, legacy current_user_role leaks, and admin backfills in mutated fixtures", () => {
+    const destructiveCompat = `${stepA}\nDROP TABLE public.sites;\n-- STEP B (POST-0001)\n${stepB}`;
+    expect(evaluateCompatSql(destructiveCompat, allMigrationList).hasDestructiveDdl).toBe(true);
+
+    const leakedRoleMigration = evaluateCompatSql(compatSql, [
+      ...allMigrationList,
+      {
+        name: "0010_bad_legacy_call.sql",
+        sql: "SELECT public.current_user_role(); CREATE INDEX idx_legacy_sites_backup_location ON public.sites(location);",
+      },
+    ]);
+    expect(leakedRoleMigration.hasCurrentUserRoleInMigrations).toBe(true);
+    expect(
+      leakedRoleMigration.createdIndexes.some(
+        (i) => i.indexName === "idx_legacy_sites_backup_location" && !i.idempotent
+      )
+    ).toBe(true);
+
+    const privilegeEscalatingBackfill = `${stepA}\n-- STEP B (POST-0001)\nBEGIN;\nDO $$\nBEGIN\nEXECUTE $sql$\nINSERT INTO public.profiles (id, full_name, email, account_role)\nSELECT u.id, u.email, u.email, 'admin' FROM auth.users u ON CONFLICT DO NOTHING;\n$sql$;\nEND;\n$$;\nCOMMIT;`;
+    expect(evaluateCompatSql(privilegeEscalatingBackfill, allMigrationList).stepBInsertSql).toContain("'admin'");
   });
 });
