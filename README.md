@@ -76,7 +76,7 @@ Then run `supabase/seed.sql` in the Supabase SQL Editor to seed the synthetic **
 npm.cmd run dev        # Start local Next.js dev server on http://localhost:3000
 npm.cmd run typecheck  # tsc --noEmit
 npm.cmd run lint       # eslint
-npx.cmd vitest run     # 22 unit & SQL security-invariant test files
+npx.cmd vitest run     # 23 unit & SQL security-invariant test files
 npm.cmd run build      # Production Next.js build (Turbopack)
 ```
 

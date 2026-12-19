@@ -31,6 +31,7 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 | :--- | :--- | :--- | :--- |
 | `/api/health` | `GET` | Public | Placeholder-aware boolean readiness flags (`supabaseConfigured`, `serviceRoleConfigured`, `appUrlConfigured`, `resendConfigured`; zero secrets or user data) |
 | `/api/auth/me` | `GET` | Authenticated | Caller identity + resolved memberships |
+| `/api/auth/password` | `POST` | Authenticated self | Rate-limited password update & recovery completion (`updateUser`) |
 | `/api/auth/signout` | `POST` | Authenticated session | Cookie/session termination |
 | `/api/profile` | `PATCH` | Authenticated self | Update non-privileged profile fields only |
 | `/api/projects`, `/api/projects/[projectId]` | `GET`, `POST` (`/projects`); `GET`, `PATCH` (`/[projectId]`) | Manager / Member scoped | Project creation, update & workspace inspection |

@@ -4,7 +4,7 @@
 
 | Threat / Vulnerability Class | Control Implemented in AuditTrail |
 | :--- | :--- |
-| **Unauthorized API / Unauthenticated Access** | All 23 protected `app/api/**/route.ts` handlers call `getAuthenticatedContext()` on the server (`/api/auth/signout` uses `createServerSupabaseClient`; `/api/health` is intentionally read-only public `GET`). |
+| **Unauthorized API / Unauthenticated Access** | All 24 protected `app/api/**/route.ts` handlers call `getAuthenticatedContext()` on the server (`/api/auth/signout` uses `createServerSupabaseClient`; `/api/health` is intentionally read-only public `GET`). |
 | **Privilege Escalation via Public Signup** | Self-signup creates standard authenticated `profiles` records; project roles (`manager`, `worker`, `client`) are scoped via `project_members` and server-verified per `projectId`. |
 | **Client Portal Writes / Horizontal IDOR** | All 3 `/api/client/*` endpoints export `GET` only; database RPCs (`0008`) filter strictly by authenticated client `project_members` membership and `review_status = 'approved'`, returning `404`/`403` on unauthorized `submissionId`s. |
 | **Private Photo Exposure** | Photos live in the private `evidence` bucket; raw `storage_path` values are never rendered inside `"use client"` components. Authorized viewers receive short-lived `120s` server-generated signed URLs. |
@@ -31,10 +31,10 @@ $env:NEXT_PUBLIC_SUPABASE_ANON_KEY='ci-placeholder-anon-key'
 npm.cmd run build
 ```
 
-### Coverage Across 22 Vitest Files (`112` Tests)
+### Coverage Across 23 Vitest Files (`117` Tests)
 
 - **Core Security & Cross-Role Matrix:** `chunk8-security-matrix.test.ts`, `chunk9-security-fixes.test.ts`, `sql-compat-invariants.test.ts`, `sql-security-invariants.test.ts` (API auth gates, `GET`-only `/api/client/*`, zero secret/`storage_path`/admin leaks in `"use client"` code, RLS on all 16 tables across `0001`–`0009`, `REVOKE PUBLIC` / `GRANT service_role` on RPCs including Migration `0009` revocation of legacy `get_client_approved_evidence`, non-destructive `pre_migration_compat.sql` static invariants, Manager self-demotion & self-removal guards)
-- **Foundation, Routing & Validation:** `api-response.test.ts`, `env.test.ts`, `routing.test.ts`, `schemas.test.ts`, `state-machine.test.ts`
+- **Foundation, Auth, Routing & Validation:** `api-response.test.ts`, `env.test.ts`, `password-recovery-and-cleanup.test.ts`, `routing.test.ts`, `schemas.test.ts`, `state-machine.test.ts`
 - **Geofencing, Imaging & Duplicate Detection:** `geofence.test.ts`, `image-validation.test.ts`, `chunk2-verification-and-policies.test.ts`, `chunk3-submission-invariants.test.ts`, `phash-and-duplicates.test.ts`
 - **Atomic Manager Reviews:** `chunk5-manager-reviews.test.ts`, `chunk5-locking-sql-invariants.test.ts`
 - **Weather, Penalties & Notifications:** `chunk6-weather-and-penalties.test.ts`, `chunk6-sql-invariants.test.ts`, `chunk6-notifications-and-security.test.ts`

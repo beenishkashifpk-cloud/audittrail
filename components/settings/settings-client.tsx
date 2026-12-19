@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -16,6 +16,7 @@ import {
   CardTitle,
   Input,
 } from "@/components/ui";
+import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
 export interface SettingsClientProps {
@@ -28,6 +29,68 @@ export interface SettingsClientProps {
     role: ProjectRole;
   }>;
   defaultWorkspace: string;
+  recoveryMode?: boolean;
+  supabaseConfigured?: boolean;
+}
+
+interface PasswordFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  show: boolean;
+  onToggleShow: () => void;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  placeholder?: string;
+}
+
+function PasswordField({
+  id,
+  label,
+  value,
+  show,
+  onToggleShow,
+  onChange,
+  disabled,
+  placeholder,
+}: PasswordFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-ink">
+        {label}
+        <span className="ml-1 text-danger" aria-hidden="true">
+          *
+        </span>
+      </label>
+      <div className="relative flex items-center">
+        <input
+          id={id}
+          type={show ? "text" : "password"}
+          autoComplete="new-password"
+          required
+          minLength={8}
+          maxLength={128}
+          disabled={disabled}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full rounded-lg border border-border-strong bg-surface py-2.5 pr-10 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
+        />
+        <button
+          type="button"
+          onClick={onToggleShow}
+          aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          className="absolute right-3 cursor-pointer text-ink-muted hover:text-ink"
+        >
+          {show ? (
+            <EyeOff className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Eye className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function SettingsClient({
@@ -36,12 +99,23 @@ export function SettingsClient({
   accountRole,
   memberships,
   defaultWorkspace,
+  recoveryMode = false,
+  supabaseConfigured = true,
 }: SettingsClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
   const [saving, setSaving] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const [status, setStatus] = React.useState<{
+    tone: "success" | "danger";
+    message: string;
+  } | null>(null);
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showNewPassword, setShowNewPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
+  const [updatingPassword, setUpdatingPassword] = React.useState(false);
+  const [passwordStatus, setPasswordStatus] = React.useState<{
     tone: "success" | "danger";
     message: string;
   } | null>(null);
@@ -68,6 +142,63 @@ export function SettingsClient({
       router.refresh();
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handlePasswordSave(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordStatus(null);
+
+    if (!supabaseConfigured) {
+      setPasswordStatus({
+        tone: "danger",
+        message: "Supabase authentication is not configured yet.",
+      });
+      return;
+    }
+
+    const parsed = updatePasswordSchema.safeParse({
+      newPassword,
+      confirmPassword,
+    });
+    if (!parsed.success) {
+      setPasswordStatus({
+        tone: "danger",
+        message: parsed.error.issues[0]?.message ?? "Check your new password fields.",
+      });
+      return;
+    }
+
+    setUpdatingPassword(true);
+    try {
+      const res = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setPasswordStatus({
+          tone: "danger",
+          message: json?.message ?? "Unable to update password right now.",
+        });
+        return;
+      }
+
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordStatus({
+        tone: "success",
+        message: "Password updated cleanly for your account.",
+      });
+      router.refresh();
+    } catch {
+      setPasswordStatus({
+        tone: "danger",
+        message: "Network error while updating your password.",
+      });
+    } finally {
+      setUpdatingPassword(false);
     }
   }
 
@@ -119,6 +250,13 @@ export function SettingsClient({
           </p>
         </div>
 
+        {recoveryMode && (
+          <Alert tone="info">
+            Password recovery verified. Enter and confirm your new password below
+            to complete securing your account.
+          </Alert>
+        )}
+
         {status && <Alert tone={status.tone}>{status.message}</Alert>}
 
         <Card>
@@ -152,6 +290,56 @@ export function SettingsClient({
               </div>
               <Button type="submit" loading={saving}>
                 Save Changes
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card id="password">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
+              Password &amp; Recovery
+            </CardTitle>
+            <CardDescription>
+              Set a new password (8–128 non-whitespace characters) after a
+              recovery email link or anytime while signed in.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePasswordSave} className="max-w-md space-y-4">
+              {passwordStatus && (
+                <Alert tone={passwordStatus.tone}>{passwordStatus.message}</Alert>
+              )}
+
+              <PasswordField
+                id="settings-new-password"
+                label="New Password"
+                value={newPassword}
+                show={showNewPassword}
+                onToggleShow={() => setShowNewPassword((v) => !v)}
+                onChange={setNewPassword}
+                disabled={!supabaseConfigured}
+                placeholder="Minimum 8 characters"
+              />
+
+              <PasswordField
+                id="settings-confirm-password"
+                label="Confirm New Password"
+                value={confirmPassword}
+                show={showConfirmPassword}
+                onToggleShow={() => setShowConfirmPassword((v) => !v)}
+                onChange={setConfirmPassword}
+                disabled={!supabaseConfigured}
+                placeholder="Re-enter your new password"
+              />
+
+              <Button
+                type="submit"
+                loading={updatingPassword}
+                disabled={!supabaseConfigured}
+              >
+                Update Password
               </Button>
             </form>
           </CardContent>
