@@ -57,16 +57,16 @@ export function AuthPortal({
     setError(null);
     setNotice(null);
 
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check your email and password.");
+      return;
+    }
+
     if (!supabaseConfigured) {
       setError(
         "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase project URL and anon key."
       );
-      return;
-    }
-
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check your email and password.");
       return;
     }
 
@@ -109,16 +109,16 @@ export function AuthPortal({
     setError(null);
     setNotice(null);
 
+    const parsed = signUpSchema.safeParse({ fullName, email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Please complete all fields.");
+      return;
+    }
+
     if (!supabaseConfigured) {
       setError(
         "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase credentials."
       );
-      return;
-    }
-
-    const parsed = signUpSchema.safeParse({ fullName, email, password });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Please complete all fields.");
       return;
     }
 
@@ -163,14 +163,14 @@ export function AuthPortal({
     setError(null);
     setNotice(null);
 
-    if (!supabaseConfigured) {
-      setError("Supabase environment variables are not configured.");
-      return;
-    }
-
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       setError("Enter your registered work email address.");
+      return;
+    }
+
+    if (!supabaseConfigured) {
+      setError("Supabase environment variables are not configured.");
       return;
     }
 
@@ -200,10 +200,23 @@ export function AuthPortal({
   }
 
   return (
-    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-12 bg-canvas">
+    <div className="flex min-h-screen flex-col bg-canvas lg:grid lg:grid-cols-12">
+      {/* Compact mobile brand bar so sign-in form stays immediately above the fold on <lg screens */}
+      <div className="flex items-center justify-between bg-navy px-6 py-4 text-on-navy lg:hidden">
+        <Link href="/">
+          <BrandLogo size="sm" tone="dark" />
+        </Link>
+        <Link
+          href="/"
+          className="text-xs font-medium text-on-navy-surface transition-colors hover:text-on-navy"
+        >
+          Back to site
+        </Link>
+      </div>
+
       {/* Left Deep Navy Trust Anchor (Stitch v2) */}
-      <aside className="flex flex-col justify-between gap-8 bg-navy p-8 text-on-navy lg:col-span-5 lg:p-12">
-        <div className="flex items-center justify-between">
+      <aside className="order-2 flex flex-col justify-between gap-8 bg-navy p-8 text-on-navy lg:order-1 lg:col-span-5 lg:p-12">
+        <div className="hidden items-center justify-between lg:flex">
           <Link href="/">
             <BrandLogo size="md" tone="dark" />
           </Link>
@@ -263,13 +276,13 @@ export function AuthPortal({
       </aside>
 
       {/* Right Auth Form Panel */}
-      <main className="flex items-center justify-center p-6 lg:col-span-7 lg:p-12">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-7 shadow-[var(--shadow-card)] sm:p-8">
+      <main className="order-1 flex flex-1 items-center justify-center p-4 sm:p-6 lg:order-2 lg:col-span-7 lg:p-12">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8">
           {/* 3-Mode Stitch v2 Tabs */}
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="mb-6 grid grid-cols-3 gap-1 rounded-lg bg-subtle p-1"
+            className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1 rounded-lg bg-subtle p-1"
           >
             {(
               [
@@ -287,7 +300,7 @@ export function AuthPortal({
                   aria-selected={active}
                   onClick={() => switchMode(tab.id)}
                   className={cn(
-                    "rounded-md px-3 py-2 text-xs font-semibold transition-colors duration-120 cursor-pointer",
+                    "whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-120 cursor-pointer sm:px-3",
                     active
                       ? "bg-surface text-ink shadow-xs"
                       : "text-ink-secondary hover:text-ink"

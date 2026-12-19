@@ -31,9 +31,9 @@ $env:NEXT_PUBLIC_SUPABASE_ANON_KEY='ci-placeholder-anon-key'
 npm.cmd run build
 ```
 
-### Coverage Across 23 Vitest Files (`117` Tests)
+### Coverage Across 23 Vitest Files (`125` Tests)
 
-- **Core Security & Cross-Role Matrix:** `chunk8-security-matrix.test.ts`, `chunk9-security-fixes.test.ts`, `sql-compat-invariants.test.ts`, `sql-security-invariants.test.ts` (API auth gates, `GET`-only `/api/client/*`, zero secret/`storage_path`/admin leaks in `"use client"` code, RLS on all 16 tables across `0001`–`0009`, `REVOKE PUBLIC` / `GRANT service_role` on RPCs including Migration `0009` revocation of legacy `get_client_approved_evidence`, non-destructive `pre_migration_compat.sql` static invariants, Manager self-demotion & self-removal guards)
+- **Core Security & Cross-Role Matrix:** `chunk8-security-matrix.test.ts`, `chunk9-security-fixes.test.ts`, `sql-compat-invariants.test.ts`, `sql-security-invariants.test.ts` (API auth gates, `GET`-only `/api/client/*`, zero secret/`storage_path`/admin leaks in `"use client"` code, RLS on all 16 tables across `0001`–`0009`, append-only history table immutability triggers & notification update guards, `REVOKE PUBLIC` / `GRANT service_role` on RPCs including chronological `0009` revocation of legacy `get_client_approved_evidence`, non-destructive `pre_migration_compat.sql` static invariants, Manager self-demotion & self-removal guards)
 - **Foundation, Auth, Routing & Validation:** `api-response.test.ts`, `env.test.ts`, `password-recovery-and-cleanup.test.ts`, `routing.test.ts`, `schemas.test.ts`, `state-machine.test.ts`
 - **Geofencing, Imaging & Duplicate Detection:** `geofence.test.ts`, `image-validation.test.ts`, `chunk2-verification-and-policies.test.ts`, `chunk3-submission-invariants.test.ts`, `phash-and-duplicates.test.ts`
 - **Atomic Manager Reviews:** `chunk5-manager-reviews.test.ts`, `chunk5-locking-sql-invariants.test.ts`
@@ -44,18 +44,19 @@ npm.cmd run build
 
 ## 3. Verified Live Browser Checks & Remaining Live Supabase Checklist
 
-1. **Live Browser Visual, Responsive & Unauthenticated Guard QA (`http://localhost:3000`, offline production build) — PASSED:**
-   - **Landing Page (`/`):** Verified at Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) with zero horizontal overflow, zero console/page errors, working Hero role switcher (`Manager Review`, `Worker Capture`, `Client Portal`), and working mobile/tablet navigation drawer (`PublicHeader` switches to the responsive menu below `lg` / `1024px` to avoid tablet navbar crowding).
-   - **Auth Pages (`/login`, `/signup`):** Verified clean rendering, zero console errors, and zero horizontal overflow at `1440×900` and `390×844` (without submitting credentials against placeholder CI Supabase URLs).
-   - **Unauthenticated Route Guards:** Verified direct visits to `/manager`, `/worker`, and `/client` each redirect cleanly to `/login` without exposing role dashboards.
-2. **Live Supabase Runtime End-to-End Test — Pending Live Credentials:** Unit and SQL-invariant suites run offline without live database credentials. Before final demo presentation:
+1. **Browser Visual, Responsive, Accessibility & Permission Guard QA (`http://localhost:3005`, offline production build under `ci-placeholder` Supabase keys) — PASSED (`r/responsive-qa-demo`):**
+   - **Landing Page (`/`):** Verified at Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) with `0px` horizontal overflow (`boundingBox().width` matching viewport client width), `0` console/page errors, working Hero role switcher tabs (`Manager Review`, `Worker Capture`, `Client Portal` updating `aria-selected` and preview copy), accessible `<lg` drawer open/close at `768px` & `390px`, and sequential `Tab` focus rings.
+   - **Auth Pages (`/login`, `/signup`):** Verified at `1440×900` and `390×844` with `0px` horizontal overflow and `0` console/page errors. Fixed mobile `<lg` ordering so the Auth form stays above the initial `844px` fold, prevented two-line wrapping on `"Create Account"` at `390px`, verified password show/hide toggle (`type="password"` <-> `"text"`), and moved Zod validation (`"Enter a valid email address."`) ahead of missing-env warnings on invalid form input.
+   - **Unauthenticated Route Guards (Direct Navigation Check):** Directly tested all 10 protected routes (`/manager`, `/manager/projects`, `/manager/reviews`, `/manager/penalties`, `/worker`, `/worker/capture`, `/worker/submissions`, `/client`, `/client/evidence`, `/settings`) at `1440×900`; every route redirected cleanly to `/login` (`HTTP 200`, `0` exposed role UI, `0` console/page errors). `/api/health` returned `{ ok: true, supabaseConfigured: false, ... }` safely under placeholder keys.
+   - **Genuine Captured Screenshots:** Stored under `docs/qa-screenshots/` (`landing-desktop-1440.png`, `landing-tablet-drawer-768.png`, `landing-mobile-390.png`, `login-desktop-1440.png`, `login-mobile-390.png`, `signup-mobile-390.png`).
+2. **Authenticated Live Supabase & Camera/GPS End-to-End Test — BLOCKED Pending Live Database Gate (Phase 5):** Unit, SQL-invariant, and unauthenticated browser checks run offline without live database credentials. Live authenticated screenshots, `/worker/capture` browser camera/GPS denial testing, and end-to-end persistence remain **untested** until live Supabase schema inspection (`Queries 1–4`), backups, and approved migrations are completed:
    - Follow the read-only inspection queries, backup procedure, and exact `0001`–`0009` migration steps in [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) (reconciling legacy tables if needed via `supabase/pre_migration_compat.sql`).
-   - Confirm `GET /api/health` returns `supabaseConfigured: true`, `serviceRoleConfigured: true`, and `appUrlConfigured: true` in production, optionally load `supabase/seed.sql`, and verify the 4-stage live workflow below:
-     - [ ] Landing `/` + `/login` + `/signup` + unauthenticated `/manager` -> `/login` redirect
-     - [ ] Manager creates project/site/milestone + invites Worker & Client (verify self-demotion blocked with `CANNOT_DEMOTE_SELF`)
-     - [ ] Worker submits live camera photo + GPS -> verify PostGIS distance, SHA-256/pHash duplicate flag, and `Superseded` badge after resubmission
-     - [ ] Manager approves/rejects in Evidence Inspector (120s signed URL + `review_milestone_atomic` lock) & checks `/manager/penalties`
-     - [ ] Client logs into `/client` & `/client/evidence` -> verify approved-only progress, penalty notice only if enabled, and `403`/`404` on unapproved/other-project evidence IDs
+   - Confirm `GET /api/health` returns `supabaseConfigured: true`, `serviceRoleConfigured: true`, and `appUrlConfigured: true` in production, optionally load `supabase/seed.sql`, and verify the remaining live authenticated workflows below:
+     - [x] Landing `/` + `/login` + `/signup` + unauthenticated `/manager`, `/worker`, `/worker/capture`, `/client`, `/settings` -> `/login` redirect
+     - [ ] Authenticated `/manager`: creates project/site/milestone + invites Worker & Client (verify self-demotion blocked with `CANNOT_DEMOTE_SELF`)
+     - [ ] Authenticated `/worker/capture`: live camera + GPS permission grant/denial + geofence distance, SHA-256/pHash duplicate flag, and `Superseded` badge after resubmission
+     - [ ] Authenticated `/manager/reviews` & `/manager/penalties`: approves/rejects in Evidence Inspector (120s signed URL + `review_milestone_atomic` lock) & checks weather/penalty evaluation
+     - [ ] Authenticated `/client` & `/client/evidence`: approved-only progress, penalty notice only if enabled, and `403`/`404` on unapproved/other-project evidence IDs
 
 ---
 
