@@ -45,7 +45,7 @@ Copy `.env.example` to `.env.local` (never commit `.env.local`):
 
 ### 3. Provision Supabase Schema, PostGIS & Private Storage
 
-Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI:
+Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI (run the read-only inspection queries in [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md) first; if legacy `schema.sql` tables or pre-existing `auth.users` exist, run `STEP A` before `0001` and `STEP B` after `0009` using `supabase/pre_migration_compat.sql`):
 
 1. `supabase/migrations/0001_core_schema_and_rls.sql`
 2. `supabase/migrations/0002_rpc_locking_geofence_phash.sql`
@@ -55,6 +55,7 @@ Apply the versioned SQL migrations in strict numeric order inside your Supabase 
 6. `supabase/migrations/0006_manager_review_locking_and_helpers.sql`
 7. `supabase/migrations/0007_weather_penalties_notifications.sql`
 8. `supabase/migrations/0008_client_portal_privacy_rpcs.sql`
+9. `supabase/migrations/0009_revoke_legacy_client_evidence_rpc.sql`
 
 Confirm that:
 - The `postgis` extension is enabled.
@@ -75,7 +76,7 @@ Then run `supabase/seed.sql` in the Supabase SQL Editor to seed the synthetic **
 npm.cmd run dev        # Start local Next.js dev server on http://localhost:3000
 npm.cmd run typecheck  # tsc --noEmit
 npm.cmd run lint       # eslint
-npx.cmd vitest run     # 20 unit & SQL security-invariant test files
+npx.cmd vitest run     # 22 unit & SQL security-invariant test files
 npm.cmd run build      # Production Next.js build (Turbopack)
 ```
 
@@ -85,7 +86,7 @@ npm.cmd run build      # Production Next.js build (Turbopack)
 
 ## Free-Tier Deployment & Maintenance Checklist
 
-1. **Supabase Free Tier (7-Day Inactivity Pause):** Free-tier Supabase projects pause automatically after 7 days of inactivity. Ping `GET /api/health` or open the Supabase dashboard 24–48 hours before any live demo/evaluation.
+1. **Supabase Free Tier (7-Day Inactivity Pause):** Free-tier Supabase projects pause automatically after 7 days of inactivity. Check `GET /api/health` (`supabaseConfigured`, `serviceRoleConfigured`, `appUrlConfigured`, `resendConfigured`) or open the Supabase dashboard 24–48 hours before any live demo/evaluation.
 2. **Vercel Hobby Tier:** Configure all server secrets (`SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`) strictly in Vercel Environment Variables (never `NEXT_PUBLIC_*`). Keep `sharp` running in Node.js server handlers (`next build` + Vercel serverless Node runtime).
 3. **Open-Meteo Weather Data (CC BY 4.0):** AuditTrail displays attribution in the public footer and caches settled archive queries in `weather_records`. Archive data carries an ~5-day lag; unconfirmed days trigger explicit `manual_review` instead of assuming zero rain.
 4. **Resend Sandbox Mode:** Without a verified custom sending domain, set `EMAIL_DEMO_OVERRIDE_TO` to your verified Resend test address; in-app notifications always persist in `notifications`.
@@ -95,5 +96,6 @@ npm.cmd run build      # Production Next.js build (Turbopack)
 ## Documentation Index
 
 - [Architecture, Routes, Schema & Business Rules](docs/SPEC_AND_ARCHITECTURE.md)
+- [Database Verification & Migration Compatibility Runbook](docs/DATABASE_VERIFICATION.md)
 - [Security Controls, Testing Matrix, Honest Limitations & Demo Script](docs/SECURITY_AND_TESTING.md)
 - [Team Contribution Log (`Beenish`, `Rida`, `Hamiza`)](CONTRIBUTIONS.md)

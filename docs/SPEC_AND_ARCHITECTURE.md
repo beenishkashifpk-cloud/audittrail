@@ -29,15 +29,15 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 
 | Endpoint | Methods | Authorization | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/health` | `GET` | Public | Service readiness & public env check (no secrets or user data) |
+| `/api/health` | `GET` | Public | Placeholder-aware boolean readiness flags (`supabaseConfigured`, `serviceRoleConfigured`, `appUrlConfigured`, `resendConfigured`; zero secrets or user data) |
 | `/api/auth/me` | `GET` | Authenticated | Caller identity + resolved memberships |
 | `/api/auth/signout` | `POST` | Authenticated session | Cookie/session termination |
-| `/api/profile` | `GET`, `PATCH` | Authenticated self | Update non-privileged profile fields only |
-| `/api/projects`, `/api/projects/[projectId]` | `GET`, `POST`, `PATCH`, `DELETE` | Manager / Member scoped | Project creation & workspace inspection |
-| `/api/projects/[projectId]/members` | `GET`, `POST`, `DELETE` | Project Manager | Controlled role/membership assignment |
-| `/api/projects/[projectId]/policies` | `GET`, `PATCH` | Project Manager | Configure geofence, duplicate, & penalty policy controls |
-| `/api/projects/[projectId]/sites`, `/sites/[siteId]` | `GET`, `POST`, `PATCH`, `DELETE` | Project Manager | PostGIS site coordinates, radius & IANA timezone |
-| `/api/projects/[projectId]/milestones`, `/milestones/[milestoneId]`, `/assignments` | `GET`, `POST`, `PATCH`, `DELETE` | Project Manager | Milestones, due dates & worker assignments |
+| `/api/profile` | `PATCH` | Authenticated self | Update non-privileged profile fields only |
+| `/api/projects`, `/api/projects/[projectId]` | `GET`, `POST` (`/projects`); `GET`, `PATCH` (`/[projectId]`) | Manager / Member scoped | Project creation, update & workspace inspection |
+| `/api/projects/[projectId]/members` | `POST`, `DELETE` | Project Manager | Controlled role/membership assignment (blocks self-demotion and self-removal) |
+| `/api/projects/[projectId]/policies` | `PATCH` | Project Manager | Configure geofence, duplicate, & penalty policy controls |
+| `/api/projects/[projectId]/sites`, `/sites/[siteId]` | `POST` (`/sites`), `PATCH` (`/sites/[siteId]`) | Project Manager | PostGIS site coordinates, radius & IANA timezone |
+| `/api/projects/[projectId]/milestones`, `/milestones/[milestoneId]`, `/assignments` | `POST` (`/milestones`), `PATCH` (`/[milestoneId]`), `POST`/`DELETE` (`/assignments`) | Project Manager | Milestones, due dates & worker assignments |
 | `/api/worker/submissions` | `GET`, `POST` | Assigned Worker / Manager | Server-validated upload, PostGIS distance, SHA-256 + pHash duplicate check, atomic RPC |
 | `/api/manager/reviews`, `/reviews/[submissionId]`, `/decision` | `GET`, `POST` | Project Manager | Review queue, signed 120s URL inspector, `FOR UPDATE` approve/reject + idempotency |
 | `/api/manager/penalties`, `/penalties/[assessmentId]/override` | `GET`, `POST` | Project Manager | Weather-aware delay calculation & audited immutable override |
@@ -47,9 +47,9 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 
 ---
 
-## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0008`)
+## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0009`)
 
-Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0008`:
+Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0009` (see [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) and `supabase/pre_migration_compat.sql` for non-destructive legacy schema reconciliation):
 
 - **Core Identity & Project Setup:** `profiles`, `projects`, `project_policies`, `project_members`, `sites`, `site_coordinate_history`, `milestones`, `milestone_assignments`
 - **Evidence, Locking & Audit:** `submissions`, `milestone_status_history`, `idempotency_keys`, `api_rate_limits`
@@ -57,7 +57,7 @@ Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001
 
 ### `service_role`-Restricted PostgreSQL RPCs
 
-All 10 privileged functions explicitly run `REVOKE ALL ON FUNCTION ... FROM PUBLIC` and `GRANT EXECUTE ... TO service_role`:
+All 10 privileged functions explicitly run `REVOKE ALL ON FUNCTION ... FROM PUBLIC` and `GRANT EXECUTE ... TO service_role` (and Migration `0009` explicitly revokes `PUBLIC`, `authenticated`, and `anon` execute access on the legacy `0002` `get_client_approved_evidence(UUID)` RPC):
 
 1. `compute_site_distance_meters` (PostGIS geodesic distance against site coordinate)
 2. `find_similar_phash_submissions` (64-bit Hamming distance visual similarity lookup)
