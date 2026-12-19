@@ -28,6 +28,7 @@ import {
   estimateClientPreviewDistanceMeters,
   formatCoordinates,
 } from "@/lib/domain/geofence";
+import { canSubmitForMilestone } from "@/lib/domain/state-machine";
 import type {
   DuplicateStatus,
   LocationStatus,
@@ -107,9 +108,30 @@ export function EvidenceCaptureClient({
   const router = useRouter();
   const eligibleMilestones = React.useMemo(
     () =>
-      milestones.filter((m) => m.status === "pending" || m.status === "rejected"),
+      milestones.filter(
+        (m) =>
+          canSubmitForMilestone({
+            status: m.status,
+            submissionCount: m.submission_count,
+            maxResubmissions: m.max_resubmissions,
+          }).allowed
+      ),
     [milestones]
   );
+
+  const requestedBlockedReason = React.useMemo(() => {
+    if (!initialMilestoneId) return null;
+    const requested = milestones.find(
+      (m) => m.milestone_id === initialMilestoneId
+    );
+    if (!requested) return null;
+    const check = canSubmitForMilestone({
+      status: requested.status,
+      submissionCount: requested.submission_count,
+      maxResubmissions: requested.max_resubmissions,
+    });
+    return check.allowed ? null : (check.reason ?? null);
+  }, [initialMilestoneId, milestones]);
 
   const defaultId =
     eligibleMilestones.find((m) => m.milestone_id === initialMilestoneId)
@@ -519,7 +541,10 @@ export function EvidenceCaptureClient({
           <EmptyState
             icon={<Camera className="h-5 w-5" />}
             title="No milestones ready for capture"
-            description="Only assigned milestones in Pending or Rejected status can accept new live evidence submissions."
+            description={
+              requestedBlockedReason ??
+              "Only assigned milestones in Pending or Rejected status within project resubmission limits can accept new live evidence submissions."
+            }
             action={
               <Link
                 href="/worker"

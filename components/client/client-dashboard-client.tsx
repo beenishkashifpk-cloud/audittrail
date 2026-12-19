@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ClientShell } from "@/components/layout";
 import {
+  Alert,
   Badge,
   Button,
   EmptyState,
@@ -52,10 +53,12 @@ export function ClientDashboardClient({
     initialOverview.selectedProjectId ?? ""
   );
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
 
   async function handleSelectProject(nextProjectId: string) {
     setSelectedProjectId(nextProjectId);
     setLoading(true);
+    setLoadError(null);
     try {
       const qs = nextProjectId
         ? `?projectId=${encodeURIComponent(nextProjectId)}`
@@ -63,10 +66,18 @@ export function ClientDashboardClient({
       const res = await fetch(`/api/client/overview${qs}`, {
         cache: "no-store",
       });
-      const json = await res.json();
-      if (res.ok && json?.ok) {
-        setOverview(json.data as ClientPortalOverview);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setLoadError(
+          json?.message ?? "Unable to refresh project progress right now."
+        );
+        return;
       }
+      setOverview(json.data as ClientPortalOverview);
+    } catch {
+      setLoadError(
+        "Network error while loading project progress. Please retry."
+      );
     } finally {
       setLoading(false);
     }
@@ -123,6 +134,8 @@ export function ClientDashboardClient({
             </Button>
           </div>
         </div>
+
+        {loadError && <Alert tone="danger">{loadError}</Alert>}
 
         {/* Empty State if Client has zero assigned projects */}
         {overview.projects.length === 0 ? (
@@ -294,6 +307,9 @@ export function ClientDashboardClient({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink-secondary">
                       <span className="telemetry">
                         {p.approvedEvidenceCount} approved photo(s) · {p.siteCount} site(s)
+                        {p.penaltiesVisible
+                          ? ` · ${p.recordedPenaltiesCount} penalty assessment(s)`
+                          : ""}
                       </span>
                       <div className="flex items-center gap-3">
                         {p.nextMilestoneDueAt && (

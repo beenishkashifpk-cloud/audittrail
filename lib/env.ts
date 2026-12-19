@@ -38,11 +38,44 @@ export function getPublicEnv(): PublicEnv {
   };
 }
 
+const PUBLIC_ENV_PLACEHOLDERS = [
+  "your-project-ref.supabase.co",
+  "your-supabase-anon-key",
+  "ci-placeholder.supabase.co",
+  "ci-placeholder-anon-key",
+];
+
+function isConfiguredNonPlaceholder(value: string | undefined): boolean {
+  const trimmed = value?.trim();
+  if (!trimmed) return false;
+  return !PUBLIC_ENV_PLACEHOLDERS.some((marker) => trimmed.includes(marker));
+}
+
 export function isSupabasePublicEnvConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+  return (
+    isConfiguredNonPlaceholder(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    isConfiguredNonPlaceholder(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
+}
+
+export function getHealthReadinessFlags() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
+  const resendKey = process.env.RESEND_API_KEY?.trim() ?? "";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "";
+
+  return {
+    supabaseConfigured: isSupabasePublicEnvConfigured(),
+    serviceRoleConfigured:
+      Boolean(serviceKey) &&
+      serviceKey !== "your-supabase-service-role-key" &&
+      !serviceKey.includes("placeholder"),
+    appUrlConfigured:
+      Boolean(appUrl) &&
+      !appUrl.includes("localhost") &&
+      !appUrl.includes("127.0.0.1"),
+    resendConfigured:
+      Boolean(resendKey) && !resendKey.startsWith("re_placeholder"),
+  };
 }
 
 export function getServerEnv(): ServerEnv {

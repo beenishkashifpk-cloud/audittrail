@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getPublicEnv, getServerEnv } from "@/lib/env";
+import {
+  getHealthReadinessFlags,
+  getPublicEnv,
+  getServerEnv,
+  isSupabasePublicEnvConfigured,
+} from "@/lib/env";
 
 const originalEnv = { ...process.env };
 
@@ -29,5 +34,32 @@ describe("Environment validation", () => {
     expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe("https://demo.supabase.co");
     expect(env.OPEN_METEO_ARCHIVE_URL).toContain("open-meteo.com");
     expect(env.OPEN_METEO_FORECAST_URL).toContain("open-meteo.com");
+  });
+
+  it("treats CI/example placeholder values as unconfigured in health readiness flags", () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://ci-placeholder.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "ci-placeholder-anon-key";
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    expect(isSupabasePublicEnvConfigured()).toBe(false);
+    expect(getHealthReadinessFlags()).toEqual({
+      supabaseConfigured: false,
+      serviceRoleConfigured: false,
+      appUrlConfigured: false,
+      resendConfigured: false,
+    });
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://realproject.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "real-anon-key";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "real-service-key";
+    process.env.NEXT_PUBLIC_APP_URL = "https://audittrail-one.vercel.app";
+
+    expect(getHealthReadinessFlags()).toEqual({
+      supabaseConfigured: true,
+      serviceRoleConfigured: true,
+      appUrlConfigured: true,
+      resendConfigured: false,
+    });
   });
 });

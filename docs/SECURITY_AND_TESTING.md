@@ -33,7 +33,7 @@ npm.cmd run build
 
 ### Coverage Across 20 Vitest Files (`102` Tests)
 
-- **Core Security & Cross-Role Matrix:** `chunk8-security-matrix.test.ts` (API auth gates, `GET`-only `/api/client/*`, zero secret/`storage_path`/admin leaks in `"use client"` code, RLS on all 16 tables across `0001`–`0008`, `REVOKE PUBLIC` / `GRANT service_role` on all 10 RPCs, integrated route coverage), `sql-security-invariants.test.ts`
+- **Core Security & Cross-Role Matrix:** `chunk8-security-matrix.test.ts`, `chunk9-security-fixes.test.ts` (API auth gates, `GET`-only `/api/client/*`, zero secret/`storage_path`/admin leaks in `"use client"` code, RLS on all 16 tables across `0001`–`0009`, `REVOKE PUBLIC` / `GRANT service_role` on RPCs including Migration `0009` revocation of legacy `get_client_approved_evidence`, Manager self-demotion & self-removal guards), `sql-security-invariants.test.ts`
 - **Foundation, Routing & Validation:** `api-response.test.ts`, `env.test.ts`, `routing.test.ts`, `schemas.test.ts`, `state-machine.test.ts`
 - **Geofencing, Imaging & Duplicate Detection:** `geofence.test.ts`, `image-validation.test.ts`, `chunk2-verification-and-policies.test.ts`, `chunk3-submission-invariants.test.ts`, `phash-and-duplicates.test.ts`
 - **Atomic Manager Reviews:** `chunk5-manager-reviews.test.ts`, `chunk5-locking-sql-invariants.test.ts`
@@ -48,7 +48,15 @@ npm.cmd run build
    - **Landing Page (`/`):** Verified at Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) with zero horizontal overflow, zero console/page errors, working Hero role switcher (`Manager Review`, `Worker Capture`, `Client Portal`), and working mobile/tablet navigation drawer (`PublicHeader` switches to the responsive menu below `lg` / `1024px` to avoid tablet navbar crowding).
    - **Auth Pages (`/login`, `/signup`):** Verified clean rendering, zero console errors, and zero horizontal overflow at `1440×900` and `390×844` (without submitting credentials against placeholder CI Supabase URLs).
    - **Unauthenticated Route Guards:** Verified direct visits to `/manager`, `/worker`, and `/client` each redirect cleanly to `/login` without exposing role dashboards.
-2. **Live Supabase Runtime End-to-End Test — Pending Live Credentials:** Unit and SQL-invariant suites run offline without live database credentials (`.env.local` not present in workspace). Before final demo presentation, connect a real Supabase project in `.env.local`, apply migrations `0001`–`0008`, run `supabase/seed.sql`, and verify one full Manager -> Worker -> Manager -> Client evidence lifecycle end-to-end.
+2. **Live Supabase Runtime End-to-End Test — Pending Live Credentials:** Unit and SQL-invariant suites run offline without live database credentials (`.env.local` not present in workspace). Before final demo presentation:
+   - Run the read-only live schema check and take full schema + `public` + `auth` + Storage backups.
+   - If pre-existing `schema.sql` tables or `auth.users` exist, reconcile safely using [supabase/pre_migration_compat.sql](file:///C:/Users/HCE/.gemini/antigravity/scratch/audittrail/supabase/pre_migration_compat.sql) (never dropping live data blindly), then apply migrations `0001` through `0009` in order.
+   - Confirm `GET /api/health` returns `supabaseConfigured: true`, `serviceRoleConfigured: true`, and `appUrlConfigured: true` in production, optionally load `supabase/seed.sql`, and verify the 4-stage live workflow below:
+     - [ ] Landing `/` + `/login` + `/signup` + unauthenticated `/manager` -> `/login` redirect
+     - [ ] Manager creates project/site/milestone + invites Worker & Client (verify self-demotion blocked with `CANNOT_DEMOTE_SELF`)
+     - [ ] Worker submits live camera photo + GPS -> verify PostGIS distance, SHA-256/pHash duplicate flag, and `Superseded` badge after resubmission
+     - [ ] Manager approves/rejects in Evidence Inspector (120s signed URL + `review_milestone_atomic` lock) & checks `/manager/penalties`
+     - [ ] Client logs into `/client` & `/client/evidence` -> verify approved-only progress, penalty notice only if enabled, and `403`/`404` on unapproved/other-project evidence IDs
 
 ---
 
