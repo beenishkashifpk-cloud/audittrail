@@ -4,6 +4,7 @@ import { SettingsClient } from "@/components/settings/settings-client";
 import { CardSkeleton } from "@/components/ui";
 import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import type { ProjectRole } from "@/lib/domain/types";
+import { isSupabasePublicEnvConfigured } from "@/lib/env";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
@@ -14,10 +15,18 @@ export const metadata: Metadata = {
   title: "Account & Settings",
 };
 
-async function SettingsLoader() {
-  const ctx = await requireAuthenticatedPage();
+async function SettingsLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ recovery?: string }>;
+}) {
+  const [ctx, params] = await Promise.all([
+    requireAuthenticatedPage(),
+    searchParams,
+  ]);
   const memberships = await getUserProjectMemberships(ctx.userId);
   const defaultWorkspace = resolveWorkspaceForMemberships(memberships);
+  const supabaseConfigured = isSupabasePublicEnvConfigured();
 
   const projectIds = memberships.map((m) => m.project_id);
   const supabase = await createServerSupabaseClient();
@@ -41,11 +50,15 @@ async function SettingsLoader() {
         role: m.role as ProjectRole,
       }))}
       defaultWorkspace={defaultWorkspace}
+      recoveryMode={params.recovery === "1"}
+      supabaseConfigured={supabaseConfigured}
     />
   );
 }
 
-export default function SettingsPage() {
+export default function SettingsPage(props: {
+  searchParams: Promise<{ recovery?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -55,7 +68,7 @@ export default function SettingsPage() {
         </div>
       }
     >
-      <SettingsLoader />
+      <SettingsLoader searchParams={props.searchParams} />
     </Suspense>
   );
 }

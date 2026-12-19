@@ -18,6 +18,27 @@ export const signUpSchema = z.object({
     .max(128, "Password is too long."),
 });
 
+export const updatePasswordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .max(128, "Password must be 128 characters or fewer.")
+      .refine((val) => val.trim().length >= 8, {
+        message: "Password cannot consist only of whitespace.",
+      }),
+    confirmPassword: z.string().min(1, "Please confirm your new password."),
+  })
+  .superRefine((val, ctx) => {
+    if (val.newPassword !== val.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
+
 export const createProjectSchema = z.object({
   name: z
     .string()
