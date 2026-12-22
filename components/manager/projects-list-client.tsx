@@ -50,6 +50,7 @@ export function ProjectsListClient({
   const [editStatus, setEditStatus] = React.useState<"active" | "completed" | "archived">("active");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [modalError, setModalError] = React.useState<string | null>(null);
 
   const visible = projects.filter(
     (p) => statusFilter === "all" || p.status === statusFilter
@@ -60,6 +61,7 @@ export function ProjectsListClient({
     setEditName(p.name);
     setEditStatus(p.status);
     setError(null);
+    setModalError(null);
   };
 
   async function handleEditSave(e: React.FormEvent) {
@@ -67,19 +69,22 @@ export function ProjectsListClient({
     if (!editing) return;
     setSaving(true);
     setError(null);
+    setModalError(null);
     try {
       const res = await fetch(`/api/projects/${editing.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editName.trim(), status: editStatus }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setError(json?.message ?? "Failed to update project.");
+        setModalError(json?.message ?? "Failed to update project.");
         return;
       }
       setEditing(null);
       router.refresh();
+    } catch {
+      setModalError("Network error while updating project. Please retry.");
     } finally {
       setSaving(false);
     }
@@ -89,19 +94,22 @@ export function ProjectsListClient({
     if (!archiving) return;
     setSaving(true);
     setError(null);
+    setModalError(null);
     try {
       const res = await fetch(`/api/projects/${archiving.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "archived" }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setError(json?.message ?? "Failed to archive project.");
+        setModalError(json?.message ?? "Failed to archive project.");
         return;
       }
       setArchiving(null);
       router.refresh();
+    } catch {
+      setModalError("Network error while archiving project. Please retry.");
     } finally {
       setSaving(false);
     }
@@ -132,7 +140,7 @@ export function ProjectsListClient({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {(["all", "active", "completed", "archived"] as const).map((tab) => (
               <button
                 key={tab}
@@ -223,7 +231,10 @@ export function ProjectsListClient({
                     {p.status !== "archived" && (
                       <button
                         type="button"
-                        onClick={() => setArchiving(p)}
+                        onClick={() => {
+                          setModalError(null);
+                          setArchiving(p);
+                        }}
                         className="font-semibold text-danger hover:underline cursor-pointer"
                       >
                         Archive
@@ -248,11 +259,20 @@ export function ProjectsListClient({
       {/* Edit Project Modal */}
       <Modal
         open={Boolean(editing)}
-        onClose={() => setEditing(null)}
+        onClose={() => {
+          setEditing(null);
+          setModalError(null);
+        }}
         title="Edit Project Details"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setEditing(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setEditing(null);
+                setModalError(null);
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" form="edit-project-form" loading={saving}>
@@ -262,6 +282,7 @@ export function ProjectsListClient({
         }
       >
         <form id="edit-project-form" onSubmit={handleEditSave} className="space-y-4">
+          {modalError && <Alert tone="danger">{modalError}</Alert>}
           <Input
             label="Project Name"
             required
@@ -286,13 +307,22 @@ export function ProjectsListClient({
       {/* Destructive Archive Confirmation Dialog (Stitch v2 requirement) */}
       <Modal
         open={Boolean(archiving)}
-        onClose={() => setArchiving(null)}
+        onClose={() => {
+          setArchiving(null);
+          setModalError(null);
+        }}
         title="Archive Project?"
         description="Archived projects retain all historical evidence and audit logs but stop active field workflows."
         maxWidthClass="max-w-sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setArchiving(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setArchiving(null);
+                setModalError(null);
+              }}
+            >
               Cancel
             </Button>
             <Button variant="danger" loading={saving} onClick={handleArchiveConfirm}>
@@ -301,10 +331,13 @@ export function ProjectsListClient({
           </>
         }
       >
-        <p className="text-sm text-ink-secondary">
-          Are you sure you want to archive{" "}
-          <span className="font-semibold text-ink">{archiving?.name}</span>?
-        </p>
+        <div className="space-y-3">
+          {modalError && <Alert tone="danger">{modalError}</Alert>}
+          <p className="text-sm text-ink-secondary">
+            Are you sure you want to archive{" "}
+            <span className="font-semibold text-ink">{archiving?.name}</span>?
+          </p>
+        </div>
       </Modal>
     </ManagerShell>
   );

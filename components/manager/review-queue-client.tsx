@@ -102,7 +102,7 @@ export function ReviewQueueClient({
           `/api/manager/reviews${query ? `?${query}` : ""}`,
           { cache: "no-store" }
         );
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
         if (!res.ok || !json?.ok) {
           setError(json?.message ?? "Failed to refresh evidence review queue.");
           return;

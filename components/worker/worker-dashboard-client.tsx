@@ -152,7 +152,7 @@ export function WorkerDashboardClient({
 
         {/* Assigned Milestones & Deadlines */}
         <section className="space-y-3" aria-label="Upcoming assigned milestones">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <h2 className="font-headline text-base font-semibold text-ink">
               Assigned Milestones
             </h2>
@@ -228,7 +228,7 @@ export function WorkerDashboardClient({
 
         {/* Submission History with Separate Verification & Review Badges */}
         <section className="space-y-3" aria-label="Recent submission history">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-headline text-base font-semibold text-ink">
               Recent Submissions
             </h2>
