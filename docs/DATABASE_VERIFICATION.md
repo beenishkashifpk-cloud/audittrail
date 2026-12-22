@@ -1,6 +1,9 @@
 # AuditTrail — Database Verification & Migration Compatibility Runbook
 
-> **Live Supabase Status:** `UNVERIFIED` until the read-only `SELECT` checks below are executed inside your target Supabase project's **SQL Editor**. Never execute destructive `DROP TABLE`, `TRUNCATE`, or `db reset` commands against live data.
+> **Live Supabase Status (`rtvsljzrxggxfayqngse`):**
+> - **H1 Read-Only Inspection — `COMPLETED`:** Live database confirmed as **Case 2 legacy schema** (`profiles.role`, `sites`, `milestones.due_date`, `photos`; `4` functions; `17` RLS policies; `auth.users=6`, `auth.identities=6`, `profiles=6`, `sites/milestones/photos=0`, `storage.buckets/objects=0`).
+> - **H2 External Tier-1 Backup — `VERIFIED PASS` (Selective Scope Only):** Plain-SQL logical export verified read-only at `E:\AuditTrail-Backups\h2_20261222_192641_0335b9d1` (`19/19` artifacts, `18/18` `SHA256SUMS.txt` checksums matched, `17/17` manifest payload entries matched, row counts matched, `21/21` ACL targets exact). Exported with `--no-owner --no-acl` (omits roles, ownership, `GRANT`/`REVOKE` ACLs, and Storage DDL/binaries); **multi-snapshot logical export, not a complete platform backup**.
+> - **Pending Gates (NOT Yet Executed):** Isolated PostgreSQL 17 restore test, Supabase SQL Editor **Checkpoints `0A` & `0B`** (live `aclexplode` ACL snapshot saved outside Git), `STEP A`, migrations `0001`–`0009`, and `STEP B`. Never execute destructive `DROP TABLE`, `TRUNCATE`, or `db reset` commands against live data.
 
 ---
 
@@ -120,11 +123,12 @@ ORDER BY b.id;
   1. Skip `STEP A` and apply `0001` through `0009` in strict numeric order.
   2. If `auth.users` existed beforehand (`active_auth_users > 0`), run `STEP B` from [supabase/pre_migration_compat.sql](../supabase/pre_migration_compat.sql) after `0001`.
 - **Case 2 — Legacy `schema.sql` Detected (`profiles.role`, `sites` missing `project_id`, `milestones.due_date`, or `photos`):**
-  1. Pause new user signups briefly.
-  2. Run `STEP A (PRE-0001)` of [supabase/pre_migration_compat.sql](../supabase/pre_migration_compat.sql) (renames `role` → nullable `legacy_schema_role` + adds `account_role`, archives `sites`/`milestones`/`photos` as `legacy_*_backup` with RLS + `REVOKE ALL`, renames colliding indexes/PKs, and checks `public.current_user_role()` dependencies).
-  3. Inspect Manual Verification Point 1 before continuing.
-  4. Apply migrations `0001` through `0009` sequentially.
-  5. Run `STEP B (POST-0001)` of [supabase/pre_migration_compat.sql](../supabase/pre_migration_compat.sql) and verify `missing_profiles = 0`.
+  1. Run read-only **Checkpoints `0A` (extensions) & `0B` (`aclexplode` live ACL snapshot exported outside Git)** in Supabase SQL Editor first (`--no-owner --no-acl` omits grants from the backup dump).
+  2. Pause new user signups before `STEP A` and keep them paused until `0001` replaces legacy `handle_new_user()` (authenticated `profiles` reads/updates temporarily fail in that window).
+  3. Run `STEP A (PRE-0001)` of [supabase/pre_migration_compat.sql](../supabase/pre_migration_compat.sql) (`lines 29–321` as-is — already wrapped in `BEGIN; ... COMMIT;`; do **not** double-wrap). It renames `role` → nullable `legacy_schema_role` + adds `account_role`, drops obsolete legacy profile policies including `profiles_select` and `profiles_update_own`, archives `sites`/`milestones`/`photos` as `legacy_*_backup` with RLS + `REVOKE ALL`, renames colliding indexes/PKs, and checks & revokes both `public.current_user_role()` and `public.get_my_role()`.
+  4. Inspect Manual Verification Point 1 before continuing (if verification fails, stop and roll back `STEP A` instead of running `0001`).
+  5. Apply migrations `0001` through `0009` sequentially, wrapping **each individual file** in `BEGIN; ... COMMIT;` (all PostGIS-using functions include `SET search_path = public, extensions` for Supabase `extensions`-schema compatibility).
+  6. Run `STEP B (POST-0001)` of [supabase/pre_migration_compat.sql](../supabase/pre_migration_compat.sql) (`lines 338–385` as-is — already wrapped in `BEGIN; ... COMMIT;`; do **not** double-wrap) and verify `missing_profiles = 0`.
 - **Case 3 — Partial Modern Schema (`0001`–`0008` already applied):**
   1. **Do NOT re-run `0001` or `0007` verbatim** (`CREATE POLICY` statements without `DROP POLICY IF EXISTS` fail on repeat runs).
   2. Apply only the remaining migrations (such as `0009_revoke_legacy_client_evidence_rpc.sql`) and `STEP B` if any `auth.users` lack profiles.

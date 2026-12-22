@@ -45,7 +45,7 @@ Copy `.env.example` to `.env.local` (never commit `.env.local`):
 
 ### 3. Provision Supabase Schema, PostGIS & Private Storage
 
-Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI (run the read-only inspection queries in [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md) first; if legacy `schema.sql` tables or pre-existing `auth.users` exist, run `STEP A` before `0001` and `STEP B` after `0009` using `supabase/pre_migration_compat.sql`):
+Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI (run the read-only inspection queries in [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md) first; if legacy `schema.sql` tables or pre-existing `auth.users` exist, capture live ACLs before `STEP A` and run `STEP A` lines `29–321` as-is before `0001` and `STEP B` lines `338–385` as-is after `0009` from `supabase/pre_migration_compat.sql`—both already include `BEGIN; ... COMMIT;`, while `0001`–`0009` should each be wrapped individually in `BEGIN; ... COMMIT;` inside SQL Editor):
 
 1. `supabase/migrations/0001_core_schema_and_rls.sql`
 2. `supabase/migrations/0002_rpc_locking_geofence_phash.sql`
@@ -76,7 +76,7 @@ Then run `supabase/seed.sql` in the Supabase SQL Editor to seed the synthetic **
 npm.cmd run dev        # Start local Next.js dev server on http://localhost:3000
 npm.cmd run typecheck  # tsc --noEmit
 npm.cmd run lint       # eslint
-npx.cmd vitest run     # 23 unit & SQL security-invariant test files
+npx.cmd vitest run     # 24 unit & SQL security-invariant test files
 npm.cmd run build      # Production Next.js build (Turbopack)
 ```
 
