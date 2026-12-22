@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { createSiteSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -53,7 +58,12 @@ export async function POST(
   });
 
   if (error) {
-    return apiError("SITE_CREATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "SITE_CREATE_FAILED",
+      error,
+      "Unable to create site right now.",
+      400
+    );
   }
 
   const created = Array.isArray(data) ? data[0] : data;

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { getAuthenticatedContext } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -38,7 +43,12 @@ export async function PATCH(request: Request) {
     .single();
 
   if (error) {
-    return apiError("PROFILE_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "PROFILE_UPDATE_FAILED",
+      error,
+      "Unable to update your profile right now.",
+      400
+    );
   }
 
   return apiSuccess(data);

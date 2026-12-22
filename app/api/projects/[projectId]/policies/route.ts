@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { updateProjectPolicySchema } from "@/lib/domain/schemas";
 import { getMissingPenaltyRuleFields } from "@/lib/domain/state-machine";
 import type { ProjectPolicy } from "@/lib/domain/types";
@@ -79,7 +84,12 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return apiError("POLICY_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "POLICY_UPDATE_FAILED",
+      error,
+      "Unable to save project settings right now.",
+      400
+    );
   }
 
   return apiSuccess(data);

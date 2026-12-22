@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { createMilestoneSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -71,7 +76,12 @@ export async function POST(
     .single();
 
   if (error) {
-    return apiError("MILESTONE_CREATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "MILESTONE_CREATE_FAILED",
+      error,
+      "Unable to create milestone right now.",
+      400
+    );
   }
 
   return apiSuccess(data, 201);

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -64,7 +69,12 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return apiError("MILESTONE_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "MILESTONE_UPDATE_FAILED",
+      error,
+      "Unable to update milestone right now.",
+      400
+    );
   }
 
   return apiSuccess(data);

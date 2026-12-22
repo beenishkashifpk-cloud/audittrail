@@ -2,6 +2,7 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { z } from "zod";
+import { sanitizeDatabaseError } from "@/lib/api/response";
 import {
   hammingToSimilarityPercent,
   phashToHex,
@@ -926,11 +927,15 @@ export async function submitManagerReviewDecision(params: {
   );
 
   if (rpcErr) {
+    const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+      rpcErr,
+      "Unable to record manager review decision right now."
+    );
     return {
       ok: false,
-      status: 500,
-      code: "REVIEW_RPC_FAILED",
-      message: rpcErr.message,
+      status: isMissingObject ? 503 : 500,
+      code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "REVIEW_RPC_FAILED",
+      message: safeMessage,
     };
   }
 

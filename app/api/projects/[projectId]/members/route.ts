@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { addProjectMemberSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
@@ -46,7 +51,12 @@ export async function POST(
     .maybeSingle();
 
   if (lookupError) {
-    return apiError("LOOKUP_FAILED", lookupError.message, 500);
+    return apiSafeDatabaseError(
+      "LOOKUP_FAILED",
+      lookupError,
+      "Unable to look up registered account right now.",
+      500
+    );
   }
 
   if (!targetProfile) {
@@ -81,7 +91,12 @@ export async function POST(
     .single();
 
   if (error) {
-    return apiError("MEMBER_ADD_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "MEMBER_ADD_FAILED",
+      error,
+      "Unable to add team member right now.",
+      400
+    );
   }
 
   return apiSuccess({ ...data, profile: targetProfile }, 201);
@@ -128,7 +143,12 @@ export async function DELETE(
     .eq("user_id", memberUserId);
 
   if (error) {
-    return apiError("MEMBER_REMOVE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "MEMBER_REMOVE_FAILED",
+      error,
+      "Unable to remove team member right now.",
+      400
+    );
   }
 
   return apiSuccess({ removedUserId: memberUserId });

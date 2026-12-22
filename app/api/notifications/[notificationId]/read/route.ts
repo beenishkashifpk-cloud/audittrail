@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiError, apiSuccess } from "@/lib/api/response";
+import { apiError, apiSafeDatabaseError, apiSuccess } from "@/lib/api/response";
 import { getAuthenticatedContext } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -29,7 +29,12 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    return apiError("NOTIFICATION_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "NOTIFICATION_UPDATE_FAILED",
+      error,
+      "Unable to update notification right now.",
+      400
+    );
   }
 
   if (!data) {

@@ -1,4 +1,4 @@
-import { apiError, apiSuccess } from "@/lib/api/response";
+import { apiSafeDatabaseError, apiSuccess } from "@/lib/api/response";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST() {
@@ -6,13 +6,19 @@ export async function POST() {
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.auth.signOut();
     if (error) {
-      return apiError("SIGNOUT_FAILED", error.message, 500);
+      return apiSafeDatabaseError(
+        "SIGNOUT_FAILED",
+        error,
+        "Unable to sign out right now.",
+        500
+      );
     }
     return apiSuccess({ signedOut: true });
   } catch (err) {
-    return apiError(
+    return apiSafeDatabaseError(
       "SIGNOUT_ERROR",
-      err instanceof Error ? err.message : "Failed to sign out",
+      err,
+      "Unable to sign out right now.",
       500
     );
   }

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { createSiteSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -68,7 +73,12 @@ export async function PATCH(
   });
 
   if (error) {
-    return apiError("SITE_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "SITE_UPDATE_FAILED",
+      error,
+      "Unable to update site right now.",
+      400
+    );
   }
 
   const updated = Array.isArray(data) ? data[0] : data;

@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { updateProjectSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -117,7 +122,12 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return apiError("PROJECT_UPDATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "PROJECT_UPDATE_FAILED",
+      error,
+      "Unable to update project right now.",
+      400
+    );
   }
 
   return apiSuccess(data);

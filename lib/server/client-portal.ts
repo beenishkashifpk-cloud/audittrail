@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { sanitizeDatabaseError } from "@/lib/api/response";
 import {
   calculateClientProjectProgress,
   toClientMilestoneStatus,
@@ -399,7 +400,7 @@ export async function getClientApprovedEvidenceDetail(
   submissionId: string
 ): Promise<
   | { ok: true; data: ClientApprovedEvidenceDetail }
-  | { ok: false; status: 400 | 403 | 404 | 500; code: string; message: string }
+  | { ok: false; status: 400 | 403 | 404 | 500 | 503; code: string; message: string }
 > {
   if (!uuidSchema.safeParse(submissionId).success) {
     return {
@@ -466,11 +467,15 @@ export async function getClientApprovedEvidenceDetail(
   );
 
   if (rpcErr) {
+    const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+      rpcErr,
+      "You are not authorized to access evidence from this project."
+    );
     return {
       ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: rpcErr.message,
+      status: isMissingObject ? 503 : 403,
+      code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "FORBIDDEN",
+      message: safeMessage,
     };
   }
 

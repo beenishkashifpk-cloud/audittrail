@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { assignWorkerSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -57,7 +62,12 @@ export async function POST(
     .single();
 
   if (error) {
-    return apiError("ASSIGNMENT_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "ASSIGNMENT_FAILED",
+      error,
+      "Unable to assign worker right now.",
+      400
+    );
   }
 
   return apiSuccess(data, 201);
@@ -98,7 +108,12 @@ export async function DELETE(
     .eq("worker_id", workerId);
 
   if (error) {
-    return apiError("REVOKE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "REVOKE_FAILED",
+      error,
+      "Unable to remove worker assignment right now.",
+      400
+    );
   }
 
   return apiSuccess({ milestoneId, workerId, status: "revoked" });

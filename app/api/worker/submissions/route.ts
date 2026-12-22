@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { apiError, apiSuccess } from "@/lib/api/response";
+import { apiError, apiSafeDatabaseError, apiSuccess } from "@/lib/api/response";
 import { classifyGeofenceSignal } from "@/lib/domain/geofence";
 import {
   evaluateDuplicateSignals,
@@ -51,7 +51,12 @@ export async function GET() {
     .limit(50);
 
   if (error) {
-    return apiError("QUERY_FAILED", error.message, 500);
+    return apiSafeDatabaseError(
+      "QUERY_FAILED",
+      error,
+      "Unable to load your submission history right now.",
+      500
+    );
   }
 
   const enriched = (data ?? []).map((row) => ({
@@ -212,12 +217,12 @@ export async function POST(request: Request) {
       const replayedThresholdConfigured = Boolean(stored.phash_threshold_configured);
       const replayedExplanation =
         replayedDupStatus === "exact_match"
-          ? "Exact cryptographic SHA-256 file match detected against an earlier submission."
+          ? "This exact photo matches an earlier submission. Please submit a newly captured site photograph."
           : replayedDupStatus === "similar_match" && replayedHamming !== null
-          ? `Visually similar image flagged (${hammingToSimilarityPercent(replayedHamming)}% match, Hamming distance ${replayedHamming}). Requires human Manager review—not an automatic fraud determination.`
+          ? `Similar photo flagged (${hammingToSimilarityPercent(replayedHamming)}% visual match). Requires human Manager review—not an automatic fraud determination.`
           : replayedThresholdConfigured
-          ? "No exact file duplicate or visual similarity match detected within the configured scope."
-          : "No exact SHA-256 duplicate found. Perceptual similarity fingerprint stored; visual similarity threshold awaits team policy confirmation.";
+          ? "No exact duplicate or visually similar photo detected within your project."
+          : "No exact duplicate photo found. Similar-photo alerts will activate once a sensitivity threshold is confirmed in project settings.";
 
       const replayedData = {
         ...stored,
@@ -316,7 +321,12 @@ export async function POST(request: Request) {
       }
     );
     if (distErr) {
-      return apiError("GEOFENCE_CHECK_FAILED", distErr.message, 500);
+      return apiSafeDatabaseError(
+        "GEOFENCE_CHECK_FAILED",
+        distErr,
+        "Unable to verify site boundary distance right now.",
+        500
+      );
     }
     const row = Array.isArray(distRows) ? distRows[0] : distRows;
     if (!row) {
@@ -360,9 +370,10 @@ export async function POST(request: Request) {
     });
 
   if (uploadErr) {
-    return apiError(
+    return apiSafeDatabaseError(
       "STORAGE_UPLOAD_FAILED",
-      `Failed to store evidence privately: ${uploadErr.message}`,
+      uploadErr,
+      "Unable to store your photo right now. Your captured image is preserved—please retry.",
       502
     );
   }
@@ -405,11 +416,21 @@ export async function POST(request: Request) {
       }
     );
 
-    if (rpcErr || !rpcResult?.ok) {
+    if (rpcErr) {
+      await cleanupOrphanObject();
+      return apiSafeDatabaseError(
+        "SUBMISSION_SAVE_FAILED",
+        rpcErr,
+        "Unable to save your submission right now. Please retry.",
+        500
+      );
+    }
+
+    if (!rpcResult?.ok) {
       await cleanupOrphanObject();
       return apiError(
         rpcResult?.code ?? "SUBMISSION_SAVE_FAILED",
-        rpcResult?.message ?? rpcErr?.message ?? "Failed to persist submission.",
+        rpcResult?.message ?? "Failed to persist submission.",
         rpcResult?.status ?? 500
       );
     }
@@ -472,9 +493,10 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     await cleanupOrphanObject();
-    return apiError(
+    return apiSafeDatabaseError(
       "SUBMISSION_ERROR",
-      err instanceof Error ? err.message : "Unexpected error saving evidence.",
+      err,
+      "Unexpected error saving evidence. Please retry.",
       500
     );
   }

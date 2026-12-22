@@ -2,6 +2,7 @@ import "server-only";
 
 import crypto from "node:crypto";
 import { z } from "zod";
+import { sanitizeDatabaseError } from "@/lib/api/response";
 import {
   calculateMilestonePenalty,
   computeCandidateLateDates,
@@ -557,14 +558,25 @@ export async function evaluateProjectPenalties(params: {
       }
     );
 
-    if (rpcErr || !rpcRes?.ok) {
+    if (rpcErr) {
+      const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+        rpcErr,
+        "Unable to save penalty assessment right now."
+      );
+      return {
+        ok: false,
+        status: isMissingObject ? 503 : 500,
+        code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "ASSESSMENT_UPSERT_FAILED",
+        message: safeMessage,
+      };
+    }
+
+    if (!rpcRes?.ok) {
       return {
         ok: false,
         status: Number(rpcRes?.status ?? 500),
         code: String(rpcRes?.code ?? "ASSESSMENT_UPSERT_FAILED"),
-        message: String(
-          rpcRes?.message ?? rpcErr?.message ?? "Failed to persist penalty assessment."
-        ),
+        message: String(rpcRes?.message ?? "Failed to persist penalty assessment."),
       };
     }
 
@@ -732,11 +744,15 @@ export async function overrideManagerPenaltyAssessment(params: {
   );
 
   if (rpcErr) {
+    const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+      rpcErr,
+      "Unable to override penalty assessment right now."
+    );
     return {
       ok: false as const,
-      status: 500,
-      code: "OVERRIDE_RPC_FAILED",
-      message: rpcErr.message,
+      status: isMissingObject ? 503 : 500,
+      code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "OVERRIDE_RPC_FAILED",
+      message: safeMessage,
     };
   }
 

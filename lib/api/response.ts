@@ -45,3 +45,65 @@ export function apiValidationError(
     { fields: fieldErrors }
   );
 }
+
+const INTERNAL_DB_PATTERN =
+  /schema cache|PGRST|function\s+public\.|relation\s+"|row-level security|violates\s+|sqlstate|duplicate key value|syntax error|permission denied for/i;
+
+const MISSING_DB_OBJECT_PATTERN =
+  /could not find the function|in the schema cache|relation\s+"[^"]+"\s+does not exist|does not exist/i;
+
+/**
+ * Strips internal PostgreSQL / PostgREST implementation details before returning API errors.
+ */
+export function sanitizeDatabaseError(
+  error: unknown,
+  fallbackMessage: string
+): { isMissingObject: boolean; safeMessage: string } {
+  const raw =
+    typeof error === "string"
+      ? error
+      : error instanceof Error
+      ? error.message
+      : typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof (error as { message?: unknown }).message === "string"
+      ? String((error as { message: string }).message)
+      : "";
+
+  if (!raw) {
+    return { isMissingObject: false, safeMessage: fallbackMessage };
+  }
+
+  if (MISSING_DB_OBJECT_PATTERN.test(raw)) {
+    return {
+      isMissingObject: true,
+      safeMessage:
+        "Workspace database setup is incomplete. Please contact your project administrator before creating or loading records.",
+    };
+  }
+
+  if (INTERNAL_DB_PATTERN.test(raw)) {
+    return { isMissingObject: false, safeMessage: fallbackMessage };
+  }
+
+  return { isMissingObject: false, safeMessage: fallbackMessage };
+}
+
+export function apiSafeDatabaseError(
+  code: string,
+  error: unknown,
+  fallbackMessage: string,
+  status = 400
+): NextResponse<ApiError> {
+  const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+    error,
+    fallbackMessage
+  );
+  console.error(`[api:${code}]`, error);
+  return apiError(
+    isMissingObject ? "WORKSPACE_UNAVAILABLE" : code,
+    safeMessage,
+    isMissingObject ? 503 : status
+  );
+}

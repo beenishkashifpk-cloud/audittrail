@@ -1,4 +1,9 @@
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSafeDatabaseError,
+  apiSuccess,
+  apiValidationError,
+} from "@/lib/api/response";
 import { createProjectSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext } from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -16,7 +21,12 @@ export async function GET() {
     .eq("user_id", ctx.userId);
 
   if (memErr) {
-    return apiError("QUERY_FAILED", memErr.message, 500);
+    return apiSafeDatabaseError(
+      "QUERY_FAILED",
+      memErr,
+      "Unable to load project memberships right now.",
+      500
+    );
   }
 
   if (!memberships || memberships.length === 0) {
@@ -42,7 +52,12 @@ export async function GET() {
   ]);
 
   if (projectsRes.error) {
-    return apiError("QUERY_FAILED", projectsRes.error.message, 500);
+    return apiSafeDatabaseError(
+      "QUERY_FAILED",
+      projectsRes.error,
+      "Unable to load projects right now.",
+      500
+    );
   }
 
   const siteCount = new Map<string, number>();
@@ -112,7 +127,12 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    return apiError("PROJECT_CREATE_FAILED", error.message, 400);
+    return apiSafeDatabaseError(
+      "PROJECT_CREATE_FAILED",
+      error,
+      "Unable to create the project right now. Please try again.",
+      400
+    );
   }
 
   return apiSuccess(data, 201);
