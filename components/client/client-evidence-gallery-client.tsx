@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { ClientShell } from "@/components/layout";
-import { Badge, Button, EmptyState } from "@/components/ui";
+import { Alert, Badge, Button, EmptyState } from "@/components/ui";
 import type { ClientApprovedEvidenceItem } from "@/lib/domain/client-portal";
 
 export interface ClientEvidenceGalleryClientProps {
@@ -37,6 +37,8 @@ export function ClientEvidenceGalleryClient({
   const [projectId, setProjectId] = React.useState("");
   const [siteId, setSiteId] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [brokenImageIds, setBrokenImageIds] = React.useState<Record<string, boolean>>({});
 
   const availableSites = React.useMemo(() => {
     if (!projectId) {
@@ -51,6 +53,7 @@ export function ClientEvidenceGalleryClient({
         nextProjectId !== undefined ? nextProjectId : projectId;
       const targetSite = nextSiteId !== undefined ? nextSiteId : siteId;
       setLoading(true);
+      setLoadError(null);
       try {
         const params = new URLSearchParams();
         if (targetProj) params.set("projectId", targetProj);
@@ -60,10 +63,19 @@ export function ClientEvidenceGalleryClient({
           `/api/client/evidence${qs ? `?${qs}` : ""}`,
           { cache: "no-store" }
         );
-        const json = await res.json();
-        if (res.ok && json?.ok) {
-          setEvidence(json.data.evidence ?? []);
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) {
+          setLoadError(
+            json?.message ?? "Unable to refresh approved photos right now."
+          );
+          return;
         }
+        setEvidence(json.data.evidence ?? []);
+        setBrokenImageIds({});
+      } catch {
+        setLoadError(
+          "Network error while loading approved photos. Please retry."
+        );
       } finally {
         setLoading(false);
       }
@@ -80,7 +92,7 @@ export function ClientEvidenceGalleryClient({
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
                 Approved Evidence Gallery
               </h1>
@@ -105,6 +117,8 @@ export function ClientEvidenceGalleryClient({
             <span>Refresh Photos</span>
           </Button>
         </div>
+
+        {loadError && <Alert tone="danger">{loadError}</Alert>}
 
         {/* Filters */}
         {projects.length > 0 && (
@@ -187,11 +201,17 @@ export function ClientEvidenceGalleryClient({
                 className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
               >
                 <div className="relative h-52 w-full bg-canvas overflow-hidden">
-                  {item.signedImageUrl ? (
+                  {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={item.signedImageUrl}
                       alt={`Approved evidence for ${item.milestoneTitle}`}
+                      onError={() =>
+                        setBrokenImageIds((prev) => ({
+                          ...prev,
+                          [item.submissionId]: true,
+                        }))
+                      }
                       className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                     />
                   ) : (
