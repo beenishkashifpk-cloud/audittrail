@@ -465,7 +465,6 @@ export function EvidenceCaptureClient({
                 </h2>
                 <p className="text-xs text-ink-secondary">
                   Confirmed by server · Attempt #{receipt.attempt_number}
-                  {receipt.replayed ? " (Safe idempotent replay)" : ""}
                 </p>
               </div>
             </div>
@@ -478,7 +477,7 @@ export function EvidenceCaptureClient({
 
             <div className="space-y-2 rounded-lg border border-border bg-canvas p-3.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Server PostGIS Distance</span>
+                <span className="text-ink-secondary">Site Distance Check</span>
                 <span className="telemetry font-semibold text-ink">
                   {receipt.distance_from_site_meters !== null
                     ? `${receipt.distance_from_site_meters}m / ${receipt.site_radius_meters}m`
@@ -492,17 +491,11 @@ export function EvidenceCaptureClient({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">SHA-256 Digest</span>
+                <span className="text-ink-secondary">Confirmation ID</span>
                 <span className="telemetry text-ink">
-                  {receipt.sha256.slice(0, 16)}…
+                  #{receipt.submission_id.slice(0, 8).toUpperCase()}
                 </span>
               </div>
-              {receipt.phash_hex && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">64-bit pHash (dct64-v1)</span>
-                  <span className="telemetry text-ink">{receipt.phash_hex}</span>
-                </div>
-              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Server Receipt Time</span>
                 <span className="telemetry text-ink">
@@ -726,7 +719,7 @@ export function EvidenceCaptureClient({
                       : "No coordinates locked"}
                   </span>
                   <span className="font-semibold text-ink-muted">
-                    PostGIS verified on upload
+                    Verified at site boundary on submit
                   </span>
                 </div>
               </div>
@@ -889,7 +882,7 @@ export function EvidenceCaptureClient({
                   {uploading
                     ? "Validating & Uploading Privately..."
                     : uploadError
-                    ? "Retry Upload (Idempotent)"
+                    ? "Retry Upload"
                     : "Submit Milestone Photo"}
                 </span>
               </Button>

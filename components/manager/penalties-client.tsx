@@ -73,6 +73,29 @@ function getDeliveryBadge(status: string) {
   }
 }
 
+function formatWeatherSourceStatus(dataSource: string, fetchStatus: string) {
+  if (fetchStatus === "pending_archive") {
+    return "Recent Weather Pending";
+  }
+  if (fetchStatus !== "success") {
+    return "Weather Unavailable";
+  }
+  return dataSource === "era5_archive"
+    ? "Confirmed Weather Archive · Verified"
+    : "Recent Forecast · Provisional";
+}
+
+function formatHistoryEventLabel(eventType: string) {
+  switch (eventType) {
+    case "overridden":
+      return "Manager Override";
+    case "disabled_unconfirmed":
+      return "Informational (Enforcement Off)";
+    default:
+      return "Delay Assessed";
+  }
+}
+
 export function PenaltiesClient({
   userName,
   userEmail,
@@ -347,7 +370,7 @@ export function PenaltiesClient({
           <MetricCard
             label="Manual Review Held"
             value={overview.counts.manualReviewRequired}
-            subtext="ERA5 ~5-day lag or API unavailable"
+            subtext="Recent weather pending or unavailable"
             tone="warning"
             icon={<AlertTriangle className="h-4 w-4" />}
           />
@@ -422,9 +445,8 @@ export function PenaltiesClient({
               tone="warning"
               title="Penalty Enforcement Currently Disabled for Selected Project"
             >
-              Calculations remain safe/non-binding (
-              <code className="telemetry">disabled_unconfirmed</code>) until you
-              save confirmed penalty rules (currency, daily rate, rainfall
+              Assessments remain informational only (Enforcement Off) until you
+              save confirmed delay rules (currency, daily rate, rainfall
               threshold) and enable enforcement inside{" "}
               <Link
                 href={`/manager/projects/${activeProject.id}`}
@@ -432,7 +454,8 @@ export function PenaltiesClient({
               >
                 Project Policy Controls
               </Link>
-              .
+              . Weather assessments support delay tracking and do not act as
+              automatic deductions.
             </Alert>
           )}
         </section>
@@ -457,7 +480,7 @@ export function PenaltiesClient({
               },
               {
                 id: "weather",
-                label: `Cached Open-Meteo Records (${overview.weatherRecords.length})`,
+                label: `Site Weather Records (${overview.weatherRecords.length})`,
               },
               {
                 id: "history",
@@ -702,8 +725,8 @@ export function PenaltiesClient({
               >
                 Open-Meteo.com
               </a>{" "}
-              (CC BY 4.0). Missing ERA5 archive dates within the ~5-day lag
-              never default to 0 mm.
+              (CC BY 4.0). Recent dates within the ~5-day archive lag are held
+              for review and never assumed to have 0 mm rainfall.
             </p>
             {overview.weatherRecords.length === 0 ? (
               <EmptyState
@@ -748,7 +771,7 @@ export function PenaltiesClient({
                           <strong>
                             {w.rainfall_mm !== null
                               ? `${w.rainfall_mm} mm`
-                              : "NULL (Never assumed 0)"}
+                              : "Awaiting Confirmation (Not Treated as 0 mm)"}
                           </strong>
                         </td>
                         <td className="px-4 py-3">
@@ -763,7 +786,10 @@ export function PenaltiesClient({
                                 : "danger"
                             }
                           >
-                            {w.data_source} · {w.fetch_status}
+                            {formatWeatherSourceStatus(
+                              w.data_source,
+                              w.fetch_status
+                            )}
                           </Badge>
                         </td>
                         <td className="px-4 py-3 telemetry text-ink-muted">
@@ -804,7 +830,7 @@ export function PenaltiesClient({
                             : "info"
                         }
                       >
-                        {h.eventType}
+                        {formatHistoryEventLabel(h.eventType)}
                       </Badge>
                       <span className="font-semibold text-ink">
                         {h.milestoneTitle}
@@ -837,7 +863,7 @@ export function PenaltiesClient({
             <EmptyState
               icon={<Mail className="h-5 w-5" />}
               title="No project notifications recorded yet"
-              description="Submissions, review decisions, and penalty assessments trigger decoupled in-app & Resend email notifications logged here."
+              description="Submissions, review decisions, and delay records generate in-app and email notifications logged here."
             />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">

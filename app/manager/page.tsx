@@ -156,11 +156,11 @@ async function ManagerDashboardLoader() {
     });
     const detail =
       s.duplicate_status === "exact_match"
-        ? "Exact SHA-256"
+        ? "Exact duplicate"
         : s.duplicate_status === "similar_match"
-        ? "Similar pHash"
+        ? "Similar photo"
         : s.distance_from_site_meters !== null
-        ? `GPS ${Math.round(Number(s.distance_from_site_meters))}m`
+        ? `Location ${Math.round(Number(s.distance_from_site_meters))}m`
         : s.location_status;
 
     return {

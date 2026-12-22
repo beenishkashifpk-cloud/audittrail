@@ -25,7 +25,10 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
-import { getMissingPenaltyRuleFields } from "@/lib/domain/state-machine";
+import {
+  formatPenaltyRuleFieldLabel,
+  getMissingPenaltyRuleFields,
+} from "@/lib/domain/state-machine";
 import { APPROVED_CHUNK6_BASELINE_RULES } from "@/lib/domain/penalties";
 import type {
   Milestone,
@@ -470,7 +473,8 @@ export function ProjectWorkspaceClient({
     ) {
       setFeedback({
         tone: "danger",
-        message: "pHash Hamming threshold must be blank (unconfirmed) or an integer from 0 to 64.",
+        message:
+          "Similar photo threshold must be left blank or be a whole number from 0 to 64.",
       });
       return;
     }
@@ -495,7 +499,7 @@ export function ProjectWorkspaceClient({
       }
       setFeedback({
         tone: "success",
-        message: "Duplicate detection scope & pHash threshold saved.",
+        message: "Duplicate and similar-photo policy saved.",
       });
       router.refresh();
     } finally {
@@ -631,7 +635,7 @@ export function ProjectWorkspaceClient({
                 Configured Sites &amp; Geofences
               </h2>
               <span className="text-xs text-ink-secondary">
-                Explicit GPS radius per site (PostGIS SRID 4326)
+                Allowed check-in boundary radius per site (meters)
               </span>
             </div>
 
@@ -1002,8 +1006,10 @@ export function ProjectWorkspaceClient({
             {missingPenaltyFields.length > 0 && (
               <Alert tone="warning" title="Unconfirmed Penalty & Weather Rules">
                 Missing rules required before enabling penalties:{" "}
-                <span className="telemetry font-semibold">
-                  {missingPenaltyFields.join(", ")}
+                <span className="font-semibold">
+                  {missingPenaltyFields
+                    .map(formatPenaltyRuleFieldLabel)
+                    .join(", ")}
                 </span>
                 . Server-side validation blocks enabling penalty enforcement
                 while these remain unconfirmed.
@@ -1066,7 +1072,7 @@ export function ProjectWorkspaceClient({
               ))}
             </div>
 
-            {/* Configurable SHA-256 & 64-bit pHash Duplicate Detection Policy */}
+            {/* Configurable Duplicate & Visual Similarity Policy */}
             <form
               onSubmit={handleSaveDuplicatePolicy}
               className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-canvas p-4 md:grid-cols-3 md:items-end"
@@ -1083,7 +1089,7 @@ export function ProjectWorkspaceClient({
                 ]}
               />
               <Input
-                label="pHash Hamming Threshold (0–64)"
+                label="Similar Photo Threshold (0–64)"
                 type="number"
                 min={0}
                 max={64}
@@ -1092,7 +1098,7 @@ export function ProjectWorkspaceClient({
                 value={phashThresholdInput}
                 onChange={(e) => setPhashThresholdInput(e.target.value)}
                 placeholder="Unconfirmed (leave blank)"
-                hint="Exact SHA-256 always runs; pHash flags Needs Review once set."
+                hint="Exact duplicate photos are always flagged; adding a threshold also flags visually similar photos."
               />
               <Button type="submit" size="md" loading={policySaving}>
                 Save Duplicate Policy
@@ -1204,7 +1210,7 @@ export function ProjectWorkspaceClient({
                   placeholder="Recommended: 10.0"
                 />
                 <Select
-                  label="~5-Day ERA5 Lag Handling"
+                  label="Recent Weather Archive Lag Rule"
                   value={lagPolicyInput}
                   onChange={(e) =>
                     setLagPolicyInput(
@@ -1218,7 +1224,7 @@ export function ProjectWorkspaceClient({
                     },
                     {
                       value: "provisional_forecast",
-                      label: "Use Provisional Forecast (Upgrade when ERA5 lands)",
+                      label: "Use Recent Forecast Until Archive Confirms",
                     },
                   ]}
                 />

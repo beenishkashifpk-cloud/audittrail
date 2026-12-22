@@ -144,3 +144,19 @@ export function getMissingPenaltyRuleFields(policy: ProjectPolicy): string[] {
   if (!policy.resubmission_clock_policy) missing.push("resubmission_clock_policy");
   return missing;
 }
+
+const PENALTY_RULE_FIELD_LABELS: Record<string, string> = {
+  penalty_currency: "Penalty currency",
+  penalty_rate_per_day: "Daily penalty rate",
+  rain_weather_variable: "Rain measurement rule",
+  rain_threshold_mm: "Rain threshold (mm)",
+  deadline_day_mode: "Deadline counting mode",
+  resubmission_clock_policy: "Resubmission clock rule",
+};
+
+/**
+ * Formats an internal penalty rule column key as a plain-English label for the UI.
+ */
+export function formatPenaltyRuleFieldLabel(field: string): string {
+  return PENALTY_RULE_FIELD_LABELS[field] ?? field;
+}

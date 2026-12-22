@@ -80,7 +80,7 @@ export function CreateProjectModal({
         onClose();
       }}
       title="Create Project"
-      description="You will be provisioned as Manager for this project. Penalty enforcement stays disabled until your team confirms rules."
+      description="You will be assigned as Manager for this project. Delay penalties stay off until confirmed."
       footer={
         <>
           <Button
@@ -115,10 +115,10 @@ export function CreateProjectModal({
           telemetry
         />
         <Textarea
-          label="Scope / Notes (Optional)"
+          label="Project Description (Optional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Brief description of the solar or construction scope."
+          placeholder="Brief overview of the construction or solar work."
         />
       </form>
     </Modal>

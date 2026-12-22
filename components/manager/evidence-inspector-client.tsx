@@ -188,7 +188,7 @@ export function EvidenceInspectorClient({
             title: "Concurrent Decision Conflict (HTTP 409)",
             message:
               json?.message ??
-              "This submission was already decided by another manager or superseded by a new submission. Reload to see the authoritative state.",
+              "This submission was already decided by another manager or replaced by a newer submission. Reload to inspect the latest status.",
             showReload: true,
           });
           return;
@@ -276,7 +276,7 @@ export function EvidenceInspectorClient({
   const siteCoordsText =
     detail.site.latitude !== null && detail.site.longitude !== null
       ? formatCoordinates(detail.site.latitude, detail.site.longitude)
-      : "Configured in PostGIS";
+      : "Configured on site map";
 
   return (
     <ManagerShell
@@ -318,7 +318,7 @@ export function EvidenceInspectorClient({
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-col items-start sm:items-end gap-1">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-                System Verification
+                Automated Checks
               </span>
               <SystemVerificationPill status={detail.systemVerificationStatus} />
             </div>
@@ -364,11 +364,11 @@ export function EvidenceInspectorClient({
                     </span>
                     <div className="max-w-sm space-y-1">
                       <p className="text-sm font-semibold text-ink">
-                        Private Signed Image Link Unavailable or Expired
+                        Photo Link Expired or Unavailable
                       </p>
                       <p className="text-xs text-ink-secondary">
                         {detail.signedUrlError ??
-                          "Evidence photos are stored in a private bucket and served via short-lived signed URLs. Generate a fresh link to view the image."}
+                          "Evidence photos are stored privately for security. Click below to load a fresh viewing link."}
                       </p>
                     </div>
                     <Button
@@ -378,7 +378,7 @@ export function EvidenceInspectorClient({
                       onClick={() => void refreshSubmissionDetail()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Refresh Signed Image Link
+                      Refresh Photo Link
                     </Button>
                   </div>
                 )}
@@ -395,8 +395,8 @@ export function EvidenceInspectorClient({
                   <span>{formatFileSize(detail.fileSizeBytes)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-ink-muted">
-                    Private signed URL ({detail.signedUrlExpiresInSeconds}s TTL)
+                  <span className="text-xs text-ink-muted">
+                    Protected photo link
                   </span>
                   <button
                     type="button"
@@ -411,7 +411,7 @@ export function EvidenceInspectorClient({
                       )}
                       aria-hidden="true"
                     />
-                    Refresh URL
+                    Refresh Link
                   </button>
                 </div>
               </div>
@@ -492,8 +492,8 @@ export function EvidenceInspectorClient({
                     This image matched an earlier submission in another project
                     outside your authorized manager scope (
                     {detail.integrity.matchedEvidence.similarityPercent !== null
-                      ? `${detail.integrity.matchedEvidence.similarityPercent}% visual match, Hamming distance ${detail.integrity.matchedEvidence.hammingDistance}`
-                      : "exact file digest"}
+                      ? `${detail.integrity.matchedEvidence.similarityPercent}% visual match`
+                      : "exact duplicate photo"}
                     ). Cross-project images and project details are intentionally
                     withheld.
                   </Alert>
@@ -553,15 +553,15 @@ export function EvidenceInspectorClient({
             <div className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
               <div>
                 <h3 className="font-headline text-base font-semibold text-ink">
-                  Verification Telemetry &amp; Integrity
+                  Automated Check Details
                 </h3>
                 <p className="text-xs text-ink-secondary">
-                  Server-computed PostGIS distance, SHA-256 hash, and 64-bit DCT
-                  perceptual fingerprint.
+                  Location boundary distance and photo reuse checks computed on
+                  the server.
                 </p>
               </div>
 
-              {/* Duplicate / Visual Similarity Notice (strictly non-accusatory for pHash!) */}
+              {/* Duplicate / Visual Similarity Notice (strictly non-accusatory!) */}
               <Alert
                 tone={
                   detail.integrity.duplicateNotice.tone === "verified"
@@ -575,27 +575,27 @@ export function EvidenceInspectorClient({
                 {detail.integrity.duplicateNotice.body}
               </Alert>
 
-              {/* GPS & Geofence Telemetry */}
+              {/* Location & Boundary Checks */}
               <div className="space-y-2.5 border-t border-border pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  Location &amp; Geofence Signals
+                  Site Location Checks
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">GPS Verification</span>
+                  <span className="text-ink-secondary">Boundary Status</span>
                   <LocationStatusPill status={detail.telemetry.locationStatus} />
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Submitted GPS</span>
+                  <span className="text-ink-secondary">Submitted Location</span>
                   <span className="telemetry text-right font-medium text-ink">
                     {capturedCoordsText}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Site Coordinates</span>
+                  <span className="text-ink-secondary">Site Location</span>
                   <span className="telemetry text-right font-medium text-ink">
                     {siteCoordsText}
                   </span>
@@ -603,7 +603,7 @@ export function EvidenceInspectorClient({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">
-                    Server Distance vs. Radius
+                    Distance vs. Site Radius
                   </span>
                   <span className="telemetry text-right font-semibold text-ink">
                     {distanceText}
@@ -611,7 +611,7 @@ export function EvidenceInspectorClient({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">GPS Accuracy</span>
+                  <span className="text-ink-secondary">Location Accuracy</span>
                   <span className="telemetry text-right text-ink">
                     {detail.telemetry.gpsAccuracyMeters !== null
                       ? `±${detail.telemetry.gpsAccuracyMeters}m`
@@ -640,7 +640,7 @@ export function EvidenceInspectorClient({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">
-                    Server Receipt (Authoritative)
+                    Server Receipt (Confirmed)
                   </span>
                   <span className="telemetry text-right font-semibold text-ink">
                     {new Date(detail.telemetry.receivedAt).toLocaleString()}
@@ -656,63 +656,73 @@ export function EvidenceInspectorClient({
                 </div>
               </div>
 
-              {/* Cryptographic & Perceptual Integrity */}
+              {/* Duplicate & Similarity Check */}
               <div className="space-y-2 border-t border-border pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <ShieldCheck
                     className="h-3.5 w-3.5 text-accent"
                     aria-hidden="true"
                   />
-                  Duplicate &amp; Similarity Fingerprints
+                  Duplicate &amp; Similar Photo Check
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Duplicate Signal</span>
+                  <span className="text-ink-secondary">Check Result</span>
                   <DuplicateStatusPill
                     status={detail.integrity.duplicateStatus}
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">SHA-256 Digest</span>
-                  <span
-                    title={detail.integrity.sha256}
-                    className="telemetry text-right text-ink"
-                  >
-                    {detail.integrity.sha256.slice(0, 18)}&hellip;
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">
-                    64-bit pHash ({detail.integrity.phashVersion})
-                  </span>
-                  <span className="telemetry text-right text-ink">
-                    {detail.integrity.phashHex ?? "Not computed"}
-                  </span>
-                </div>
-
-                {detail.integrity.duplicateHammingDistance !== null && (
+                {detail.integrity.duplicateSimilarityPercent !== null && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">
-                      Similarity Distance
-                    </span>
+                    <span className="text-ink-secondary">Visual Match</span>
                     <span className="telemetry text-right font-semibold text-ink">
-                      {detail.integrity.duplicateSimilarityPercent}% match (
-                      {detail.integrity.duplicateHammingDistance} bits)
+                      {detail.integrity.duplicateSimilarityPercent}% visual match
                     </span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Policy Scope / Cap</span>
-                  <span className="telemetry text-right text-ink-muted">
-                    {detail.integrity.duplicateCheckScope} ·{" "}
-                    {detail.integrity.configuredPhashThreshold !== null
-                      ? `≤ ${detail.integrity.configuredPhashThreshold} bits`
-                      : "threshold unconfirmed"}
-                  </span>
-                </div>
+                <details className="rounded-lg border border-border bg-canvas px-3 py-2">
+                  <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">
+                    Technical Reference Details
+                  </summary>
+                  <div className="mt-2 space-y-1.5 border-t border-border pt-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-secondary">File Fingerprint</span>
+                      <span
+                        title={detail.integrity.sha256}
+                        className="telemetry text-right text-ink"
+                      >
+                        {detail.integrity.sha256.slice(0, 18)}&hellip;
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-secondary">
+                        Visual Signature ({detail.integrity.phashVersion})
+                      </span>
+                      <span className="telemetry text-right text-ink">
+                        {detail.integrity.phashHex ?? "Not computed"}
+                      </span>
+                    </div>
+                    {detail.integrity.duplicateHammingDistance !== null && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-secondary">Difference Score</span>
+                        <span className="telemetry text-right text-ink">
+                          {detail.integrity.duplicateHammingDistance} bits
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-ink-secondary">Policy Scope</span>
+                      <span className="telemetry text-right text-ink-muted">
+                        {detail.integrity.duplicateCheckScope} ·{" "}
+                        {detail.integrity.configuredPhashThreshold !== null
+                          ? `≤ ${detail.integrity.configuredPhashThreshold}`
+                          : "threshold unconfirmed"}
+                      </span>
+                    </div>
+                  </div>
+                </details>
               </div>
 
               {/* Worker Metadata */}
@@ -759,9 +769,8 @@ export function EvidenceInspectorClient({
                   Manager Decision
                 </h3>
                 <p className="text-xs text-ink-secondary">
-                  Protected by PostgreSQL row locking (
-                  <code className="telemetry">FOR UPDATE</code>) and idempotency
-                  keys against conflicting simultaneous reviews.
+                  Decisions are locked once recorded so conflicting reviews
+                  cannot overwrite each other.
                 </p>
               </div>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
@@ -982,11 +991,36 @@ export function EvidenceInspectorClient({
                   />
                 )}
                 <span>
-                  System verification flagged{" "}
-                  <strong>{detail.systemVerificationStatus}</strong> (GPS:{" "}
-                  {detail.telemetry.locationStatus}, duplicate:{" "}
-                  {detail.integrity.duplicateStatus}). Confirm that you have
-                  manually verified this photo before approving.
+                  Automatic checks flagged{" "}
+                  <strong>
+                    {detail.systemVerificationStatus === "failed"
+                      ? "a verification issue"
+                      : detail.systemVerificationStatus === "needs_review"
+                      ? "items needing manual review"
+                      : detail.systemVerificationStatus === "pending"
+                      ? "checks still pending"
+                      : "passed"}
+                  </strong>{" "}
+                  (GPS:{" "}
+                  {detail.telemetry.locationStatus === "inside"
+                    ? "Inside site area"
+                    : detail.telemetry.locationStatus === "borderline"
+                    ? "Near site boundary"
+                    : detail.telemetry.locationStatus === "outside"
+                    ? "Outside site area"
+                    : detail.telemetry.locationStatus === "poor_accuracy"
+                    ? "Weak GPS signal"
+                    : detail.telemetry.locationStatus === "unavailable"
+                    ? "GPS unavailable"
+                    : "Manual GPS review needed"}
+                  , photo check:{" "}
+                  {detail.integrity.duplicateStatus === "exact_match"
+                    ? "Exact duplicate match"
+                    : detail.integrity.duplicateStatus === "similar_match"
+                    ? "Similar photo match"
+                    : "No duplicate detected"}
+                  ). Confirm that you have manually checked this photo before
+                  approving.
                 </span>
               </div>
             </Alert>

@@ -114,7 +114,7 @@ export function ClientEvidenceDetailClient({
                   </span>
                   <p className="text-xs text-ink-secondary">
                     {detail.signedUrlError ??
-                      "Signed link expired (120s TTL). Refresh to request a new private image link."}
+                      "Photo link expired for security. Click Refresh Photo to view again."}
                   </p>
                   <Button
                     size="sm"
@@ -123,7 +123,7 @@ export function ClientEvidenceDetailClient({
                     onClick={() => void refreshSignedDetail()}
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Refresh Signed Link
+                    Refresh Photo
                   </Button>
                 </div>
               )}
@@ -144,7 +144,7 @@ export function ClientEvidenceDetailClient({
                   className={cn("h-3 w-3", refreshing && "animate-spin")}
                   aria-hidden="true"
                 />
-                Refresh {detail.signedUrlExpiresInSeconds}s Signed Link
+                Refresh Photo
               </button>
             </div>
           </div>
@@ -241,9 +241,8 @@ export function ClientEvidenceDetailClient({
 
             <Alert tone="info" title="Strict Read-Only Client Access">
               Client accounts inspect approved completion progress and verified
-              deliverables only. Internal worker rejections, pending queues, and
-              modification controls are disabled at both API and PostgreSQL RLS
-              layers.
+              deliverables only. Pending reviews, internal rejections, and edit
+              controls are hidden and disabled by server permissions.
             </Alert>
           </div>
         </section>

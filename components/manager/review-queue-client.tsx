@@ -227,14 +227,14 @@ export function ReviewQueueClient({
             icon={<Clock className="h-4 w-4" />}
           />
           <MetricCard
-            label="Verification Failed"
+            label="Check Failures"
             value={queue.counts.verificationFailed}
-            subtext="Outside radius or exact SHA match"
+            subtext="Outside site boundary or exact duplicate"
             tone="danger"
             icon={<ShieldAlert className="h-4 w-4" />}
           />
           <MetricCard
-            label="Similarity Flags"
+            label="Similar Photo Alerts"
             value={queue.counts.similarityFlagged}
             subtext="Requires human review"
             tone="warning"
@@ -277,7 +277,7 @@ export function ReviewQueueClient({
                   },
                   {
                     value: "superseded",
-                    label: "Superseded",
+                    label: "Replaced",
                     count: queue.counts.superseded,
                   },
                 ] as const
@@ -324,82 +324,87 @@ export function ReviewQueueClient({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="lg:col-span-2">
-              <label className="sr-only" htmlFor="queue-search">
-                Search submissions
-              </label>
-              <input
-                id="queue-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search ID, milestone, site, or worker..."
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
-              />
-            </div>
-
-            <div>
-              <label className="sr-only" htmlFor="filter-project">
-                Filter by project
-              </label>
-              <select
-                id="filter-project"
-                value={projectId}
-                onChange={(e) => handleProjectChange(e.target.value)}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
-              >
-                <option value="">All Authorized Projects</option>
-                {queue.filters.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="sr-only" htmlFor="filter-site">
-                Filter by site
-              </label>
-              <select
-                id="filter-site"
-                value={siteId}
-                onChange={(e) => handleSiteChange(e.target.value)}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
-              >
-                <option value="">All Sites</option>
-                {availableSites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="sr-only" htmlFor="filter-milestone">
-                Filter by milestone
-              </label>
-              <select
-                id="filter-milestone"
-                value={milestoneId}
-                onChange={(e) => handleMilestoneChange(e.target.value)}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
-              >
-                <option value="">All Milestones</option>
-                {availableMilestones.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 lg:col-span-1">
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <label className="sr-only" htmlFor="filter-verification">
-                  Filter by system verification
+                <label className="sr-only" htmlFor="queue-search">
+                  Search submissions
+                </label>
+                <input
+                  id="queue-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search ID, milestone, site, or worker..."
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <label className="sr-only" htmlFor="filter-project">
+                  Filter by project
+                </label>
+                <select
+                  id="filter-project"
+                  value={projectId}
+                  onChange={(e) => handleProjectChange(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                >
+                  <option value="">All Authorized Projects</option>
+                  {queue.filters.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="sr-only" htmlFor="filter-site">
+                  Filter by site
+                </label>
+                <select
+                  id="filter-site"
+                  value={siteId}
+                  onChange={(e) => handleSiteChange(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                >
+                  <option value="">All Sites</option>
+                  {availableSites.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="sr-only" htmlFor="filter-milestone">
+                  Filter by milestone
+                </label>
+                <select
+                  id="filter-milestone"
+                  value={milestoneId}
+                  onChange={(e) => handleMilestoneChange(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                >
+                  <option value="">All Milestones</option>
+                  {availableMilestones.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="filter-verification"
+                  className="mb-1 block text-xs font-semibold text-ink-secondary"
+                >
+                  Site Location &amp; Check Result
                 </label>
                 <select
                   id="filter-verification"
@@ -409,17 +414,21 @@ export function ReviewQueueClient({
                       e.target.value as "all" | SystemVerificationStatus
                     )
                   }
-                  className="w-full rounded-lg border border-border bg-canvas px-2 py-2 text-xs text-ink focus:border-accent"
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
                 >
-                  <option value="all">Verif: All</option>
-                  <option value="passed">Passed</option>
+                  <option value="all">All Location &amp; Check Results</option>
+                  <option value="passed">Checks Passed</option>
                   <option value="needs_review">Needs Review</option>
-                  <option value="failed">Failed</option>
+                  <option value="failed">Check Failed</option>
                 </select>
               </div>
+
               <div>
-                <label className="sr-only" htmlFor="filter-duplicate">
-                  Filter by duplicate status
+                <label
+                  htmlFor="filter-duplicate"
+                  className="mb-1 block text-xs font-semibold text-ink-secondary"
+                >
+                  Duplicate &amp; Similar Photo Alerts
                 </label>
                 <select
                   id="filter-duplicate"
@@ -429,22 +438,23 @@ export function ReviewQueueClient({
                       e.target.value as "all" | DuplicateStatus
                     )
                   }
-                  className="w-full rounded-lg border border-border bg-canvas px-2 py-2 text-xs text-ink focus:border-accent"
+                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
                 >
-                  <option value="all">Dup: All</option>
-                  <option value="exact_match">Exact SHA</option>
-                  <option value="similar_match">Similar</option>
-                  <option value="none">Clean</option>
+                  <option value="all">All Photo Reuse Statuses</option>
+                  <option value="exact_match">Exact Duplicate Photo</option>
+                  <option value="similar_match">Similar Photo Alert</option>
+                  <option value="none">No Reuse Detected</option>
                 </select>
               </div>
             </div>
           </div>
 
-          <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted">
             <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Automated System Verification (GPS &amp; duplicate signals) is
-              always shown separately from human Manager Review decisions.
+              Automated checks (location distance, exact duplicates, and similar
+              photo alerts) are always shown separately from Manager Review
+              decisions.
             </span>
           </p>
         </section>
@@ -529,13 +539,13 @@ export function ReviewQueueClient({
                       scope="col"
                       className="px-4 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      System Verification
+                      Check Result
                     </th>
                     <th
                       scope="col"
                       className="px-4 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Duplicate Check
+                      Photo Reuse Check
                     </th>
                     <th
                       scope="col"
@@ -603,9 +613,8 @@ export function ReviewQueueClient({
                             <DuplicateStatusPill status={item.duplicateStatus} />
                             {item.duplicateStatus === "similar_match" &&
                               item.duplicateSimilarityPercent !== null && (
-                                <span className="telemetry text-[11px] text-[var(--status-warning-ink)]">
-                                  {item.duplicateSimilarityPercent}% match (d=
-                                  {item.duplicateHammingDistance})
+                                <span className="telemetry text-xs text-[var(--status-warning-ink)]">
+                                  {item.duplicateSimilarityPercent}% visual match
                                 </span>
                               )}
                           </div>

@@ -281,8 +281,8 @@ export function describeDuplicateEvidenceNotice(params: {
   if (duplicateStatus === "exact_match") {
     return {
       tone: "danger",
-      headline: "Exact SHA-256 File Match Detected",
-      body: "These exact file bytes match an earlier evidence submission. Verify whether the original image was mistakenly re-uploaded before making your decision.",
+      headline: "Exact Duplicate Photo Detected",
+      body: "This file matches an earlier submission byte for byte. Confirm whether the same photograph was accidentally uploaded again before deciding.",
     };
   }
 
@@ -292,31 +292,29 @@ export function describeDuplicateEvidenceNotice(params: {
         ? hammingToSimilarityPercent(hammingDistance)
         : null;
     const metricSummary =
-      similarityPercent !== null && hammingDistance !== null
-        ? configuredThreshold !== null
-          ? `${similarityPercent}% visual match · Hamming distance ${hammingDistance} (≤ ${configuredThreshold} policy threshold)`
-          : `${similarityPercent}% visual match · Hamming distance ${hammingDistance}`
-        : "Perceptual similarity match";
+      similarityPercent !== null
+        ? `${similarityPercent}% visual match`
+        : "Similar photo detected";
 
     return {
       tone: "warning",
-      headline: `Similar Image Flagged (${metricSummary})`,
-      body: "Visual similarity requires human Manager review and is not an automatic fraud determination. Repeated structures or similar camera angles can produce low Hamming distances.",
+      headline: `Similar Photo Alert (${metricSummary})`,
+      body: "Visual similarity requires human Manager review and is not an automatic fraud determination. Repeated structures or similar camera angles can trigger this alert.",
     };
   }
 
   if (configuredThreshold === null) {
     return {
       tone: "verified",
-      headline: "No Exact SHA-256 Match Found",
-      body: "No byte-identical file reuse was detected. The 64-bit pHash fingerprint is stored; visual similarity flagging activates once a Hamming threshold is confirmed in project policies.",
+      headline: "No Exact Duplicate Found",
+      body: "No duplicate photo upload was detected. Similar-photo alerts activate once a visual similarity threshold is confirmed in project settings.",
     };
   }
 
   return {
     tone: "verified",
-    headline: "No Duplicate or Visual Similarity Flag",
-    body: `Checked for exact SHA-256 reuse and 64-bit DCT pHash similarity (threshold ≤ ${configuredThreshold} bits) within the configured project scope.`,
+    headline: "No Duplicate or Similar Photo Alert",
+    body: "Checked for exact duplicates and visually similar angles within the configured project settings.",
   };
 }
 

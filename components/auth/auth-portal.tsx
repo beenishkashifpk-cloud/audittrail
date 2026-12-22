@@ -65,7 +65,7 @@ export function AuthPortal({
 
     if (!supabaseConfigured) {
       setError(
-        "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase project URL and anon key."
+        "Workspace sign-in is temporarily unavailable while project services are being configured."
       );
       return;
     }
@@ -117,7 +117,7 @@ export function AuthPortal({
 
     if (!supabaseConfigured) {
       setError(
-        "Supabase environment variables are not configured yet. Copy .env.example to .env.local and add your Supabase credentials."
+        "Account registration is temporarily unavailable while project services are being configured."
       );
       return;
     }
@@ -170,7 +170,7 @@ export function AuthPortal({
     }
 
     if (!supabaseConfigured) {
-      setError("Supabase environment variables are not configured.");
+      setError("Password reset is temporarily unavailable while project services are being configured.");
       return;
     }
 
@@ -247,21 +247,21 @@ export function AuthPortal({
             </div>
             <div className="grid grid-cols-3 gap-3 border-t border-navy-border pt-3 text-xs">
               <div>
-                <p className="telemetry font-semibold text-on-navy">PostGIS</p>
+                <p className="telemetry font-semibold text-on-navy">Location</p>
                 <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Geofence radius
+                  Site boundary checks
                 </p>
               </div>
               <div>
-                <p className="telemetry font-semibold text-on-navy">SHA + pHash</p>
+                <p className="telemetry font-semibold text-on-navy">Photo Reuse</p>
                 <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Reuse signals
+                  Similar photo alerts
                 </p>
               </div>
               <div>
-                <p className="telemetry font-semibold text-on-navy">FOR UPDATE</p>
+                <p className="telemetry font-semibold text-on-navy">Sign-Off</p>
                 <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Row-locked review
+                  Locked manager review
                 </p>
               </div>
             </div>
@@ -269,9 +269,9 @@ export function AuthPortal({
         </div>
 
         <p className="text-xs leading-relaxed text-on-navy-surface/80">
-          Permissions are enforced server-side and via PostgreSQL Row Level
-          Security. GPS and hash checks provide structured review signals, never
-          automatic fraud verdicts.
+          Permissions are verified strictly on the server per project. Location
+          and photo reuse checks provide review signals, never automatic
+          penalties or fraud verdicts.
         </p>
       </aside>
 
@@ -313,9 +313,9 @@ export function AuthPortal({
           </div>
 
           {!supabaseConfigured && (
-            <Alert tone="warning" title="Local Setup Needed" className="mb-5">
-              Supabase keys are not configured in <code className="telemetry">.env.local</code>.
-              Auth requests require a configured Supabase project.
+            <Alert tone="warning" title="Sign-In Temporarily Unavailable" className="mb-5">
+              Workspace authentication is not connected yet. Please try again
+              after project configuration is complete.
             </Alert>
           )}
 

@@ -141,7 +141,7 @@ export function evaluateDuplicateSignals(
       similarityPercent: 100,
       similarityCheckConfigured: configuredPhashThreshold !== null,
       explanation:
-        "Exact cryptographic SHA-256 file match detected against an earlier submission.",
+        "This exact photo matches an earlier submission. Please submit a newly captured site photograph.",
     };
   }
 
@@ -153,7 +153,7 @@ export function evaluateDuplicateSignals(
       similarityPercent: null,
       similarityCheckConfigured: false,
       explanation:
-        "No exact SHA-256 duplicate found. Perceptual similarity fingerprint stored; visual similarity threshold awaits team policy confirmation.",
+        "No exact duplicate photo found. Similar-photo alerts will activate once a sensitivity threshold is confirmed in project settings.",
     };
   }
 
@@ -169,7 +169,7 @@ export function evaluateDuplicateSignals(
       hammingDistance: closestHammingDistance,
       similarityPercent,
       similarityCheckConfigured: true,
-      explanation: `Visually similar image flagged (${similarityPercent}% match, Hamming distance ${closestHammingDistance}/${configuredPhashThreshold} threshold). Requires human Manager review—not an automatic fraud determination.`,
+      explanation: `Similar photo flagged (${similarityPercent}% visual match). Requires human Manager review—not an automatic fraud determination.`,
     };
   }
 

@@ -146,16 +146,16 @@ export function ManagerDashboardClient({
             icon={<Clock className="h-4 w-4" />}
           />
           <MetricCard
-            label="Verification Failures"
+            label="Check Failures"
             value={metrics.verificationFailures}
-            subtext="Outside radius or exact SHA match"
+            subtext="Outside site boundary or exact duplicate"
             tone="danger"
             icon={<ShieldAlert className="h-4 w-4" />}
           />
           <MetricCard
-            label="Similarity Flags"
+            label="Similar Photo Alerts"
             value={metrics.similarityFlags}
-            subtext="Flagged for human review"
+            subtext="Flagged for manager review"
             tone="warning"
             icon={<AlertTriangle className="h-4 w-4" />}
           />
@@ -187,7 +187,7 @@ export function ManagerDashboardClient({
               <EmptyState
                 icon={<FolderPlus className="h-5 w-5" />}
                 title="No projects yet"
-                description="Create your first construction or solar project to configure sites, geofence radii, and milestones."
+                description="Next step: create your first project, add site boundary coordinates and milestones, and invite field workers."
                 action={
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
@@ -316,7 +316,7 @@ export function ManagerDashboardClient({
                 </Link>
               </div>
               <p className="text-xs text-ink-secondary">
-                System verification signals are displayed separately from human
+                Automated location and photo checks appear separately from
                 Manager review decisions.
               </p>
             </div>
@@ -333,10 +333,10 @@ export function ManagerDashboardClient({
               <select
                 value={verFilter}
                 onChange={(e) => setVerFilter(e.target.value)}
-                aria-label="Filter by system verification status"
+                aria-label="Filter by automated check status"
                 className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink focus:border-accent"
               >
-                <option value="all">All Verification</option>
+                <option value="all">All Check Results</option>
                 <option value="passed">Passed</option>
                 <option value="needs_review">Needs Review</option>
                 <option value="failed">Failed</option>
@@ -347,7 +347,7 @@ export function ManagerDashboardClient({
                 aria-label="Filter by manager review status"
                 className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink focus:border-accent"
               >
-                <option value="all">All Review</option>
+                <option value="all">All Review Statuses</option>
                 <option value="submitted">Pending Review</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
@@ -385,7 +385,7 @@ export function ManagerDashboardClient({
                       Worker
                     </th>
                     <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-secondary">
-                      System Verification
+                      Automated Checks
                     </th>
                     <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-secondary">
                       Manager Review

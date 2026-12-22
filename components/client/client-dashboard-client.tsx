@@ -101,8 +101,8 @@ export function ClientDashboardClient({
               Client Progress Portal
             </h1>
             <p className="text-xs text-ink-secondary">
-              Shows only verified, manager-approved milestone completion and
-              short-lived signed evidence photos for your authorized projects.
+              Shows only manager-approved milestone completion and verified
+              project photos for your authorized projects.
             </p>
           </div>
 
@@ -340,8 +340,8 @@ export function ClientDashboardClient({
                     Recent Approved Evidence
                   </h2>
                   <p className="text-xs text-ink-secondary">
-                    Displays only manager-approved milestone photography served via
-                    short-lived 120s signed Storage links.
+                    Displays only manager-approved milestone photos through
+                    protected viewing links.
                   </p>
                 </div>
                 <Link

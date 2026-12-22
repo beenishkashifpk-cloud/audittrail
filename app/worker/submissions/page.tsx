@@ -139,7 +139,7 @@ async function WorkerSubmissionsLoader() {
 
                 <div className="grid grid-cols-2 gap-2 border-t border-border pt-2.5 text-xs">
                   <div>
-                    <span className="text-ink-muted">Server Distance: </span>
+                    <span className="text-ink-muted">Site Distance: </span>
                     <span className="telemetry font-semibold text-ink">
                       {s.distance_from_site_meters !== null
                         ? `${s.distance_from_site_meters}m${meta ? ` / ${meta.radius}m` : ""}`
@@ -147,9 +147,9 @@ async function WorkerSubmissionsLoader() {
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-ink-muted">SHA-256: </span>
+                    <span className="text-ink-muted">Confirmation ID: </span>
                     <span className="telemetry text-ink">
-                      {String(s.sha256).slice(0, 12)}…
+                      #{String(s.id).slice(0, 8).toUpperCase()}
                     </span>
                   </div>
                 </div>

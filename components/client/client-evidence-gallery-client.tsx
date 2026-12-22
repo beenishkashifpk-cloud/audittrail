@@ -90,8 +90,8 @@ export function ClientEvidenceGalleryClient({
               </Badge>
             </div>
             <p className="mt-1 text-xs text-ink-secondary">
-              Every photograph shown here is stored privately and served via
-              short-lived 120s server-signed URLs after Manager approval.
+              Every photograph shown here is manager-approved and protected with
+              private viewing access.
             </p>
           </div>
 
@@ -102,7 +102,7 @@ export function ClientEvidenceGalleryClient({
             onClick={() => void refreshGallery()}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Refresh Signed Links</span>
+            <span>Refresh Photos</span>
           </Button>
         </div>
 
@@ -196,7 +196,7 @@ export function ClientEvidenceGalleryClient({
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                      Signed preview expired — click to open and refresh
+                      Photo link expired — click to open and refresh
                     </div>
                   )}
                 </div>

@@ -182,14 +182,14 @@ export function DuplicateStatusPill({ status }: { status: DuplicateStatus }) {
       return (
         <Badge tone="danger">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Exact SHA-256 Match
+          Exact Duplicate Photo
         </Badge>
       );
     case "similar_match":
       return (
         <Badge tone="warning">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Visually Similar (Review)
+          Similar Photo Alert
         </Badge>
       );
     case "none":
@@ -231,7 +231,7 @@ export function SubmissionReviewStatusPill({
       return (
         <Badge tone="neutral">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Superseded
+          Replaced
         </Badge>
       );
     case "pending_review":

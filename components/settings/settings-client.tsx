@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, KeyRound, LogOut } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -22,7 +22,7 @@ import type { ProjectRole } from "@/lib/domain/types";
 export interface SettingsClientProps {
   initialFullName: string;
   email: string;
-  accountRole: string;
+  accountRole?: string;
   memberships: Array<{
     projectId: string;
     projectName: string;
@@ -96,7 +96,6 @@ function PasswordField({
 export function SettingsClient({
   initialFullName,
   email,
-  accountRole,
   memberships,
   defaultWorkspace,
   recoveryMode = false,
@@ -152,7 +151,7 @@ export function SettingsClient({
     if (!supabaseConfigured) {
       setPasswordStatus({
         tone: "danger",
-        message: "Supabase authentication is not configured yet.",
+        message: "Account authentication services are temporarily unavailable.",
       });
       return;
     }
@@ -243,10 +242,10 @@ export function SettingsClient({
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
         <div>
           <h1 className="font-headline text-2xl font-semibold text-ink">
-            Account &amp; Authorized Access
+            Profile &amp; Account
           </h1>
           <p className="mt-1 text-sm text-ink-secondary">
-            Manage your display name and review your project-scoped permissions.
+            Manage your display name, password, and assigned project access.
           </p>
         </div>
 
@@ -263,8 +262,7 @@ export function SettingsClient({
           <CardHeader>
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>
-              Email and system privilege attributes are locked server-side to
-              prevent role tampering.
+              Update your name shown on submissions, reviews, and project team lists.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -279,15 +277,8 @@ export function SettingsClient({
                 label="Registered Email"
                 value={email}
                 disabled
-                hint="Managed via Supabase Auth."
+                hint="Your sign-in email is verified and locked for account security."
               />
-              <div className="flex items-center gap-2 text-xs text-ink-secondary">
-                <ShieldCheck className="h-4 w-4 text-verified" aria-hidden="true" />
-                <span>
-                  System account scope:{" "}
-                  <strong className="text-ink">{accountRole}</strong>
-                </span>
-              </div>
               <Button type="submit" loading={saving}>
                 Save Changes
               </Button>
@@ -299,11 +290,10 @@ export function SettingsClient({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
-              Password &amp; Recovery
+              Password &amp; Account
             </CardTitle>
             <CardDescription>
-              Set a new password (8–128 non-whitespace characters) after a
-              recovery email link or anytime while signed in.
+              Set a new password (8–128 characters) after a reset email or anytime while signed in.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -347,9 +337,9 @@ export function SettingsClient({
 
         <Card>
           <CardHeader>
-            <CardTitle>Authorized Project Memberships</CardTitle>
+            <CardTitle>Your Project Access</CardTitle>
             <CardDescription>
-              Roles apply strictly per project and are provisioned by project
+              Access roles apply per project and are assigned by project
               managers.
             </CardDescription>
           </CardHeader>

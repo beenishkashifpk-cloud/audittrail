@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  Bell,
   Camera,
   CheckCircle2,
   ClipboardCheck,
@@ -13,7 +12,6 @@ import {
   Copy,
   Database,
   Eye,
-  FileCheck2,
   Fingerprint,
   FolderKanban,
   Lock,
@@ -50,17 +48,17 @@ const previewModes: Record<
     milestone: "Roof Mounting Rails",
     site: "Site B-02 · Pasadena",
     coords: "34.1478° N, 118.1445° W",
-    statusOneLabel: "Verification: Needs Review",
+    statusOneLabel: "Check Result: Needs Review",
     statusOneTone: "warning",
     statusTwoLabel: "Review: Pending Decision",
     statusTwoTone: "warning",
     metrics: [
-      { label: "PostGIS Distance", value: "18m / 100m radius", highlight: "verified" },
-      { label: "Exact File (SHA-256)", value: "No exact match", highlight: "verified" },
-      { label: "Perceptual pHash", value: "Similar angle · Human review", highlight: "warning" },
+      { label: "Site Distance", value: "18m / 100m radius", highlight: "verified" },
+      { label: "Exact Duplicate Check", value: "No exact match", highlight: "verified" },
+      { label: "Photo Similarity", value: "Similar angle · Review", highlight: "warning" },
     ],
     footnote:
-      "System checks remain advisory signals; final approval or mandatory rejection always requires Manager action.",
+      "Automated checks are supporting review signals; final approval or rejection always requires a Manager decision.",
   },
   worker: {
     label: "Worker Capture",
@@ -68,17 +66,17 @@ const previewModes: Record<
     milestone: "Inverter & Earthing Tie-In",
     site: "Site A-01 · Sector Roof",
     coords: "33.6844° N, 73.0479° E",
-    statusOneLabel: "GPS Lock: Inside Radius",
+    statusOneLabel: "Location Lock: Inside Site",
     statusOneTone: "verified",
     statusTwoLabel: "Camera Ready",
     statusTwoTone: "info",
     metrics: [
-      { label: "GPS Accuracy", value: "±6.2m reported", highlight: "verified" },
-      { label: "Upload Target", value: "Private Evidence Bucket", highlight: "info" },
-      { label: "Receipt Confirmation", value: "Idempotent server receipt", highlight: "verified" },
+      { label: "Location Accuracy", value: "±6.2m reported", highlight: "verified" },
+      { label: "Photo Storage", value: "Private Evidence Vault", highlight: "info" },
+      { label: "Receipt Confirmation", value: "Confirmed server receipt", highlight: "verified" },
     ],
     footnote:
-      "Live browser camera capture binds image bytes and GPS coordinates directly to the assigned milestone.",
+      "Live browser camera capture links photo and site location directly to the assigned milestone.",
   },
   client: {
     label: "Client Portal",
@@ -92,7 +90,7 @@ const previewModes: Record<
     statusTwoTone: "verified",
     metrics: [
       { label: "Completion Progress", value: "Approved milestones only", highlight: "verified" },
-      { label: "Signed Gallery TTL", value: "120s private links", highlight: "info" },
+      { label: "Photo Access", value: "Protected private links", highlight: "info" },
       { label: "Internal Rejection Logs", value: "Hidden by default", highlight: "verified" },
     ],
     footnote:
@@ -157,18 +155,18 @@ export function LandingPage() {
               <div className="grid grid-cols-3 gap-4 border-t border-border pt-5">
                 <div>
                   <p className="font-headline text-base font-bold text-ink sm:text-lg">
-                    PostGIS
+                    Location Checks
                   </p>
                   <p className="text-xs text-ink-secondary">
                     Server site radius
                   </p>
                 </div>
                 <div>
-                  <p className="telemetry text-base font-bold text-ink sm:text-lg">
-                    SHA-256
+                  <p className="font-headline text-base font-bold text-ink sm:text-lg">
+                    Reuse Alerts
                   </p>
                   <p className="text-xs text-ink-secondary">
-                    + 64-bit pHash triage
+                    Exact &amp; similar photos
                   </p>
                 </div>
                 <div>
@@ -284,7 +282,7 @@ export function LandingPage() {
                         />
                       </svg>
                       <span className="telemetry absolute top-3 left-3 rounded-md bg-navy-surface/90 px-2 py-1 text-[10px] font-semibold text-on-navy border border-navy-border">
-                        GEOGRAPHY(POINT, 4326)
+                        SITE BOUNDARY PREVIEW
                       </span>
                     </div>
 
@@ -424,208 +422,137 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 3. Solution Section */}
-        <section id="solution" className="border-y border-border bg-surface">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:px-8">
-            <div className="space-y-4 lg:col-span-5">
-              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                The AuditTrail Solution
+        {/* 3 & 4. Merged How It Works + Core Platform Features */}
+        <section id="how-it-works" className="border-t border-border bg-surface py-16">
+          <div id="solution" className="sr-only" aria-hidden="true" />
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl space-y-2 mb-10">
+              <p className="text-xs font-semibold tracking-wider text-accent uppercase">
+                How It Works
               </p>
               <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Automated verification signals paired with human manager authority
+                One unbroken chain from field capture to client visibility
               </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-                Every upload passes through server-side PostGIS distance,
-                image byte validation, SHA-256 hashing, and perceptual similarity
-                checks before reaching a locked Manager review queue.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 {
-                  icon: MapPin,
-                  title: "GPS-Verified Evidence",
-                  text: "Server-side PostGIS distance checks classify captures inside, borderline, outside, or requiring manual review.",
+                  step: "01",
+                  icon: FolderKanban,
+                  title: "Manager creates project",
+                  desc: "Configures sites, allowed location boundaries, milestones, and crew assignments.",
                 },
                 {
-                  icon: Camera,
-                  title: "Secure Photo Submissions",
-                  text: "Magic-byte validation and dimension checks write photos to a private bucket—never public URLs.",
+                  step: "02",
+                  icon: Smartphone,
+                  title: "Worker submits photo",
+                  desc: "Captures live site photography on mobile with GPS check-in coordinates and notes.",
                 },
                 {
+                  step: "03",
                   icon: Fingerprint,
-                  title: "Duplicate Image Detection",
-                  text: "SHA-256 flags exact file reuse automatically while 64-bit pHash surfaces visual similarity for human review.",
+                  title: "System checks signals",
+                  desc: "Checks site distance, exact duplicate photos, and visually similar angles.",
                 },
                 {
-                  icon: ClipboardCheck,
-                  title: "Locked Manager Sign-Off & Client Portal",
-                  text: "Row-locked decisions prevent conflicting reviews and reveal only approved milestones to the Client Portal.",
+                  step: "04",
+                  icon: CheckCircle2,
+                  title: "Manager reviews queue",
+                  desc: "Inspects private photo evidence and approves or rejects with a required reason.",
                 },
-              ].map((sol) => {
-                const Icon = sol.icon;
+                {
+                  step: "05",
+                  icon: Eye,
+                  title: "Client tracks progress",
+                  desc: "Views strictly manager-approved completion progress and verified photo galleries.",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
                 return (
-                  <div
-                    key={sol.title}
-                    className="flex flex-col gap-2.5 rounded-xl border border-border bg-canvas p-4"
+                  <article
+                    key={item.step}
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-canvas p-5 shadow-[var(--shadow-card)]"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--status-verified-bg)] text-verified">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <h3 className="text-sm font-semibold text-ink">
-                        {sol.title}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-info-bg)] text-accent">
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="telemetry text-xs font-bold text-ink-muted">
+                          STEP {item.step}
+                        </span>
+                      </div>
+                      <h3 className="font-headline text-sm font-bold text-ink">
+                        {item.title}
                       </h3>
+                      <p className="text-xs leading-relaxed text-ink-secondary">
+                        {item.desc}
+                      </p>
                     </div>
-                    <p className="text-xs leading-relaxed text-ink-secondary">
-                      {sol.text}
-                    </p>
-                  </div>
+                  </article>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* 4. How It Works Section (5-Step Operational Chain) */}
-        <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="max-w-2xl space-y-2 mb-10">
-            <p className="text-xs font-semibold tracking-wider text-accent uppercase">
-              How It Works
-            </p>
-            <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              One unbroken chain from field capture to client visibility
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {[
-              {
-                step: "01",
-                icon: FolderKanban,
-                title: "Manager creates project",
-                desc: "Configures sites, PostGIS geofence radii, timezones, milestones, and crew assignments.",
-              },
-              {
-                step: "02",
-                icon: Smartphone,
-                title: "Worker submits photo",
-                desc: "Captures live site photography on mobile with GPS telemetry and field notes.",
-              },
-              {
-                step: "03",
-                icon: Fingerprint,
-                title: "System verifies signals",
-                desc: "Computes PostGIS site distance, SHA-256 exact match, and 64-bit pHash similarity.",
-              },
-              {
-                step: "04",
-                icon: CheckCircle2,
-                title: "Manager reviews queue",
-                desc: "Inspects short-lived signed evidence and approves or rejects with mandatory reason.",
-              },
-              {
-                step: "05",
-                icon: Eye,
-                title: "Client tracks progress",
-                desc: "Views strictly manager-approved completion percentages and verified photo galleries.",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <article
-                  key={item.step}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-info-bg)] text-accent">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span className="telemetry text-xs font-bold text-ink-muted">
-                        STEP {item.step}
-                      </span>
-                    </div>
-                    <h3 className="font-headline text-sm font-bold text-ink">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs leading-relaxed text-ink-secondary">
-                      {item.desc}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 5. Features Section (8 Real Platform Capabilities) */}
-        <section id="features" className="border-y border-border bg-surface">
+        {/* 5. Solution & Capabilities Section (6 Focused Cards) */}
+        <section id="features" className="border-y border-border bg-canvas">
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
             <div className="max-w-2xl space-y-2 mb-10">
-              <p className="text-xs font-semibold tracking-wider text-accent uppercase">
-                Platform Capabilities
+              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
+                Solution &amp; Capabilities
               </p>
               <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Every verification check runs server-side
+                Automated verification signals paired with human manager review
               </h2>
-              <p className="text-sm text-ink-secondary sm:text-base">
-                Built on Next.js App Router and PostgreSQL + PostGIS with clear
-                separation between automated verification flags and human decisions.
+              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
+                Every upload runs server-verified location, live camera, and
+                duplicate photo checks before reaching a locked Manager queue.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
-                  icon: Users,
-                  title: "Role-Based Dashboards",
-                  desc: "Tailored Manager command center, mobile-first Worker flow, and read-only Client portal.",
-                },
-                {
                   icon: MapPin,
-                  title: "PostGIS Geofence Checks",
-                  desc: "Authoritative spherical distance against each site's configured meters radius and accuracy rules.",
+                  title: "Site Location Checks",
+                  desc: "Verifies worker check-in coordinates on the server against each site's configured boundary radius and accuracy rules.",
                 },
                 {
-                  icon: ShieldCheck,
-                  title: "SHA-256 Duplicate Check",
-                  desc: "Race-safe advisory-locked lookup blocks unnoticed exact byte-for-byte photo resubmissions.",
+                  icon: Camera,
+                  title: "Live Camera Capture",
+                  desc: "Captures fresh photos directly from the field browser camera into private storage without public links.",
                 },
                 {
                   icon: Fingerprint,
-                  title: "64-Bit pHash Similarity",
-                  desc: "DCT perceptual hashing detects resized or re-saved lookalikes as Needs Review without accusing fraud.",
+                  title: "Duplicate & Similar Photo Alerts",
+                  desc: "Catches exact duplicate uploads automatically and flags visually similar angles for human manager inspection.",
                 },
                 {
-                  icon: FileCheck2,
-                  title: "Atomic Review Queue",
-                  desc: "PostgreSQL FOR UPDATE row locking and idempotency keys prevent conflicting simultaneous approvals.",
+                  icon: ClipboardCheck,
+                  title: "Locked Manager Sign-Off",
+                  desc: "Prevents conflicting simultaneous approvals, logs audit history, and sends clear rejection instructions for recaptures.",
                 },
                 {
                   icon: CloudRain,
-                  title: "Weather-Aware Penalties",
-                  desc: "Open-Meteo daily precipitation exemptions in site timezones with safe manual review during ~5-day lag.",
+                  title: "Weather Delay Tracking",
+                  desc: "Accounts for local daily rainfall delays using Open-Meteo records with safe manual review during recent archive delays.",
                 },
                 {
-                  icon: Bell,
-                  title: "Notification Center",
-                  desc: "In-app role notifications backed by decoupled best-effort email delivery and manual retry logs.",
-                },
-                {
-                  icon: Eye,
-                  title: "Client Progress Portal",
-                  desc: "Displays only approved milestones and short-lived 120s signed evidence links scoped to the client.",
+                  icon: Users,
+                  title: "Role-Based Client Portal",
+                  desc: "Separate Manager, Worker, and read-only Client views reveal only manager-approved progress and verified photos.",
                 },
               ].map((feat) => {
                 const Icon = feat.icon;
                 return (
                   <article
                     key={feat.title}
-                    className="flex flex-col gap-2.5 rounded-xl border border-border bg-canvas p-5"
+                    className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-canvas text-accent">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <h3 className="font-headline text-sm font-bold text-ink">
@@ -646,7 +573,7 @@ export function LandingPage() {
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8">
             <div className="max-w-2xl space-y-2 mb-8">
               <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                Architecture &amp; Security Controls
+                Accountability &amp; Privacy
               </p>
               <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
                 Designed around least privilege and tamper-resistant logs
@@ -657,27 +584,27 @@ export function LandingPage() {
               {[
                 {
                   icon: Lock,
-                  title: "Private Evidence Storage",
+                  title: "Private Photo Storage",
                   detail:
-                    "Submitted field images sit in a private Supabase Storage bucket served solely via short-lived 120s signed URLs.",
+                    "Field photographs stay in private storage and open only through time-limited authorized links.",
                 },
                 {
                   icon: Users,
-                  title: "Project-Scoped RBAC & RLS",
+                  title: "Project-Scoped Permissions",
                   detail:
-                    "Every query enforces Supabase Row Level Security and server-verified project role membership.",
+                    "Every page and action verifies project membership and role permissions strictly on the server.",
                 },
                 {
                   icon: Database,
-                  title: "Append-Only Audit History",
+                  title: "Immutable Audit History",
                   detail:
-                    "Database triggers protect milestone decisions and penalty overrides against silent edits or deletion.",
+                    "Status decisions, rejection reasons, and weather delay adjustments are preserved in append-only logs.",
                 },
                 {
                   icon: ShieldCheck,
-                  title: "Server-Side Verification",
+                  title: "Server-Verified Checks",
                   detail:
-                    "Client GPS distances, file digests, and penalty math are never trusted from the browser—always computed on the server.",
+                    "Location distances, photo reuse signals, and delay calculations run on the server—never trusted from the browser.",
                 },
               ].map((sec) => {
                 const Icon = sec.icon;

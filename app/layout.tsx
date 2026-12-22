@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s | AuditTrail",
   },
   description:
-    "High-trust milestone evidence verification with live camera capture, PostGIS geofencing, SHA-256 and perceptual similarity flags, transaction-safe manager review, and weather-aware penalty tracking.",
+    "High-trust milestone evidence verification with live camera capture, site boundary checks, duplicate photo triage, locked manager sign-off, and weather-aware delay accountability.",
 };
 
 export const viewport: Viewport = {
