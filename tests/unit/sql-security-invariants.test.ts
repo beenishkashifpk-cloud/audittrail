@@ -715,4 +715,26 @@ describe("SQL Migration Security & Architecture Invariants", () => {
     expect(legacySyntaxTrigger[0].events.has("UPDATE")).toBe(true);
     expect(legacySyntaxTrigger[0].events.has("DELETE")).toBe(true);
   });
+
+  it("includes Supabase extensions schema in SET search_path for all PostGIS functions across 0001-0007", () => {
+    const postgisFunctions: Array<[string, string]> = [
+      ["0001_core_schema_and_rls.sql", "log_site_coordinate_change"],
+      ["0002_rpc_locking_geofence_phash.sql", "compute_site_distance_meters"],
+      ["0003_site_helpers_and_views.sql", "get_project_sites"],
+      ["0003_site_helpers_and_views.sql", "create_site_with_point"],
+      ["0003_site_helpers_and_views.sql", "update_site_with_point"],
+      ["0004_worker_submission_rpc.sql", "create_submission_atomic"],
+      ["0004_worker_submission_rpc.sql", "get_worker_assigned_milestones"],
+      ["0005_duplicate_detection_race_safety.sql", "create_submission_atomic"],
+      ["0006_manager_review_locking_and_helpers.sql", "get_submission_coordinates"],
+      ["0007_weather_penalties_notifications.sql", "get_site_weather_target"],
+    ];
+
+    for (const [migName, fnName] of postgisFunctions) {
+      const fnBody = extractFunctionBlock(migrationsByName.get(migName) ?? "", fnName);
+      expect(fnBody, `Missing ${fnName} in ${migName}`).not.toBe("");
+      expect(fnBody).toMatch(/SET search_path = public, extensions\b/i);
+      expect(fnBody).not.toMatch(/\bpg_temp\b/i);
+    }
+  });
 });

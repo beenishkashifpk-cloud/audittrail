@@ -217,7 +217,7 @@ CREATE OR REPLACE FUNCTION public.log_site_coordinate_change()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 BEGIN
   IF (OLD.location::geometry IS DISTINCT FROM NEW.location::geometry)

@@ -31,6 +31,7 @@ BEGIN;
 DO $$
 DECLARE
   v_policy_rec RECORD;
+  v_legacy_fn RECORD;
   v_fn_oid OID;
   v_deps TEXT;
 BEGIN
@@ -87,6 +88,8 @@ BEGIN
   IF to_regclass('public.profiles') IS NOT NULL THEN
     DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
     DROP POLICY IF EXISTS "Users can view their own profile, managers/clients view all" ON public.profiles;
+    DROP POLICY IF EXISTS "profiles_select" ON public.profiles;
+    DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
 
     FOR v_policy_rec IN
       SELECT schemaname, tablename, policyname
@@ -95,8 +98,8 @@ BEGIN
         AND tablename = 'profiles'
         AND policyname NOT IN ('profiles_select_scoped', 'profiles_update_own_safe')
         AND (
-          COALESCE(qual, '') ~* '\mcurrent_user_role\M'
-          OR COALESCE(with_check, '') ~* '\mcurrent_user_role\M'
+          COALESCE(qual, '') ~* '\m(current_user_role|get_my_role)\M'
+          OR COALESCE(with_check, '') ~* '\m(current_user_role|get_my_role)\M'
         )
     LOOP
       EXECUTE format(
@@ -268,38 +271,50 @@ BEGIN
     );
   END LOOP;
 
-  -- A7. Before revoking EXECUTE on legacy `public.current_user_role()`, inspect ALL
-  -- remaining policies, views, functions, and catalog dependencies so no unrelated
+  -- A7. Before revoking EXECUTE on legacy `public.current_user_role()` and `public.get_my_role()`,
+  -- inspect ALL remaining policies, views, functions, and catalog dependencies so no unrelated
   -- RLS policy or database object is broken silently.
-  v_fn_oid := to_regprocedure('public.current_user_role()');
-  IF v_fn_oid IS NOT NULL THEN
-    SELECT string_agg(dep_desc, '; ' ORDER BY dep_desc)
-    INTO v_deps
-    FROM (
-      SELECT pg_describe_object(d.classid, d.objid, d.objsubid) AS dep_desc
-      FROM pg_depend AS d
-      WHERE d.refobjid = v_fn_oid
-        AND d.objid <> v_fn_oid
-      UNION
-      SELECT format('policy %I on %I.%I', p.policyname, p.schemaname, p.tablename) AS dep_desc
-      FROM pg_policies AS p
-      WHERE COALESCE(p.qual, '') ~* '\mcurrent_user_role\M'
-         OR COALESCE(p.with_check, '') ~* '\mcurrent_user_role\M'
-      UNION
-      SELECT format('function %I.%I(%s)', n.nspname, pr.proname, oidvectortypes(pr.proargtypes)) AS dep_desc
-      FROM pg_proc AS pr
-      JOIN pg_namespace AS n ON n.oid = pr.pronamespace
-      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
-        AND pr.oid <> v_fn_oid
-        AND COALESCE(pr.prosrc, '') ~* '\mcurrent_user_role\M'
-    ) AS deps;
+  FOR v_legacy_fn IN
+    SELECT *
+    FROM (VALUES
+      ('public.current_user_role()', 'current_user_role'),
+      ('public.get_my_role()', 'get_my_role')
+    ) AS t(fn_sig, fn_ident)
+  LOOP
+    v_fn_oid := to_regprocedure(v_legacy_fn.fn_sig);
+    IF v_fn_oid IS NOT NULL THEN
+      SELECT string_agg(dep_desc, '; ' ORDER BY dep_desc)
+      INTO v_deps
+      FROM (
+        SELECT pg_describe_object(d.classid, d.objid, d.objsubid) AS dep_desc
+        FROM pg_depend AS d
+        WHERE d.refobjid = v_fn_oid
+          AND d.objid <> v_fn_oid
+        UNION
+        SELECT format('policy %I on %I.%I', p.policyname, p.schemaname, p.tablename) AS dep_desc
+        FROM pg_policies AS p
+        WHERE COALESCE(p.qual, '') ~* format('\m%s\M', v_legacy_fn.fn_ident)
+           OR COALESCE(p.with_check, '') ~* format('\m%s\M', v_legacy_fn.fn_ident)
+        UNION
+        SELECT format('function %I.%I(%s)', n.nspname, pr.proname, oidvectortypes(pr.proargtypes)) AS dep_desc
+        FROM pg_proc AS pr
+        JOIN pg_namespace AS n ON n.oid = pr.pronamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND pr.oid <> v_fn_oid
+          AND COALESCE(pr.prosrc, '') ~* format('\m%s\M', v_legacy_fn.fn_ident)
+      ) AS deps;
 
-    IF v_deps IS NOT NULL THEN
-      RAISE EXCEPTION 'Cannot revoke public.current_user_role() safely because dependent object(s) still exist: %. Inspect and update or remove them manually before continuing.', v_deps;
+      IF v_deps IS NOT NULL THEN
+        RAISE EXCEPTION 'Cannot revoke % safely because dependent object(s) still exist: %. Inspect and update or remove them manually before continuing.', v_legacy_fn.fn_sig, v_deps;
+      END IF;
+
+      IF v_legacy_fn.fn_sig = 'public.current_user_role()' THEN
+        REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon, authenticated;
+      ELSE
+        REVOKE ALL ON FUNCTION public.get_my_role() FROM PUBLIC, anon, authenticated;
+      END IF;
     END IF;
-
-    REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon, authenticated;
-  END IF;
+  END LOOP;
 END;
 $$;
 

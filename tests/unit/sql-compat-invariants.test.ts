@@ -111,6 +111,7 @@ function evaluateCompatSql(
     stepB,
     hasDestructiveDdl,
     hasCurrentUserRoleInMigrations: /\bcurrent_user_role\b/i.test(combinedClean),
+    hasGetMyRoleInMigrations: /\bget_my_role\b/i.test(combinedClean),
     createdIndexes,
     stepBInsertColumns: stepBInsertMatch
       ? stepBInsertMatch[1].split(",").map((c) => c.trim().toLowerCase())
@@ -200,15 +201,23 @@ describe("Pre-Migration Compatibility SQL Static Invariants", () => {
     }
   });
 
-  it("inspects dependent policies and routines before revoking public.current_user_role()", () => {
+  it("inspects dependent policies and routines before revoking public.current_user_role() and public.get_my_role()", () => {
+    expect(stepA).toContain('DROP POLICY IF EXISTS "profiles_select" ON public.profiles;');
+    expect(stepA).toContain('DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;');
+    expect(stepA).toContain("('public.current_user_role()', 'current_user_role')");
+    expect(stepA).toContain("('public.get_my_role()', 'get_my_role')");
     expect(stepA).toContain("FROM pg_depend AS d");
     expect(stepA).toContain("FROM pg_policies AS p");
     expect(stepA).toContain("FROM pg_proc AS pr");
-    expect(stepA).toContain("RAISE EXCEPTION 'Cannot revoke public.current_user_role() safely");
+    expect(stepA).toContain("RAISE EXCEPTION 'Cannot revoke % safely");
     expect(stepA).toContain(
       "REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon, authenticated;"
     );
+    expect(stepA).toContain(
+      "REVOKE ALL ON FUNCTION public.get_my_role() FROM PUBLIC, anon, authenticated;"
+    );
     expect(stripComments(allMigrationsSql)).not.toMatch(/\bcurrent_user_role\b/i);
+    expect(stripComments(allMigrationsSql)).not.toMatch(/\bget_my_role\b/i);
   });
 
   it("renames every colliding legacy schema.sql index and isolates all archived backup tables across 0001-0009", () => {
@@ -230,9 +239,15 @@ describe("Pre-Migration Compatibility SQL Static Invariants", () => {
     }
 
     // Parse top-level CREATE [UNIQUE] INDEX statements across 0001-0009 (comment & dollar-body safe)
-    const { createdIndexes, hasCurrentUserRoleInMigrations, hasDestructiveDdl } = evaluated;
+    const {
+      createdIndexes,
+      hasCurrentUserRoleInMigrations,
+      hasGetMyRoleInMigrations,
+      hasDestructiveDdl,
+    } = evaluated;
     expect(hasDestructiveDdl).toBe(false);
     expect(hasCurrentUserRoleInMigrations).toBe(false);
+    expect(hasGetMyRoleInMigrations).toBe(false);
     expect(createdIndexes.length).toBeGreaterThanOrEqual(18);
 
     const renamedBackupIndexes = new Set(legacyIndexRenames.map(([, , renamed]) => renamed));
@@ -306,10 +321,11 @@ describe("Pre-Migration Compatibility SQL Static Invariants", () => {
       ...allMigrationList,
       {
         name: "0010_bad_legacy_call.sql",
-        sql: "SELECT public.current_user_role(); CREATE INDEX idx_legacy_sites_backup_location ON public.sites(location);",
+        sql: "SELECT public.current_user_role(), public.get_my_role(); CREATE INDEX idx_legacy_sites_backup_location ON public.sites(location);",
       },
     ]);
     expect(leakedRoleMigration.hasCurrentUserRoleInMigrations).toBe(true);
+    expect(leakedRoleMigration.hasGetMyRoleInMigrations).toBe(true);
     expect(
       leakedRoleMigration.createdIndexes.some(
         (i) => i.indexName === "idx_legacy_sites_backup_location" && !i.idempotent
