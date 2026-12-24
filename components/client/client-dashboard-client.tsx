@@ -106,13 +106,13 @@ export function ClientDashboardClient({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             {overview.projects.length > 0 && (
               <select
                 aria-label="Filter by assigned project"
                 value={selectedProjectId}
                 onChange={(e) => void handleSelectProject(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent"
+                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent sm:flex-none"
               >
                 <option value="">All Authorized Projects</option>
                 {overview.projects.map((p) => (

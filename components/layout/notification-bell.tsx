@@ -35,12 +35,13 @@ export function NotificationBell({
     setError(null);
     try {
       const res = await fetch("/api/notifications", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
-      if (json?.ok && json.data) {
-        setItems(json.data.items ?? []);
-        setUnreadCount(Number(json.data.unreadCount ?? 0));
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok || !json.data) {
+        setError(json?.message ?? "Could not refresh alerts.");
+        return;
       }
+      setItems(json.data.items ?? []);
+      setUnreadCount(Number(json.data.unreadCount ?? 0));
     } catch {
       setError("Could not refresh alerts.");
     } finally {
@@ -78,16 +79,29 @@ export function NotificationBell({
         setOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
     window.addEventListener("mousedown", handleOutsideClick);
-    return () => window.removeEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
   async function markRead(notificationId: string) {
+    setError(null);
     try {
       const res = await fetch(`/api/notifications/${notificationId}/read`, {
         method: "PATCH",
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setError("Could not mark alert as read.");
+        return;
+      }
       setItems((prev) =>
         prev.map((item) =>
           item.id === notificationId
@@ -97,7 +111,7 @@ export function NotificationBell({
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch {
-      // Non-blocking UI feedback
+      setError("Could not mark alert as read.");
     }
   }
 
@@ -136,7 +150,7 @@ export function NotificationBell({
             <div>
               <p className="text-xs font-semibold text-ink">Notifications</p>
               <p className="text-[11px] text-ink-muted">
-                Decoupled submission, review &amp; weather alerts
+                Submission, review &amp; weather alerts
               </p>
             </div>
             <button
@@ -183,6 +197,7 @@ export function NotificationBell({
                         <button
                           type="button"
                           onClick={() => void markRead(item.id)}
+                          aria-label="Mark notification as read"
                           title="Mark as read"
                           className="shrink-0 rounded p-1 text-accent hover:bg-subtle cursor-pointer"
                         >

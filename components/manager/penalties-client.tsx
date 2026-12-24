@@ -161,10 +161,23 @@ export function PenaltiesClient({
       const res = await fetch(`/api/manager/penalties${qs}`, {
         cache: "no-store",
       });
-      const json = await res.json();
-      if (res.ok && json?.ok) {
-        setOverview(json.data as ManagerPenaltiesOverview);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setFeedback({
+          tone: "danger",
+          title: "Refresh Failed",
+          message:
+            json?.message ?? "Could not refresh delay and weather records.",
+        });
+        return;
       }
+      setOverview(json.data as ManagerPenaltiesOverview);
+    } catch {
+      setFeedback({
+        tone: "danger",
+        title: "Network Error",
+        message: "Unable to reach the server to refresh delay and weather records.",
+      });
     } finally {
       setRefreshing(false);
     }
@@ -184,7 +197,7 @@ export function PenaltiesClient({
           preserveOverride: true,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
@@ -266,7 +279,7 @@ export function PenaltiesClient({
           }),
         }
       );
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setOverrideError(json?.message ?? "Override could not be saved.");
         return;
@@ -297,7 +310,7 @@ export function PenaltiesClient({
         `/api/manager/notifications/${notificationId}/retry`,
         { method: "POST" }
       );
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "warning",

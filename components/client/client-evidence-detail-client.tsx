@@ -39,19 +39,29 @@ export function ClientEvidenceDetailClient({
   const [detail, setDetail] = React.useState(initialDetail);
   const [imageBroken, setImageBroken] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = React.useState(false);
 
   async function refreshSignedDetail() {
     setRefreshing(true);
+    setRefreshError(null);
     try {
       const res = await fetch(`/api/client/evidence/${detail.submissionId}`, {
         cache: "no-store",
       });
-      const json = await res.json();
-      if (res.ok && json?.ok) {
-        setDetail(json.data as ClientApprovedEvidenceDetail);
-        setImageBroken(false);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setRefreshError(
+          json?.message ?? "Unable to refresh this protected photo link right now."
+        );
+        return;
       }
+      setDetail(json.data as ClientApprovedEvidenceDetail);
+      setImageBroken(false);
+    } catch {
+      setRefreshError(
+        "Network error while refreshing this photo link. Please retry."
+      );
     } finally {
       setRefreshing(false);
     }
@@ -84,6 +94,8 @@ export function ClientEvidenceDetailClient({
             Read-Only Record
           </Badge>
         </div>
+
+        {refreshError && <Alert tone="danger">{refreshError}</Alert>}
 
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           {/* Private Short-Lived Signed Photo Preview */}
@@ -255,11 +267,12 @@ export function ClientEvidenceDetailClient({
         description={`${detail.projectName} · ${detail.siteName}`}
         maxWidthClass="max-w-4xl"
       >
-        {detail.signedImageUrl ? (
+        {detail.signedImageUrl && !imageBroken ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={detail.signedImageUrl}
             alt={`Full resolution approved evidence for ${detail.milestoneTitle}`}
+            onError={() => setImageBroken(true)}
             className="mx-auto max-h-[70vh] w-auto rounded-lg object-contain"
           />
         ) : (
