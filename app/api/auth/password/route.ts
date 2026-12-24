@@ -42,9 +42,45 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    console.error("[api:PASSWORD_UPDATE_FAILED]", {
+      code: (error as { code?: unknown }).code ?? null,
+      status: (error as { status?: unknown }).status ?? null,
+    });
+    const code =
+      typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : "";
+    const msg = typeof error.message === "string" ? error.message.toLowerCase() : "";
+
+    if (code === "same_password" || msg.includes("different from the old password")) {
+      return apiError(
+        "PASSWORD_UPDATE_FAILED",
+        "Your new password must be different from your current password.",
+        400
+      );
+    }
+    if (code === "weak_password" || msg.includes("password should be") || msg.includes("weak password")) {
+      return apiError(
+        "PASSWORD_UPDATE_FAILED",
+        "Please choose a stronger password that meets account requirements.",
+        400
+      );
+    }
+    if (
+      code === "reauthentication_needed" ||
+      msg.includes("reauthentication") ||
+      msg.includes("session expired")
+    ) {
+      return apiError(
+        "PASSWORD_UPDATE_FAILED",
+        "Please sign in again or reopen your reset link before changing your password.",
+        401
+      );
+    }
+
     return apiError(
       "PASSWORD_UPDATE_FAILED",
-      error.message || "Unable to update password right now.",
+      "Unable to update your password right now. Please retry.",
       400
     );
   }

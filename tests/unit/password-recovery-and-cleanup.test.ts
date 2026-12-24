@@ -165,6 +165,92 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     });
   });
 
+  it("sanitizes raw Supabase Auth errors while mapping safe password messages", async () => {
+    mockGetAuthenticatedContext.mockResolvedValue({
+      userId: USER_1,
+      email: "user@audittrail.example",
+      profile: null,
+    });
+
+    const updateUser = vi.fn();
+    mockCreateServerSupabaseClient.mockResolvedValue({
+      auth: { updateUser },
+    });
+
+    updateUser.mockResolvedValueOnce({
+      error: {
+        code: "unexpected_failure",
+        status: 500,
+        message: 'postgres internal auth.users constraint violation "users_pkey"',
+      },
+    });
+    const internalRes = await updatePasswordRoute(
+      new Request("http://localhost:3000/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: "ValidPassword123!",
+          confirmPassword: "ValidPassword123!",
+        }),
+      })
+    );
+    const internalJson = await internalRes.json();
+    expect(internalRes.status).toBe(400);
+    expect(internalJson.code).toBe("PASSWORD_UPDATE_FAILED");
+    expect(internalJson.message).toBe(
+      "Unable to update your password right now. Please retry."
+    );
+    expect(internalJson.message).not.toContain("postgres");
+    expect(internalJson.message).not.toContain("auth.users");
+    expect(internalJson.message).not.toContain("users_pkey");
+
+    updateUser.mockResolvedValueOnce({
+      error: {
+        code: "same_password",
+        status: 422,
+        message: "New password should be different from the old password.",
+      },
+    });
+    const sameRes = await updatePasswordRoute(
+      new Request("http://localhost:3000/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: "ValidPassword123!",
+          confirmPassword: "ValidPassword123!",
+        }),
+      })
+    );
+    const sameJson = await sameRes.json();
+    expect(sameRes.status).toBe(400);
+    expect(sameJson.message).toBe(
+      "Your new password must be different from your current password."
+    );
+
+    updateUser.mockResolvedValueOnce({
+      error: {
+        code: "reauthentication_needed",
+        status: 401,
+        message: "Password update requires reauthentication",
+      },
+    });
+    const reauthRes = await updatePasswordRoute(
+      new Request("http://localhost:3000/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword: "ValidPassword123!",
+          confirmPassword: "ValidPassword123!",
+        }),
+      })
+    );
+    const reauthJson = await reauthRes.json();
+    expect(reauthRes.status).toBe(401);
+    expect(reauthJson.message).toBe(
+      "Please sign in again or reopen your reset link before changing your password."
+    );
+  });
+
   it("propagates recovery redirect safely in auth callback and blocks open redirects", async () => {
     expect(sanitizeRedirectPath("/settings?recovery=1")).toBe("/settings?recovery=1");
 
