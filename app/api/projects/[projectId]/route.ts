@@ -34,22 +34,31 @@ export async function GET(
     return apiError("FORBIDDEN", "You do not have access to this project.", 403);
   }
 
+  const isManager = role === "manager";
+  const isClient = role === "client";
+
   const supabase = await createServerSupabaseClient();
   const [projectRes, policyRes, sitesRes, milestonesRes, membersRes, assignmentsRes] =
     await Promise.all([
       supabase.from("projects").select("*").eq("id", projectId).single(),
-      supabase
-        .from("project_policies")
-        .select("*")
-        .eq("project_id", projectId)
-        .single(),
+      isManager
+        ? supabase
+            .from("project_policies")
+            .select("*")
+            .eq("project_id", projectId)
+            .single()
+        : isClient
+        ? supabase.rpc("get_client_project_policies", { p_project_id: projectId })
+        : supabase.rpc("get_worker_project_policy", { p_project_id: projectId }),
       supabase.rpc("get_project_sites", { p_project_id: projectId }),
-      supabase
-        .from("milestones")
-        .select("*")
-        .eq("project_id", projectId)
-        .order("due_at", { ascending: true }),
-      role === "manager"
+      isClient
+        ? supabase.rpc("get_client_project_milestones", { p_project_id: projectId })
+        : supabase
+            .from("milestones")
+            .select("*")
+            .eq("project_id", projectId)
+            .order("due_at", { ascending: true }),
+      isManager
         ? supabase
             .from("project_members")
             .select(
@@ -71,12 +80,94 @@ export async function GET(
     return apiError("NOT_FOUND", "Project not found.", 404);
   }
 
+  const scopedLoadError =
+    policyRes.error ?? sitesRes.error ?? milestonesRes.error;
+  if (scopedLoadError) {
+    return apiSafeDatabaseError(
+      "QUERY_FAILED",
+      scopedLoadError,
+      "Unable to load project details right now.",
+      500
+    );
+  }
+
+  const rawPolicy = (
+    Array.isArray(policyRes.data) ? policyRes.data[0] ?? null : policyRes.data
+  ) as Record<string, unknown> | null;
+  const scopedPolicy = !rawPolicy
+    ? null
+    : isManager
+    ? rawPolicy
+    : isClient
+    ? {
+        client_can_view_gps: Boolean(rawPolicy.client_can_view_gps),
+        client_can_view_duplicate_flags: Boolean(
+          rawPolicy.client_can_view_duplicate_flags
+        ),
+        client_can_view_penalties: Boolean(rawPolicy.client_can_view_penalties),
+      }
+    : {
+        max_resubmissions: rawPolicy.max_resubmissions ?? null,
+        max_acceptable_gps_accuracy_meters:
+          rawPolicy.max_acceptable_gps_accuracy_meters ?? null,
+        gps_borderline_band_meters: rawPolicy.gps_borderline_band_meters ?? null,
+      };
+
+  const clientCanViewGps = Boolean(rawPolicy?.client_can_view_gps);
+  const rawSites = Array.isArray(sitesRes.data)
+    ? (sitesRes.data as Array<Record<string, unknown>>)
+    : [];
+  const scopedSites = isClient
+    ? rawSites.map((s) =>
+        clientCanViewGps
+          ? {
+              id: s.id,
+              project_id: s.project_id,
+              name: s.name,
+              address: s.address ?? null,
+              latitude: s.latitude ?? null,
+              longitude: s.longitude ?? null,
+              radius_meters: s.radius_meters ?? null,
+              timezone: s.timezone ?? "UTC",
+            }
+          : {
+              id: s.id,
+              project_id: s.project_id,
+              name: s.name,
+              address: s.address ?? null,
+              timezone: s.timezone ?? "UTC",
+            }
+      )
+    : rawSites;
+
+  const rawMilestones = Array.isArray(milestonesRes.data)
+    ? (milestonesRes.data as unknown as Array<Record<string, unknown>>)
+    : [];
+  const scopedMilestones = isClient
+    ? rawMilestones.map((m) => {
+        const isApproved = m.status === "approved";
+        return {
+          id: m.id,
+          project_id: m.project_id,
+          site_id: m.site_id,
+          title: m.title,
+          description: m.description ?? null,
+          due_at: m.due_at,
+          status: isApproved ? "approved" : "pending",
+          approved_submission_id: isApproved
+            ? (m.approved_submission_id ?? null)
+            : null,
+          reviewed_at: isApproved ? (m.reviewed_at ?? null) : null,
+        };
+      })
+    : rawMilestones;
+
   return apiSuccess({
     project: projectRes.data,
     myRole: role,
-    policy: policyRes.data ?? null,
-    sites: sitesRes.data ?? [],
-    milestones: milestonesRes.data ?? [],
+    policy: scopedPolicy,
+    sites: scopedSites,
+    milestones: scopedMilestones,
     members: membersRes.data ?? [],
     assignments: assignmentsRes.data ?? [],
   });

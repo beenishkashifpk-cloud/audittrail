@@ -56,6 +56,7 @@ const SANITIZED_ERROR_PATHS = [
   "app/api/profile/route.ts",
   "app/api/notifications/[notificationId]/read/route.ts",
   "lib/server/client-portal.ts",
+  "lib/server/notifications.ts",
   "lib/server/penalties.ts",
   "lib/server/reviews.ts",
 ] as const;
@@ -222,5 +223,29 @@ describe("Phase 9 UI plain-language and API error-sanitization invariants", () =
     );
     expect(penaltyInternal.safeMessage).not.toContain("penalty_assessments_pkey");
     expect(penaltyInternal.safeMessage).not.toContain("duplicate key value");
+  });
+
+  it("prevents raw query and storage signing error leaks across server helpers", () => {
+    const clientPortal = readRepoFile("lib/server/client-portal.ts");
+    const reviews = readRepoFile("lib/server/reviews.ts");
+    const penalties = readRepoFile("lib/server/penalties.ts");
+    const notifications = readRepoFile("lib/server/notifications.ts");
+
+    for (const [name, src] of [
+      ["client-portal.ts", clientPortal],
+      ["reviews.ts", reviews],
+      ["penalties.ts", penalties],
+      ["notifications.ts", notifications],
+    ] as const) {
+      expect(src, `${name} must not leak raw query error messages`).not.toMatch(
+        /(?:projectsRes|sitesRes|milestonesRes|policiesRes|submissionsRes|submissionRes|milestoneRes|assessmentsRes|signErr)\.error\??\.message|\bsignErr\??\.message/
+      );
+    }
+
+    expect(clientPortal).toContain("[client-portal:EVIDENCE_RPC_FAILED]");
+    expect(notifications).not.toContain("return { ok: false as const, error: error.message }");
+
+    const capture = readRepoFile("components/worker/evidence-capture-client.tsx");
+    expect(capture).not.toContain("Live camera API is unavailable");
   });
 });

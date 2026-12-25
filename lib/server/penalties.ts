@@ -171,21 +171,23 @@ export async function getManagerPenaltiesOverview(
       .limit(40),
   ]);
 
-  if (
-    projectsRes.error ||
-    policiesRes.error ||
-    sitesRes.error ||
-    milestonesRes.error ||
-    assessmentsRes.error
-  ) {
+  const overviewLoadError =
+    assessmentsRes.error ??
+    milestonesRes.error ??
+    sitesRes.error ??
+    policiesRes.error ??
+    projectsRes.error;
+  if (overviewLoadError) {
+    console.error("[penalties:PENALTIES_LOAD_FAILED]", overviewLoadError);
+    const { safeMessage } = sanitizeDatabaseError(
+      overviewLoadError,
+      "Unable to load penalty and weather overview right now."
+    );
     return {
       ok: false,
       status: 500,
       code: "PENALTIES_LOAD_FAILED",
-      message:
-        assessmentsRes.error?.message ??
-        milestonesRes.error?.message ??
-        "Failed to load penalty & weather overview.",
+      message: safeMessage,
     };
   }
 

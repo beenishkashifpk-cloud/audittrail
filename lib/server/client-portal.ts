@@ -158,58 +158,67 @@ export async function getClientPortalOverview(
   const supabase = await createServerSupabaseClient();
   const admin = createAdminSupabaseClient();
 
-  // Read authorized projects, RLS-scoped sites, milestones (no review_notes!), and policies
-  const [projectsRes, sitesRes, milestonesRes, policiesRes, penaltiesRes] =
+  // Read authorized projects plus scoped DB RPCs (0013 blocks direct Client base-table reads
+  // on sites, milestones, and project_policies to prevent PostgREST exposure of sensitive fields).
+  const [projectsRes, siteRpcResults, milestoneRpcResults, policyRpcResults, penaltiesRes] =
     await Promise.all([
       supabase
         .from("projects")
         .select("id, name, code, description, status")
         .in("id", clientOrManagerProjectIds)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("sites")
-        .select("id, project_id, name, address, timezone")
-        .in("project_id", clientOrManagerProjectIds)
-        .order("name", { ascending: true }),
-      supabase
-        .from("milestones")
-        .select(
-          "id, project_id, site_id, title, due_at, status, approved_submission_id, reviewed_at"
+      Promise.all(
+        clientOrManagerProjectIds.map((pid) =>
+          supabase.rpc("get_project_sites", { p_project_id: pid })
         )
-        .in("project_id", clientOrManagerProjectIds)
-        .order("due_at", { ascending: true }),
-      supabase
-        .from("project_policies")
-        .select("project_id, client_can_view_penalties")
-        .in("project_id", clientOrManagerProjectIds),
+      ),
+      Promise.all(
+        clientOrManagerProjectIds.map((pid) =>
+          supabase.rpc("get_client_project_milestones", { p_project_id: pid })
+        )
+      ),
+      Promise.all(
+        clientOrManagerProjectIds.map((pid) =>
+          supabase.rpc("get_client_project_policies", { p_project_id: pid })
+        )
+      ),
       supabase
         .from("penalty_assessments")
         .select("project_id, status")
         .in("project_id", clientOrManagerProjectIds),
     ]);
 
-  if (
-    projectsRes.error ||
-    sitesRes.error ||
-    milestonesRes.error ||
-    policiesRes.error
-  ) {
+  const loadError =
+    projectsRes.error ??
+    siteRpcResults.find((r) => r.error)?.error ??
+    milestoneRpcResults.find((r) => r.error)?.error ??
+    policyRpcResults.find((r) => r.error)?.error;
+  if (loadError) {
+    console.error("[client-portal:CLIENT_PORTAL_LOAD_FAILED]", loadError);
+    const { safeMessage } = sanitizeDatabaseError(
+      loadError,
+      "Unable to load authorized project data right now."
+    );
     return {
       ok: false,
       status: 500,
       code: "CLIENT_PORTAL_LOAD_FAILED",
-      message:
-        projectsRes.error?.message ??
-        milestonesRes.error?.message ??
-        "Failed to load authorized project data.",
+      message: safeMessage,
     };
   }
 
   const projectsList = projectsRes.data ?? [];
-  const sitesList = sitesRes.data ?? [];
-  const milestonesList = milestonesRes.data ?? [];
+  const sitesList = siteRpcResults
+    .flatMap((r) => (Array.isArray(r.data) ? (r.data as Array<Record<string, unknown>>) : []))
+    .sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+  const milestonesList = milestoneRpcResults
+    .flatMap((r) => (Array.isArray(r.data) ? (r.data as Array<Record<string, unknown>>) : []))
+    .sort((a, b) => String(a.due_at ?? "").localeCompare(String(b.due_at ?? "")));
+  const policiesList = policyRpcResults.flatMap((r) =>
+    Array.isArray(r.data) ? (r.data as Array<Record<string, unknown>>) : []
+  );
   const policyByProject = new Map(
-    (policiesRes.data ?? []).map((p) => [
+    policiesList.map((p) => [
       p.project_id as string,
       Boolean(p.client_can_view_penalties),
     ])
@@ -237,6 +246,19 @@ export async function getClientPortalOverview(
 
   const rawApprovedRows: ApprovedEvidenceRpcRow[] = [];
   for (const res of evidenceRpcResults) {
+    if (res.error) {
+      console.error("[client-portal:EVIDENCE_RPC_FAILED]", res.error);
+      const { safeMessage } = sanitizeDatabaseError(
+        res.error,
+        "Unable to load approved evidence right now."
+      );
+      return {
+        ok: false,
+        status: 500,
+        code: "CLIENT_PORTAL_LOAD_FAILED",
+        message: safeMessage,
+      };
+    }
     if (Array.isArray(res.data)) {
       rawApprovedRows.push(...(res.data as ApprovedEvidenceRpcRow[]));
     }
@@ -523,8 +545,10 @@ export async function getClientApprovedEvidenceDetail(
     .createSignedUrl(row.storage_path, CLIENT_SIGNED_URL_TTL_SECONDS);
 
   if (signErr || !signedData?.signedUrl) {
+    if (signErr) {
+      console.error("[client-portal:SIGN_URL_FAILED]", signErr);
+    }
     signedUrlError =
-      signErr?.message ??
       "Short-lived signed image link could not be generated right now.";
   } else {
     signedImageUrl = signedData.signedUrl;

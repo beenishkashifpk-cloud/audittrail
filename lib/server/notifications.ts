@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { sanitizeDatabaseError } from "@/lib/api/response";
 import { getServerEnv } from "@/lib/env";
 import type { NotificationDeliveryStatus } from "@/lib/domain/types";
 import { verifyProjectRole } from "@/lib/server/auth";
@@ -466,7 +467,12 @@ export async function getUserInAppNotifications(userId: string) {
     .limit(25);
 
   if (error) {
-    return { ok: false as const, error: error.message };
+    console.error("[notifications:LOAD_FAILED]", error);
+    const { safeMessage } = sanitizeDatabaseError(
+      error,
+      "Unable to load notifications right now."
+    );
+    return { ok: false as const, error: safeMessage };
   }
 
   const items = data ?? [];

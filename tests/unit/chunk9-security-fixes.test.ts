@@ -6,6 +6,7 @@ vi.mock("server-only", () => ({}));
 
 const mockGetAuthenticatedContext = vi.fn();
 const mockVerifyProjectRole = vi.fn();
+const mockCheckRateLimit = vi.fn();
 const mockCreateAdminSupabaseClient = vi.fn();
 const mockCreateServerSupabaseClient = vi.fn();
 
@@ -13,6 +14,10 @@ vi.mock("@/lib/server/auth", () => ({
   getAuthenticatedContext: (...args: unknown[]) =>
     mockGetAuthenticatedContext(...args),
   verifyProjectRole: (...args: unknown[]) => mockVerifyProjectRole(...args),
+}));
+
+vi.mock("@/lib/server/rate-limit", () => ({
+  checkRateLimit: (...args: unknown[]) => mockCheckRateLimit(...args),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -35,6 +40,12 @@ const WORKER_1 = "99999999-9999-4999-8999-999999999999";
 describe("Chunk 9 Security Fixes & Worker Superseded Status Display", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCheckRateLimit.mockResolvedValue({
+      allowed: true,
+      remaining: 29,
+      limit: 30,
+      windowSeconds: 600,
+    });
   });
 
   it("revokes PUBLIC, authenticated, and anon execute access to legacy get_client_approved_evidence in migration 0009", () => {

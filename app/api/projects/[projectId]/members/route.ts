@@ -7,10 +7,15 @@ import {
 } from "@/lib/api/response";
 import { addProjectMemberSchema } from "@/lib/domain/schemas";
 import { getAuthenticatedContext, verifyProjectRole } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const uuidSchema = z.string().uuid();
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
 
 export async function POST(
   request: Request,
@@ -43,11 +48,25 @@ export async function POST(
     return apiValidationError(parsed.error);
   }
 
+  const rate = await checkRateLimit({
+    actorKey: ctx.userId,
+    endpoint: "POST:/api/projects/members",
+    limit: 30,
+    windowSeconds: 600,
+  });
+  if (!rate.allowed) {
+    return apiError(
+      "RATE_LIMITED",
+      "Too many member lookup requests. Wait a moment and try again.",
+      429
+    );
+  }
+
   const admin = createAdminSupabaseClient();
   const { data: targetProfile, error: lookupError } = await admin
     .from("profiles")
     .select("id, full_name, email")
-    .ilike("email", parsed.data.email)
+    .ilike("email", escapeLikePattern(parsed.data.email))
     .maybeSingle();
 
   if (lookupError) {
@@ -67,10 +86,17 @@ export async function POST(
     );
   }
 
-  if (targetProfile.id === ctx.userId && parsed.data.role !== "manager") {
+  if (targetProfile.id === ctx.userId) {
+    if (parsed.data.role !== "manager") {
+      return apiError(
+        "CANNOT_DEMOTE_SELF",
+        "You cannot demote yourself from the manager role.",
+        400
+      );
+    }
     return apiError(
-      "CANNOT_DEMOTE_SELF",
-      "You cannot demote yourself from the manager role.",
+      "ALREADY_MANAGER",
+      "You are already a manager of this project.",
       400
     );
   }

@@ -182,22 +182,22 @@ export async function getManagerReviewQueue(
     })(),
   ]);
 
-  if (
-    projectsRes.error ||
-    sitesRes.error ||
-    milestonesRes.error ||
-    submissionsRes.error
-  ) {
+  const queueLoadError =
+    submissionsRes.error ??
+    milestonesRes.error ??
+    sitesRes.error ??
+    projectsRes.error;
+  if (queueLoadError) {
+    console.error("[reviews:QUEUE_LOAD_FAILED]", queueLoadError);
+    const { safeMessage } = sanitizeDatabaseError(
+      queueLoadError,
+      "Unable to load the evidence review queue right now."
+    );
     return {
       ok: false,
       status: 500,
       code: "QUEUE_LOAD_FAILED",
-      message:
-        submissionsRes.error?.message ??
-        milestonesRes.error?.message ??
-        sitesRes.error?.message ??
-        projectsRes.error?.message ??
-        "Failed to load evidence review queue.",
+      message: safeMessage,
     };
   }
 
@@ -455,14 +455,19 @@ export async function getManagerSubmissionDetail(
   ]);
 
   if (submissionRes.error || !submissionRes.data || !milestoneRes.data) {
+    const detailError = submissionRes.error ?? milestoneRes.error;
+    if (detailError) {
+      console.error("[reviews:DETAIL_LOAD_FAILED]", detailError);
+    }
+    const { safeMessage } = sanitizeDatabaseError(
+      detailError,
+      "Unable to load evidence detail right now."
+    );
     return {
       ok: false,
       status: 500,
       code: "DETAIL_LOAD_FAILED",
-      message:
-        submissionRes.error?.message ??
-        milestoneRes.error?.message ??
-        "Failed to load evidence detail.",
+      message: safeMessage,
     };
   }
 
@@ -514,8 +519,10 @@ export async function getManagerSubmissionDetail(
     );
 
   if (signErr || !signedData?.signedUrl) {
+    if (signErr) {
+      console.error("[reviews:SIGN_URL_FAILED]", signErr);
+    }
     signedUrlError =
-      signErr?.message ??
       "Unable to generate a short-lived signed image link right now.";
   } else {
     signedImageUrl = signedData.signedUrl;

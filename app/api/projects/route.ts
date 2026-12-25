@@ -33,35 +33,81 @@ export async function GET() {
     return apiSuccess([]);
   }
 
-  const projectIds = memberships.map((m) => m.project_id);
+  const projectIds = memberships.map((m) => m.project_id as string);
   const roleByProject = new Map(
     memberships.map((m) => [m.project_id as string, m.role as string])
   );
+  const nonClientProjectIds = memberships
+    .filter((m) => m.role === "manager" || m.role === "worker")
+    .map((m) => m.project_id as string);
+  const clientProjectIds = memberships
+    .filter((m) => m.role === "client")
+    .map((m) => m.project_id as string);
 
-  const [projectsRes, sitesRes, milestonesRes] = await Promise.all([
-    supabase
-      .from("projects")
-      .select("id, name, code, description, status, created_by, created_at, updated_at")
-      .in("id", projectIds)
-      .order("created_at", { ascending: false }),
-    supabase.from("sites").select("id, project_id").in("project_id", projectIds),
-    supabase
-      .from("milestones")
-      .select("id, project_id, status")
-      .in("project_id", projectIds),
-  ]);
+  const [projectsRes, nonClientSitesRes, nonClientMilestonesRes, clientSiteRpcs, clientMilestoneRpcs] =
+    await Promise.all([
+      supabase
+        .from("projects")
+        .select("id, name, code, description, status, created_by, created_at, updated_at")
+        .in("id", projectIds)
+        .order("created_at", { ascending: false }),
+      nonClientProjectIds.length > 0
+        ? supabase
+            .from("sites")
+            .select("id, project_id")
+            .in("project_id", nonClientProjectIds)
+        : Promise.resolve({ data: [], error: null }),
+      nonClientProjectIds.length > 0
+        ? supabase
+            .from("milestones")
+            .select("id, project_id, status")
+            .in("project_id", nonClientProjectIds)
+        : Promise.resolve({ data: [], error: null }),
+      Promise.all(
+        clientProjectIds.map((pid) =>
+          supabase.rpc("get_project_sites", { p_project_id: pid })
+        )
+      ),
+      Promise.all(
+        clientProjectIds.map((pid) =>
+          supabase.rpc("get_client_project_milestones", { p_project_id: pid })
+        )
+      ),
+    ]);
 
-  if (projectsRes.error) {
+  const queryError =
+    projectsRes.error ??
+    nonClientSitesRes.error ??
+    nonClientMilestonesRes.error ??
+    clientSiteRpcs.find((r) => r.error)?.error ??
+    clientMilestoneRpcs.find((r) => r.error)?.error;
+
+  if (queryError) {
     return apiSafeDatabaseError(
       "QUERY_FAILED",
-      projectsRes.error,
+      queryError,
       "Unable to load projects right now.",
       500
     );
   }
 
+  const allSites = [
+    ...(nonClientSitesRes.data ?? []),
+    ...clientSiteRpcs.flatMap((r) =>
+      Array.isArray(r.data) ? (r.data as Array<{ project_id: string }>) : []
+    ),
+  ];
+  const allMilestones = [
+    ...(nonClientMilestonesRes.data ?? []),
+    ...clientMilestoneRpcs.flatMap((r) =>
+      Array.isArray(r.data)
+        ? (r.data as Array<{ project_id: string; status: string }>)
+        : []
+    ),
+  ];
+
   const siteCount = new Map<string, number>();
-  for (const s of sitesRes.data ?? []) {
+  for (const s of allSites) {
     siteCount.set(s.project_id, (siteCount.get(s.project_id) ?? 0) + 1);
   }
 
@@ -69,7 +115,7 @@ export async function GET() {
     string,
     { total: number; approved: number; submitted: number; rejected: number; pending: number }
   >();
-  for (const m of milestonesRes.data ?? []) {
+  for (const m of allMilestones) {
     const stat = milestoneStats.get(m.project_id) ?? {
       total: 0,
       approved: 0,

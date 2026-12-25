@@ -176,80 +176,103 @@ describe("Chunk 7 (Rida): Client Authorization, IDOR, Approved-Only Gallery & Si
       error: null,
     }));
 
-    mockCreateServerSupabaseClient.mockResolvedValue({
-      from: vi.fn((table: string) => {
-        if (table === "projects") {
-          return makeQueryBuilder({
-            data: [
-              {
-                id: PROJECT_A,
-                name: "SunGrid Commercial 250kW",
-                code: "SG-250",
-                description: "Commercial solar project",
-                status: "active",
-              },
-            ],
-          });
-        }
-        if (table === "sites") {
-          return makeQueryBuilder({
-            data: [
-              {
-                id: SITE_A,
-                project_id: PROJECT_A,
-                name: "Site A-01",
-                address: "Industrial Zone",
-                timezone: "Asia/Karachi",
-              },
-            ],
-          });
-        }
-        if (table === "milestones") {
-          return makeQueryBuilder({
-            data: [
-              {
-                id: MILESTONE_1,
-                project_id: PROJECT_A,
-                site_id: SITE_A,
-                title: "Array Racking",
-                due_at: "2026-12-05T18:00:00Z",
-                status: "approved",
-                approved_submission_id: APPROVED_SUB_1,
-                reviewed_at: "2026-12-05T19:00:00Z",
-              },
-              {
-                id: MILESTONE_2,
-                project_id: PROJECT_A,
-                site_id: SITE_A,
-                title: "Inverter Wiring",
-                due_at: "2026-12-08T18:00:00Z",
-                status: "rejected", // must never leak "rejected" or inflate completion!
-                approved_submission_id: null,
-                reviewed_at: "2026-12-06T12:00:00Z",
-              },
-              {
-                id: MILESTONE_3,
-                project_id: PROJECT_A,
-                site_id: SITE_A,
-                title: "Commissioning",
-                due_at: "2026-12-10T18:00:00Z",
-                status: "submitted",
-                approved_submission_id: null,
-                reviewed_at: null,
-              },
-            ],
-          });
-        }
-        if (table === "project_policies") {
-          return makeQueryBuilder({
-            data: [{ project_id: PROJECT_A, client_can_view_penalties: false }],
-          });
-        }
-        if (table === "penalty_assessments") {
-          return makeQueryBuilder({ data: [] });
-        }
+    const serverRpcSpy = vi.fn(async (fn: string) => {
+      if (fn === "get_project_sites") {
+        return {
+          data: [
+            {
+              id: SITE_A,
+              project_id: PROJECT_A,
+              name: "Site A-01",
+              address: "Industrial Zone",
+              timezone: "Asia/Karachi",
+              latitude: null,
+              longitude: null,
+              radius_meters: null,
+              notes: null,
+              created_by: null,
+            },
+          ],
+          error: null,
+        };
+      }
+      if (fn === "get_client_project_milestones") {
+        return {
+          data: [
+            {
+              id: MILESTONE_1,
+              project_id: PROJECT_A,
+              site_id: SITE_A,
+              title: "Array Racking",
+              due_at: "2026-12-05T18:00:00Z",
+              status: "approved",
+              approved_submission_id: APPROVED_SUB_1,
+              reviewed_at: "2026-12-05T19:00:00Z",
+            },
+            {
+              id: MILESTONE_2,
+              project_id: PROJECT_A,
+              site_id: SITE_A,
+              title: "Inverter Wiring",
+              due_at: "2026-12-08T18:00:00Z",
+              status: "pending",
+              approved_submission_id: null,
+              reviewed_at: null,
+            },
+            {
+              id: MILESTONE_3,
+              project_id: PROJECT_A,
+              site_id: SITE_A,
+              title: "Commissioning",
+              due_at: "2026-12-10T18:00:00Z",
+              status: "pending",
+              approved_submission_id: null,
+              reviewed_at: null,
+            },
+          ],
+          error: null,
+        };
+      }
+      if (fn === "get_client_project_policies") {
+        return {
+          data: [
+            {
+              project_id: PROJECT_A,
+              client_can_view_gps: false,
+              client_can_view_duplicate_flags: false,
+              client_can_view_penalties: false,
+            },
+          ],
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    });
+
+    const serverFromSpy = vi.fn((table: string) => {
+      if (table === "projects") {
+        return makeQueryBuilder({
+          data: [
+            {
+              id: PROJECT_A,
+              name: "SunGrid Commercial 250kW",
+              code: "SG-250",
+              description: "Commercial solar project",
+              status: "active",
+            },
+          ],
+        });
+      }
+      if (table === "penalty_assessments") {
         return makeQueryBuilder({ data: [] });
-      }),
+      }
+      // Base tables (sites, milestones, project_policies) must NOT be queried for client portal overview
+      return makeQueryBuilder({ data: [] });
+    });
+
+    mockCreateServerSupabaseClient.mockResolvedValue({
+      from: serverFromSpy,
+      rpc: serverRpcSpy,
     });
 
     mockCreateAdminSupabaseClient.mockReturnValue({
@@ -282,6 +305,18 @@ describe("Chunk 7 (Rida): Client Authorization, IDOR, Approved-Only Gallery & Si
 
     const overviewRes = await getClientPortalOverview(CLIENT_USER);
     expect(overviewRes.ok).toBe(true);
+    expect(serverFromSpy).not.toHaveBeenCalledWith("sites");
+    expect(serverFromSpy).not.toHaveBeenCalledWith("milestones");
+    expect(serverFromSpy).not.toHaveBeenCalledWith("project_policies");
+    expect(serverRpcSpy).toHaveBeenCalledWith("get_project_sites", {
+      p_project_id: PROJECT_A,
+    });
+    expect(serverRpcSpy).toHaveBeenCalledWith("get_client_project_milestones", {
+      p_project_id: PROJECT_A,
+    });
+    expect(serverRpcSpy).toHaveBeenCalledWith("get_client_project_policies", {
+      p_project_id: PROJECT_A,
+    });
     if (overviewRes.ok) {
       expect(overviewRes.data.aggregate).toEqual({
         assignedProjects: 1,
