@@ -48,9 +48,9 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 
 ---
 
-## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0009`)
+## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0013`)
 
-Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0009` (see [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) and `supabase/pre_migration_compat.sql` for non-destructive legacy schema reconciliation):
+Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0013` (see [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) and `supabase/pre_migration_compat.sql` for non-destructive legacy schema reconciliation; `0010` hardens RLS helper grants, trigger `search_path`, self-demotion guard & notification update policy; `0011` revokes all default `Dxtm` (`TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` via PG16/17-safe `REVOKE ALL`) privileges from `PUBLIC`, `anon`, `authenticated`, and `service_role` on all 16 tables and `api_rate_limits_id_seq` before granting explicit least-privilege DML required when `postgres` lacks default `arwd` grants in `public`; `0012` adds `auth.uid()` / `service_role` anti-probing checks to all 4 `SECURITY DEFINER` RLS helpers and revokes `PUBLIC`/`anon`/`authenticated` `EXECUTE` on all 10 trigger functions; and `0013` restricts direct base-table `SELECT` on `milestones`, `sites`, and `project_policies`, enforces `client_can_view_gps` inside `get_project_sites`, and adds column-scoped `get_client_project_milestones`, `get_client_project_policies`, and `get_worker_project_policy` RPCs):
 
 - **Core Identity & Project Setup:** `profiles`, `projects`, `project_policies`, `project_members`, `sites`, `site_coordinate_history`, `milestones`, `milestone_assignments`
 - **Evidence, Locking & Audit:** `submissions`, `milestone_status_history`, `idempotency_keys`, `api_rate_limits`
