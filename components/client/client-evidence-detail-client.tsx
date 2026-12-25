@@ -208,19 +208,22 @@ export function ClientEvidenceDetailClient({
               </p>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Milestone Due Date</span>
-                <span className="telemetry text-ink">
+                <span suppressHydrationWarning className="telemetry text-ink">
                   {new Date(detail.milestoneDueAt).toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Evidence Submitted</span>
-                <span className="telemetry text-ink">
+                <span suppressHydrationWarning className="telemetry text-ink">
                   {new Date(detail.receivedAt).toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Manager Approved</span>
-                <span className="telemetry font-semibold text-verified">
+                <span
+                  suppressHydrationWarning
+                  className="telemetry font-semibold text-verified"
+                >
                   {detail.approvedAt
                     ? new Date(detail.approvedAt).toLocaleString()
                     : "Approved"}

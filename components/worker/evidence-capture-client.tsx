@@ -106,17 +106,22 @@ export function EvidenceCaptureClient({
   initialMilestoneId,
 }: EvidenceCaptureClientProps) {
   const router = useRouter();
+  const [submittedMilestoneIds, setSubmittedMilestoneIds] = React.useState<
+    string[]
+  >([]);
+
   const eligibleMilestones = React.useMemo(
     () =>
       milestones.filter(
         (m) =>
+          !submittedMilestoneIds.includes(m.milestone_id) &&
           canSubmitForMilestone({
             status: m.status,
             submissionCount: m.submission_count,
             maxResubmissions: m.max_resubmissions,
           }).allowed
       ),
-    [milestones]
+    [milestones, submittedMilestoneIds]
   );
 
   const requestedBlockedReason = React.useMemo(() => {
@@ -153,9 +158,18 @@ export function EvidenceCaptureClient({
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [receipt, setReceipt] = React.useState<ServerReceipt | null>(null);
+  const [cameraReady, setCameraReady] = React.useState(false);
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
+  const previewUrlRef = React.useRef<string | null>(null);
+
+  const revokeCurrentPreview = React.useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  }, []);
 
   const stopCameraStream = React.useCallback(() => {
     if (streamRef.current) {
@@ -163,15 +177,47 @@ export function EvidenceCaptureClient({
       streamRef.current = null;
     }
     if (videoRef.current) {
+      videoRef.current.pause();
       videoRef.current.srcObject = null;
     }
+    setCameraReady(false);
   }, []);
+
+  const attachVideoElement = React.useCallback(
+    (node: HTMLVideoElement | null) => {
+      videoRef.current = node;
+      if (node && streamRef.current) {
+        if (node.srcObject !== streamRef.current) {
+          node.srcObject = streamRef.current;
+        }
+        if (node.videoWidth > 0 && node.videoHeight > 0) {
+          setCameraReady(true);
+        }
+        void node.play().catch(() => {});
+      }
+    },
+    []
+  );
+
+  React.useEffect(() => {
+    if (camera.status === "streaming" && videoRef.current && streamRef.current) {
+      const videoEl = videoRef.current;
+      if (videoEl.srcObject !== streamRef.current) {
+        videoEl.srcObject = streamRef.current;
+      }
+      if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+        setCameraReady(true);
+      }
+      void videoEl.play().catch(() => {});
+    }
+  }, [camera.status]);
 
   React.useEffect(() => {
     return () => {
       stopCameraStream();
+      revokeCurrentPreview();
     };
-  }, [stopCameraStream]);
+  }, [stopCameraStream, revokeCurrentPreview]);
 
   const handleGeolocationSuccess = React.useCallback((pos: GeolocationPosition) => {
     setGps({
@@ -306,13 +352,8 @@ export function EvidenceCaptureClient({
         audio: false,
       });
       streamRef.current = stream;
+      setCameraReady(false);
       setCamera({ status: "streaming" });
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          void videoRef.current.play();
-        }
-      });
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
@@ -361,7 +402,9 @@ export function EvidenceCaptureClient({
           return;
         }
         stopCameraStream();
+        revokeCurrentPreview();
         const previewUrl = URL.createObjectURL(blob);
+        previewUrlRef.current = previewUrl;
         setCamera({
           status: "captured",
           blob,
@@ -379,12 +422,22 @@ export function EvidenceCaptureClient({
   }
 
   function retakePhoto() {
-    if (camera.status === "captured") {
-      URL.revokeObjectURL(camera.previewUrl);
-    }
+    revokeCurrentPreview();
     setCamera({ status: "idle" });
     setUploadError(null);
     void startLiveCamera();
+  }
+
+  function handleCaptureNextMilestone() {
+    stopCameraStream();
+    revokeCurrentPreview();
+    const nextMilestoneId = eligibleMilestones[0]?.milestone_id ?? "";
+    setReceipt(null);
+    setCamera({ status: "idle" });
+    setWorkerNotes("");
+    setUploadError(null);
+    setAcknowledgeManualReview(false);
+    setSelectedId(nextMilestoneId);
   }
 
   async function handleSubmitEvidence() {
@@ -421,6 +474,11 @@ export function EvidenceCaptureClient({
       }
 
       // Show receipt ONLY after authoritative server confirmation
+      setSubmittedMilestoneIds((prev) =>
+        prev.includes(selectedMilestone.milestone_id)
+          ? prev
+          : [...prev, selectedMilestone.milestone_id]
+      );
       setReceipt({
         ...json.data,
         replayed: Boolean(json.replayed),
@@ -498,7 +556,7 @@ export function EvidenceCaptureClient({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Server Receipt Time</span>
-                <span className="telemetry text-ink">
+                <span suppressHydrationWarning className="telemetry text-ink">
                   {new Date(receipt.received_at).toLocaleString()}
                 </span>
               </div>
@@ -522,6 +580,18 @@ export function EvidenceCaptureClient({
               {receipt.geofence_explanation} A project manager must still review
               and approve the evidence before milestone completion.
             </p>
+
+            {eligibleMilestones.length > 0 && (
+              <Button
+                variant="secondary"
+                size="field"
+                fullWidth
+                onClick={handleCaptureNextMilestone}
+              >
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                Capture Next Milestone
+              </Button>
+            )}
 
             <Link
               href="/worker"
@@ -559,6 +629,9 @@ export function EvidenceCaptureClient({
                   <select
                     value={selectedId}
                     onChange={(e) => {
+                      stopCameraStream();
+                      revokeCurrentPreview();
+                      setCamera({ status: "idle" });
                       setSelectedId(e.target.value);
                       setUploadError(null);
                       setAcknowledgeManualReview(false);
@@ -580,10 +653,12 @@ export function EvidenceCaptureClient({
                 </span>
                 <Badge tone="warning">
                   Due{" "}
-                  {new Date(selectedMilestone.due_at).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "2-digit",
-                  })}
+                  <span suppressHydrationWarning>
+                    {new Date(selectedMilestone.due_at).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "2-digit",
+                    })}
+                  </span>
                 </Badge>
               </div>
 
@@ -781,10 +856,12 @@ export function EvidenceCaptureClient({
                 <div className="space-y-3">
                   <div className="relative overflow-hidden rounded-lg border border-border bg-navy">
                     <video
-                      ref={videoRef}
+                      ref={attachVideoElement}
                       playsInline
                       muted
                       autoPlay
+                      onLoadedMetadata={() => setCameraReady(true)}
+                      onPlaying={() => setCameraReady(true)}
                       className="h-64 w-full object-cover"
                     />
                   </div>
@@ -799,9 +876,13 @@ export function EvidenceCaptureClient({
                     >
                       Cancel
                     </Button>
-                    <Button size="field" onClick={captureFrameFromCamera}>
+                    <Button
+                      size="field"
+                      disabled={!cameraReady}
+                      onClick={captureFrameFromCamera}
+                    >
                       <Camera className="h-5 w-5" aria-hidden="true" />
-                      Capture
+                      {cameraReady ? "Capture" : "Starting Camera..."}
                     </Button>
                   </div>
                 </div>

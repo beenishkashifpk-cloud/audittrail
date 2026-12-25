@@ -528,9 +528,11 @@ export function EvidenceInspectorClient({
                       {detail.integrity.matchedEvidence.receivedAt && (
                         <p className="telemetry text-ink-muted">
                           Received:{" "}
-                          {new Date(
-                            detail.integrity.matchedEvidence.receivedAt
-                          ).toLocaleString()}
+                          <span suppressHydrationWarning>
+                            {new Date(
+                              detail.integrity.matchedEvidence.receivedAt
+                            ).toLocaleString()}
+                          </span>
                         </p>
                       )}
                       {detail.integrity.matchedEvidence.matchedSubmissionId && (
@@ -631,7 +633,10 @@ export function EvidenceInspectorClient({
                   <span className="text-ink-secondary">
                     Capture Time (Device)
                   </span>
-                  <span className="telemetry text-right text-ink">
+                  <span
+                    suppressHydrationWarning
+                    className="telemetry text-right text-ink"
+                  >
                     {detail.telemetry.capturedAt
                       ? new Date(detail.telemetry.capturedAt).toLocaleString()
                       : "Not provided"}
@@ -642,7 +647,10 @@ export function EvidenceInspectorClient({
                   <span className="text-ink-secondary">
                     Server Receipt (Confirmed)
                   </span>
-                  <span className="telemetry text-right font-semibold text-ink">
+                  <span
+                    suppressHydrationWarning
+                    className="telemetry text-right font-semibold text-ink"
+                  >
                     {new Date(detail.telemetry.receivedAt).toLocaleString()}
                   </span>
                 </div>
@@ -650,8 +658,10 @@ export function EvidenceInspectorClient({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Milestone Due</span>
                   <span className="telemetry text-right text-ink">
-                    {new Date(detail.milestone.dueAt).toLocaleString()} (
-                    {detail.site.timezone})
+                    <span suppressHydrationWarning>
+                      {new Date(detail.milestone.dueAt).toLocaleString()}
+                    </span>{" "}
+                    ({detail.site.timezone})
                   </span>
                 </div>
               </div>
@@ -813,7 +823,7 @@ export function EvidenceInspectorClient({
                       {detail.milestone.reviewedByName ?? "Project Manager"}
                     </span>{" "}
                     on{" "}
-                    <span className="telemetry">
+                    <span suppressHydrationWarning className="telemetry">
                       {new Date(detail.milestone.reviewedAt).toLocaleString()}
                     </span>
                     .
@@ -905,7 +915,10 @@ export function EvidenceInspectorClient({
                             {entry.actorName}
                           </span>
                         </div>
-                        <span className="telemetry text-[11px] text-ink-muted">
+                        <span
+                          suppressHydrationWarning
+                          className="telemetry text-[11px] text-ink-muted"
+                        >
                           {new Date(entry.createdAt).toLocaleString()}
                         </span>
                       </div>

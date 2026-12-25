@@ -558,7 +558,7 @@ export function PenaltiesClient({
                           {item.projectName} · {item.siteName} (
                           <span className="telemetry">{item.siteTimezone}</span>)
                           · Due{" "}
-                          <span className="telemetry">
+                          <span suppressHydrationWarning className="telemetry">
                             {new Date(item.milestoneDueAt).toLocaleString()}
                           </span>
                         </p>
@@ -805,7 +805,10 @@ export function PenaltiesClient({
                             )}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 telemetry text-ink-muted">
+                        <td
+                          suppressHydrationWarning
+                          className="px-4 py-3 telemetry text-ink-muted"
+                        >
                           {new Date(w.fetched_at).toLocaleString()}
                         </td>
                       </tr>
@@ -862,7 +865,10 @@ export function PenaltiesClient({
                       </p>
                     )}
                   </div>
-                  <span className="telemetry text-ink-muted">
+                  <span
+                    suppressHydrationWarning
+                    className="telemetry text-ink-muted"
+                  >
                     {new Date(h.createdAt).toLocaleString()}
                   </span>
                 </div>
@@ -907,7 +913,9 @@ export function PenaltiesClient({
                         <p className="font-semibold text-ink">{n.subject}</p>
                         <p className="telemetry text-[11px] text-ink-muted">
                           {n.event_type} ·{" "}
-                          {new Date(n.created_at).toLocaleString()}
+                          <span suppressHydrationWarning>
+                            {new Date(n.created_at).toLocaleString()}
+                          </span>
                         </p>
                       </td>
                       <td className="px-4 py-3 telemetry text-ink-secondary">

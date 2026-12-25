@@ -843,10 +843,12 @@ export function ProjectWorkspaceClient({
                           <MilestoneStatusPill status={m.status} />
                           <span className="telemetry text-xs text-ink-secondary">
                             Due{" "}
-                            {new Date(m.due_at).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "2-digit",
-                            })}
+                            <span suppressHydrationWarning>
+                              {new Date(m.due_at).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "2-digit",
+                              })}
+                            </span>
                           </span>
                         </div>
                       </div>

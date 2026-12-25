@@ -598,7 +598,10 @@ export function ReviewQueueClient({
                           <p className="text-xs font-medium text-ink">
                             {item.workerName}
                           </p>
-                          <p className="telemetry text-[11px] text-ink-muted">
+                          <p
+                            suppressHydrationWarning
+                            className="telemetry text-[11px] text-ink-muted"
+                          >
                             {new Date(item.receivedAt).toLocaleString()}
                           </p>
                         </td>
@@ -682,7 +685,10 @@ export function ReviewQueueClient({
                     </div>
 
                     <div className="flex items-center justify-between border-t border-border pt-2.5">
-                      <span className="telemetry text-[11px] text-ink-muted">
+                      <span
+                        suppressHydrationWarning
+                        className="telemetry text-[11px] text-ink-muted"
+                      >
                         {new Date(item.receivedAt).toLocaleString()}
                       </span>
                       <Link

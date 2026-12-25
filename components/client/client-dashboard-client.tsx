@@ -315,7 +315,9 @@ export function ClientDashboardClient({
                         {p.nextMilestoneDueAt && (
                           <span className="telemetry text-[11px] text-ink-muted">
                             Next due:{" "}
-                            {new Date(p.nextMilestoneDueAt).toLocaleDateString()}
+                            <span suppressHydrationWarning>
+                              {new Date(p.nextMilestoneDueAt).toLocaleDateString()}
+                            </span>
                           </span>
                         )}
                         <button
@@ -395,7 +397,10 @@ export function ClientDashboardClient({
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Approved
                           </Badge>
-                          <span className="telemetry text-[11px] text-ink-muted">
+                          <span
+                            suppressHydrationWarning
+                            className="telemetry text-[11px] text-ink-muted"
+                          >
                             {new Date(
                               item.approvedAt ?? item.receivedAt
                             ).toLocaleDateString()}
@@ -460,7 +465,10 @@ export function ClientDashboardClient({
                             <td className="px-4 py-3 text-ink-secondary">
                               {m.projectName} · {m.siteName}
                             </td>
-                            <td className="px-4 py-3 telemetry text-ink-muted">
+                            <td
+                              suppressHydrationWarning
+                              className="px-4 py-3 telemetry text-ink-muted"
+                            >
                               {new Date(m.dueAt).toLocaleDateString()}
                             </td>
                             <td className="px-4 py-3">
@@ -512,7 +520,9 @@ export function ClientDashboardClient({
                           </p>
                           <p className="telemetry mt-0.5 text-[11px] text-verified">
                             Approved{" "}
-                            {new Date(act.approvedAt).toLocaleString()}
+                            <span suppressHydrationWarning>
+                              {new Date(act.approvedAt).toLocaleString()}
+                            </span>
                           </p>
                         </Link>
                       </li>

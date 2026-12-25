@@ -347,10 +347,19 @@ describe("Chunk 7 (Rida): Client Authorization, IDOR, Approved-Only Gallery & Si
     }
   });
 
-  it("blocks access to pending/rejected submissions and cross-project submissions WITHOUT ever signing URLs", async () => {
+  it("returns uniform 404 EVIDENCE_NOT_FOUND for pending, cross-project, and nonexistent submissions while blocking worker-only callers with 403", async () => {
     const createSignedUrl = vi.fn();
+    const expectedNotFound = {
+      ok: false,
+      status: 404,
+      code: "EVIDENCE_NOT_FOUND",
+      message: "Approved evidence record not found.",
+    };
 
-    // 1) Pending submission => 403 UNAPPROVED_EVIDENCE_HIDDEN + no createSignedUrl call
+    // 1) Pending submission in authorized Project A => uniform 404 EVIDENCE_NOT_FOUND + no createSignedUrl call
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "client" },
+    ]);
     mockCreateAdminSupabaseClient.mockReturnValue({
       from: vi.fn(() =>
         makeQueryBuilder({
@@ -371,14 +380,13 @@ describe("Chunk 7 (Rida): Client Authorization, IDOR, Approved-Only Gallery & Si
       CLIENT_USER,
       PENDING_SUB_2
     );
-    expect(pendingRes.ok).toBe(false);
-    if (!pendingRes.ok) {
-      expect(pendingRes.status).toBe(403);
-      expect(pendingRes.code).toBe("UNAPPROVED_EVIDENCE_HIDDEN");
-    }
+    expect(pendingRes).toEqual(expectedNotFound);
     expect(createSignedUrl).not.toHaveBeenCalled();
 
-    // 2) Rejected submission from unauthorized Project B => 403 FORBIDDEN + no createSignedUrl call
+    // 2) Rejected submission from unauthorized Project B => identical 404 EVIDENCE_NOT_FOUND + no createSignedUrl call
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "client" },
+    ]);
     mockCreateAdminSupabaseClient.mockReturnValue({
       from: vi.fn(() =>
         makeQueryBuilder({
@@ -399,10 +407,45 @@ describe("Chunk 7 (Rida): Client Authorization, IDOR, Approved-Only Gallery & Si
       CLIENT_USER,
       REJECTED_SUB_3
     );
-    expect(idorDetailRes.ok).toBe(false);
-    if (!idorDetailRes.ok) {
-      expect(idorDetailRes.status).toBe(403);
+    expect(idorDetailRes).toEqual(expectedNotFound);
+    expect(createSignedUrl).not.toHaveBeenCalled();
+
+    // 3) Nonexistent submission UUID => identical 404 EVIDENCE_NOT_FOUND
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "client" },
+    ]);
+    mockCreateAdminSupabaseClient.mockReturnValue({
+      from: vi.fn(() => makeQueryBuilder({ data: null })),
+      storage: { from: vi.fn(() => ({ createSignedUrl })) },
+    });
+
+    const missingRes = await getClientApprovedEvidenceDetail(
+      CLIENT_USER,
+      "99999999-9999-4999-8999-999999999999"
+    );
+    expect(missingRes).toEqual(expectedNotFound);
+    expect(createSignedUrl).not.toHaveBeenCalled();
+
+    // 4) Worker-only user => 403 FORBIDDEN upfront without touching submissions or storage
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "worker" },
+    ]);
+    const workerFrom = vi.fn();
+    mockCreateAdminSupabaseClient.mockReturnValue({
+      from: workerFrom,
+      storage: { from: vi.fn(() => ({ createSignedUrl })) },
+    });
+
+    const workerRes = await getClientApprovedEvidenceDetail(
+      WORKER_USER,
+      APPROVED_SUB_1
+    );
+    expect(workerRes.ok).toBe(false);
+    if (!workerRes.ok) {
+      expect(workerRes.status).toBe(403);
+      expect(workerRes.code).toBe("FORBIDDEN");
     }
+    expect(workerFrom).not.toHaveBeenCalled();
     expect(createSignedUrl).not.toHaveBeenCalled();
   });
 });

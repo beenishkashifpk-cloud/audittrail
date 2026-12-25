@@ -188,10 +188,12 @@ export function WorkerDashboardClient({
                       <span className="telemetry inline-flex items-center gap-1 text-xs font-medium text-warning">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         Due{" "}
-                        {new Date(m.due_at).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "2-digit",
-                        })}
+                        <span suppressHydrationWarning>
+                          {new Date(m.due_at).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "2-digit",
+                          })}
+                        </span>
                       </span>
                     </div>
 
@@ -264,7 +266,10 @@ export function WorkerDashboardClient({
                           : ""}
                       </p>
                     </div>
-                    <span className="telemetry shrink-0 text-xs text-ink-muted">
+                    <span
+                      suppressHydrationWarning
+                      className="telemetry shrink-0 text-xs text-ink-muted"
+                    >
                       {new Date(item.receivedAt).toLocaleDateString("en-US", {
                         month: "short",
                         day: "2-digit",

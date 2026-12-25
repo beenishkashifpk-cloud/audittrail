@@ -433,9 +433,38 @@ export async function getClientApprovedEvidenceDetail(
     };
   }
 
+  const notFoundResult = {
+    ok: false as const,
+    status: 404 as const,
+    code: "EVIDENCE_NOT_FOUND",
+    message: "Approved evidence record not found.",
+  };
+
+  // Enforce Client/Manager portal role upfront before touching submission lookups
+  // so worker-only accounts cannot probe submission UUIDs.
+  const memberships = await getUserProjectMemberships(userId);
+  const clientOrManagerProjectIds = memberships
+    .filter((m) => m.role === "client" || m.role === "manager")
+    .map((m) => m.project_id);
+
+  if (memberships.length > 0 && clientOrManagerProjectIds.length === 0) {
+    return {
+      ok: false,
+      status: 403,
+      code: "FORBIDDEN",
+      message: "Your account does not hold Client portal access on any project.",
+    };
+  }
+
+  if (clientOrManagerProjectIds.length === 0) {
+    return notFoundResult;
+  }
+
   const admin = createAdminSupabaseClient();
 
-  // Check existence + approval status + project_id server-side FIRST before signing anything
+  // Check existence + approval status + project_id server-side FIRST before signing anything.
+  // Return a uniform 404 for nonexistent, unauthorized-project, and unapproved submissions
+  // to prevent submission UUID existence/state enumeration.
   const { data: subCheck, error: subErr } = await admin
     .from("submissions")
     .select("id, project_id, milestone_id, review_status, storage_path")
@@ -451,36 +480,15 @@ export async function getClientApprovedEvidenceDetail(
     };
   }
 
-  if (!subCheck) {
-    return {
-      ok: false,
-      status: 404,
-      code: "EVIDENCE_NOT_FOUND",
-      message: "Approved evidence record not found.",
-    };
-  }
+  const role = subCheck
+    ? await verifyProjectRole(subCheck.project_id as string, userId, [
+        "client",
+        "manager",
+      ])
+    : null;
 
-  const role = await verifyProjectRole(subCheck.project_id as string, userId, [
-    "client",
-    "manager",
-  ]);
-  if (!role) {
-    return {
-      ok: false,
-      status: 403,
-      code: "FORBIDDEN",
-      message: "You are not authorized to access evidence from this project.",
-    };
-  }
-
-  if (subCheck.review_status !== "approved") {
-    return {
-      ok: false,
-      status: 403,
-      code: "UNAPPROVED_EVIDENCE_HIDDEN",
-      message:
-        "Only manager-approved evidence is visible in the Client Portal.",
-    };
+  if (!subCheck || !role || subCheck.review_status !== "approved") {
+    return notFoundResult;
   }
 
   const { data: rpcRows, error: rpcErr } = await admin.rpc(
@@ -530,12 +538,7 @@ export async function getClientApprovedEvidenceDetail(
     | undefined;
 
   if (!row) {
-    return {
-      ok: false,
-      status: 404,
-      code: "EVIDENCE_NOT_APPROVED",
-      message: "Approved evidence record not found for an approved milestone.",
-    };
+    return notFoundResult;
   }
 
   let signedImageUrl: string | null = null;

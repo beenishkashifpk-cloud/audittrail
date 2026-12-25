@@ -230,11 +230,16 @@ export function ClientEvidenceGalleryClient({
                       {item.milestoneTitle}
                     </h2>
                     <p className="telemetry text-[11px] text-ink-muted">
-                      Submitted {new Date(item.receivedAt).toLocaleDateString()}{" "}
+                      Submitted{" "}
+                      <span suppressHydrationWarning>
+                        {new Date(item.receivedAt).toLocaleDateString()}
+                      </span>{" "}
                       · Approved{" "}
-                      {new Date(
-                        item.approvedAt ?? item.receivedAt
-                      ).toLocaleDateString()}
+                      <span suppressHydrationWarning>
+                        {new Date(
+                          item.approvedAt ?? item.receivedAt
+                        ).toLocaleDateString()}
+                      </span>
                     </p>
                   </div>
 

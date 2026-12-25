@@ -42,10 +42,15 @@ export function Badge({
   children,
   ...props
 }: BadgeProps) {
+  const hasDisplayOverride = Boolean(
+    className &&
+      /\b(hidden|flex|inline-flex|block|inline-block|grid)\b/.test(className)
+  );
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        !hasDisplayOverride && "inline-flex",
+        "items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
         toneClasses[tone],
         className
       )}

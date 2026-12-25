@@ -286,7 +286,10 @@ export function ManagerDashboardClient({
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <MilestoneStatusPill status={m.status} />
-                      <span className="telemetry text-xs text-ink-secondary">
+                      <span
+                        suppressHydrationWarning
+                        className="telemetry text-xs text-ink-secondary"
+                      >
                         {new Date(m.dueAt).toLocaleDateString("en-US", {
                           month: "short",
                           day: "2-digit",
@@ -446,7 +449,10 @@ export function ManagerDashboardClient({
                     <span className="font-semibold">{act.milestoneTitle}</span>{" "}
                     to <Badge tone="info">{act.newStatus}</Badge>
                   </span>
-                  <span className="telemetry text-xs text-ink-muted">
+                  <span
+                    suppressHydrationWarning
+                    className="telemetry text-xs text-ink-muted"
+                  >
                     {new Date(act.createdAt).toLocaleString()}
                   </span>
                 </li>
