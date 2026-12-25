@@ -15,7 +15,7 @@
 --   1. Run STEP A (PRE-0001) below in Supabase SQL Editor.
 --      (Safe on empty DBs, legacy `schema.sql` DBs, and modern `0001` DBs.)
 --   2. Inspect the notices/verification query output before continuing.
---   3. Apply `supabase/migrations/0001` through `0009` sequentially.
+--   3. Apply `supabase/migrations/0001` through `0013` sequentially.
 --   4. Run STEP B (POST-0001) below (or re-run this script after `0001`) to
 --      backfill any pre-existing `auth.users` missing `public.profiles` rows.
 -- ============================================================================
@@ -321,7 +321,7 @@ $$;
 COMMIT;
 
 -- ============================================================================
--- MANUAL VERIFICATION POINT 1 (Run SELECT before applying `0001`–`0009`):
+-- MANUAL VERIFICATION POINT 1 (Run SELECT before applying `0001`–`0013`):
 -- Confirm no unexpected legacy table remains under `sites`, `milestones`, or
 -- `photos`, and confirm `profiles` (if present) has nullable `legacy_schema_role`.
 -- ============================================================================
@@ -331,7 +331,7 @@ COMMIT;
 
 -- ============================================================================
 -- STEP B (POST-0001): Safe Idempotent Orphaned Auth User Profile Backfill
--- - Run AFTER `supabase/migrations/0001` through `0009` are applied.
+-- - Run AFTER `supabase/migrations/0001` through `0013` are applied.
 -- - Guarded dynamically so accidental execution BEFORE `0001` safely no-ops
 --   without parsing `public.profiles.account_role` prematurely.
 -- ============================================================================
@@ -385,7 +385,7 @@ $$;
 COMMIT;
 
 -- ============================================================================
--- MANUAL VERIFICATION POINT 2 (Run SELECT after STEP B & `0001`–`0009`):
+-- MANUAL VERIFICATION POINT 2 (Run SELECT after STEP B & `0001`–`0013`):
 -- 1) Active Auth users missing profiles should equal 0.
 -- 2) Archived backup tables (if created) must show `rowsecurity = true` and
 --    0 rows in `pg_policies` for those backup table names.
