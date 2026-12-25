@@ -97,8 +97,8 @@ export function AuthPortal({
 
       router.push(destination);
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to sign in right now.");
+    } catch {
+      setError("Unable to sign in right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -151,8 +151,8 @@ export function AuthPortal({
         "Account created. Check your inbox for the verification link, then sign in. Your account starts isolated until you create a project or are assigned by a Manager."
       );
       setPassword("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create account.");
+    } catch {
+      setError("Unable to create account right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -192,8 +192,8 @@ export function AuthPortal({
       setNotice(
         "If an account exists for that email, a password reset link has been sent."
       );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send reset email.");
+    } catch {
+      setError("Unable to send reset email right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -241,7 +241,7 @@ export function AuthPortal({
           <div className="flex flex-col gap-3 rounded-xl border border-navy-border bg-navy-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-on-navy">
-                Verification Architecture
+                Security Controls
               </span>
               <Badge tone="verified">Server-Enforced</Badge>
             </div>

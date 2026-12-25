@@ -44,6 +44,9 @@ describe("Chunk 7 (Hamiza): Public SaaS Landing Page Structure, CTAs & Honesty R
     expect(landingSource).toContain('href="/login"');
     expect(landingSource).toContain('href="/#features"');
     expect(landingSource).toContain('role="tablist"');
+    expect(landingSource).toContain('role="tabpanel"');
+    expect(landingSource).toContain('aria-controls="preview-tabpanel"');
+    expect(landingSource).toContain("aria-labelledby={`preview-tab-${activeTab}`}");
     expect(landingSource).toContain("Illustrative Preview");
   });
 

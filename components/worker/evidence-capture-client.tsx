@@ -291,7 +291,7 @@ export function EvidenceCaptureClient({
       setCamera({
         status: "unavailable",
         message:
-          "Live camera API is unavailable. On mobile browsers, camera capture requires HTTPS (or localhost).",
+          "Live camera access is unavailable. On mobile browsers, camera capture requires a secure HTTPS connection (or localhost).",
       });
       return;
     }

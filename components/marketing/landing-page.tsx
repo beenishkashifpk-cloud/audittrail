@@ -203,9 +203,11 @@ export function LandingPage() {
                       return (
                         <button
                           key={tab}
+                          id={`preview-tab-${tab}`}
                           type="button"
                           role="tab"
                           aria-selected={active}
+                          aria-controls="preview-tabpanel"
                           onClick={() => setActiveTab(tab)}
                           className={cn(
                             "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
@@ -221,7 +223,12 @@ export function LandingPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-5 bg-canvas p-5 md:grid-cols-12">
+                <div
+                  id="preview-tabpanel"
+                  role="tabpanel"
+                  aria-labelledby={`preview-tab-${activeTab}`}
+                  className="grid grid-cols-1 gap-5 bg-canvas p-5 md:grid-cols-12"
+                >
                   {/* Architectural Vector Solar / Construction Frame Blueprint */}
                   <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface md:col-span-6">
                     <div className="relative flex h-52 items-center justify-center bg-navy p-4">
