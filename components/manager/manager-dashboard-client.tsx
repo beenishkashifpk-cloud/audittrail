@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,16 +10,18 @@ import {
   FolderPlus,
   Inbox,
   Plus,
+  RefreshCw,
+  Search,
   ShieldAlert,
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
+  Alert,
   Badge,
   Button,
   EmptyState,
   MetricCard,
   MilestoneStatusPill,
-  ProgressBar,
   SystemVerificationPill,
 } from "@/components/ui";
 import { CreateProjectModal } from "./create-project-modal";
@@ -26,6 +29,19 @@ import type {
   MilestoneStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
+
+function pluralize(count: number, singular: string, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function isMilestoneStatus(status: string): status is MilestoneStatus {
+  return (
+    status === "pending" ||
+    status === "submitted" ||
+    status === "approved" ||
+    status === "rejected"
+  );
+}
 
 export interface DashboardProjectItem {
   id: string;
@@ -85,6 +101,7 @@ export interface ManagerDashboardClientProps {
   upcomingDeadlines: DashboardDeadlineItem[];
   recentActivity: DashboardActivityItem[];
   queueItems: DashboardQueueItem[];
+  loadError?: boolean;
 }
 
 export function ManagerDashboardClient({
@@ -96,11 +113,15 @@ export function ManagerDashboardClient({
   upcomingDeadlines,
   recentActivity,
   queueItems,
+  loadError = false,
 }: ManagerDashboardClientProps) {
+  const router = useRouter();
   const [createOpen, setCreateOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [verFilter, setVerFilter] = React.useState<string>("all");
   const [revFilter, setRevFilter] = React.useState<string>("all");
+  const hasFilters =
+    search.trim().length > 0 || verFilter !== "all" || revFilter !== "all";
 
   const filteredQueue = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -126,51 +147,76 @@ export function ManagerDashboardClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={metrics.pendingReviews}
       headerAction={
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" onClick={() => setCreateOpen(true)} className="min-h-[40px]">
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>New Project</span>
+          <span className="hidden sm:inline">New Project</span>
+          <span className="sm:hidden">New</span>
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
-        {/* Stitch v2 KPI Row */}
+        {loadError && (
+          <Alert tone="danger" title="Dashboard Data Incomplete">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Some project records could not be loaded right now. Try
+                refreshing in a moment.
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => router.refresh()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Refresh
+              </Button>
+            </div>
+          </Alert>
+        )}
+
+        {/* KPI Row — aligned single-line labels and exact pluralization */}
         <section
           aria-label="Key verification metrics"
-          className="grid grid-cols-2 gap-4 md:grid-cols-4"
+          className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
           <MetricCard
             label="Pending Reviews"
             value={metrics.pendingReviews}
-            subtext="Awaiting manager decision"
+            subtext="Awaiting decision"
             tone="warning"
             icon={<Clock className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
             label="Check Failures"
             value={metrics.verificationFailures}
-            subtext="Outside site boundary or exact duplicate"
+            subtext="Boundary or exact duplicate"
             tone="danger"
             icon={<ShieldAlert className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Similar Photo Alerts"
+            label="Similar Photos"
             value={metrics.similarityFlags}
-            subtext="Flagged for manager review"
+            subtext="Flagged for review"
             tone="warning"
             icon={<AlertTriangle className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Approved Evidence"
+            label="Approved"
             value={metrics.approvedEvidence}
-            subtext={`${metrics.activeProjects} active projects · ${metrics.totalSites} sites`}
+            subtext={`${pluralize(metrics.activeProjects, "active project")} · ${pluralize(metrics.totalSites, "site")}`}
             tone="verified"
             icon={<CheckCircle2 className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
         </section>
 
         {/* Project Completion + Upcoming Deadlines */}
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-6">
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-6">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-lg font-semibold text-ink">
                 Project Completion
@@ -187,7 +233,7 @@ export function ManagerDashboardClient({
               <EmptyState
                 icon={<FolderPlus className="h-5 w-5" />}
                 title="No projects yet"
-                description="Next step: create your first project, add site boundary coordinates and milestones, and invite field workers."
+                description="Create your first project to add sites, milestones, and team members."
                 action={
                   <Button size="sm" onClick={() => setCreateOpen(true)}>
                     <Plus className="h-4 w-4" aria-hidden="true" />
@@ -207,24 +253,37 @@ export function ManagerDashboardClient({
                         )
                       : 0;
                   return (
-                    <div key={project.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
+                    <div key={project.id} className="space-y-2">
+                      <div className="flex items-center justify-between gap-3">
                         <Link
                           href={`/manager/projects/${project.id}`}
-                          className="truncate text-sm font-semibold text-ink hover:text-accent"
+                          className="min-w-0 truncate text-sm font-semibold text-ink transition-colors hover:text-accent"
                         >
                           {project.name}
                         </Link>
-                        <span className="telemetry shrink-0 text-xs text-ink-secondary">
+                        <span className="telemetry shrink-0 text-xs font-medium text-ink-secondary">
                           {project.approvedMilestones}/{project.totalMilestones} ({pct}%)
                         </span>
                       </div>
-                      <ProgressBar
-                        label={`${project.name} completion`}
-                        value={pct}
-                        showPercent={false}
-                        tone={pct === 100 ? "verified" : "accent"}
-                      />
+                      <div
+                        role="progressbar"
+                        aria-label={`${project.name} completion`}
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="h-2 w-full overflow-hidden rounded-full bg-subtle"
+                      >
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            pct === 100 ? "bg-verified" : "bg-accent"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        {project.code ? `${project.code} · ` : ""}
+                        {pluralize(project.siteCount, "site")}
+                      </p>
                     </div>
                   );
                 })}
@@ -232,9 +291,10 @@ export function ManagerDashboardClient({
             )}
 
             {projects.length > 0 && (
-              <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-ink-secondary">
+              <div className="flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs text-ink-secondary">
                 <span>
-                  {metrics.activeProjects} active project(s) · {metrics.totalSites} configured site(s)
+                  {pluralize(metrics.activeProjects, "active project")} ·{" "}
+                  {pluralize(metrics.totalSites, "site")}
                 </span>
                 <Link
                   href="/manager/projects"
@@ -246,10 +306,10 @@ export function ManagerDashboardClient({
             )}
           </div>
 
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-6">
-            <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-6">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-lg font-semibold text-ink">
-                Upcoming Milestone Deadlines
+                Upcoming Deadlines
               </h2>
               <Link
                 href="/manager/projects"
@@ -263,32 +323,35 @@ export function ManagerDashboardClient({
               <EmptyState
                 icon={<Clock className="h-5 w-5" />}
                 title="No pending deadlines"
-                description="Add milestones inside a project to track due dates and assign field workers."
+                description="Add milestones inside a project to track due dates and assign workers."
                 className="py-8"
               />
             ) : (
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-slate-200/80">
                 {upcomingDeadlines.map((m) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
                     <div className="min-w-0">
                       <Link
                         href={`/manager/projects/${m.projectId}`}
-                        className="block truncate text-sm font-semibold text-ink hover:text-accent"
+                        className="block truncate text-sm font-semibold text-ink transition-colors hover:text-accent"
                       >
                         {m.title}
                       </Link>
-                      <p className="truncate text-xs text-ink-secondary">
-                        {m.projectName} · {m.siteName}
+                      <p
+                        title={`${m.projectName} · ${m.siteName}`}
+                        className="truncate text-xs text-ink-muted"
+                      >
+                        {m.siteName}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <MilestoneStatusPill status={m.status} />
                       <span
                         suppressHydrationWarning
-                        className="telemetry text-xs text-ink-secondary"
+                        className="telemetry min-w-[46px] text-right text-xs text-ink-secondary"
                       >
                         {new Date(m.dueAt).toLocaleDateString("en-US", {
                           month: "short",
@@ -303,11 +366,11 @@ export function ManagerDashboardClient({
           </div>
         </section>
 
-        {/* Evidence Queue with Separate System Verification & Manager Review Filters */}
+        {/* Evidence Queue with Separate Automated Check & Manager Review Filters */}
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-headline text-lg font-semibold text-ink">
                   Evidence Review Queue
                 </h2>
@@ -319,25 +382,30 @@ export function ManagerDashboardClient({
                 </Link>
               </div>
               <p className="text-xs text-ink-secondary">
-                Automated location and photo checks appear separately from
-                Manager review decisions.
+                Checks assist review. Final decisions are recorded separately.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search milestone, site, or worker..."
-                aria-label="Search evidence queue"
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent"
-              />
+              <div className="relative flex min-w-0 flex-1 items-center sm:flex-none">
+                <Search
+                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search submissions..."
+                  aria-label="Search evidence queue"
+                  className="h-9 w-full min-w-[190px] rounded-lg border border-slate-200 bg-surface pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none sm:w-52"
+                />
+              </div>
               <select
                 value={verFilter}
                 onChange={(e) => setVerFilter(e.target.value)}
                 aria-label="Filter by automated check status"
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink focus:border-accent"
+                className="h-9 rounded-lg border border-slate-200 bg-surface px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
               >
                 <option value="all">All Check Results</option>
                 <option value="passed">Passed</option>
@@ -348,38 +416,70 @@ export function ManagerDashboardClient({
                 value={revFilter}
                 onChange={(e) => setRevFilter(e.target.value)}
                 aria-label="Filter by manager review status"
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-ink focus:border-accent"
+                className="h-9 rounded-lg border border-slate-200 bg-surface px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
               >
                 <option value="all">All Review Statuses</option>
                 <option value="submitted">Pending Review</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
               </select>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setVerFilter("all");
+                    setRevFilter("all");
+                  }}
+                  className="h-9 rounded-lg px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-subtle cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           </div>
 
           {filteredQueue.length === 0 ? (
             <EmptyState
               icon={<Inbox className="h-5 w-5" />}
-              title="No matching evidence submissions"
+              title={
+                queueItems.length === 0
+                  ? "No submissions yet"
+                  : "No matching submissions"
+              }
               description={
                 queueItems.length === 0
-                  ? "No worker photo submissions have been received yet. Assign workers to project milestones so they can submit site evidence."
-                  : "Adjust your search or status filters to see other submissions."
+                  ? "Assign workers to project milestones so they can submit site photos."
+                  : "Adjust your search or filters to view other submissions."
               }
               action={
-                <Link
-                  href="/manager/projects"
-                  className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
-                >
-                  Open Projects &amp; Milestones
-                </Link>
+                hasFilters ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSearch("");
+                      setVerFilter("all");
+                      setRevFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) : (
+                  <Link
+                    href="/manager/projects"
+                    className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+                  >
+                    Open Projects &amp; Milestones
+                  </Link>
+                )
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-border bg-canvas">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
+              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th scope="col" className="px-4 py-3 text-xs font-semibold text-ink-secondary">
                       Milestone &amp; Site
@@ -395,9 +495,12 @@ export function ManagerDashboardClient({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-slate-200/80">
                   {filteredQueue.map((item) => (
-                    <tr key={item.submissionId} className="hover:bg-canvas/70">
+                    <tr
+                      key={item.submissionId}
+                      className="transition-colors hover:bg-canvas/70"
+                    >
                       <td className="px-4 py-3.5">
                         <Link
                           href={`/manager/reviews/${item.submissionId}`}
@@ -428,30 +531,36 @@ export function ManagerDashboardClient({
         </section>
 
         {/* Recent Status History */}
-        <section className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]">
+        <section className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
           <h2 className="font-headline text-lg font-semibold text-ink">
             Recent Audit Activity
           </h2>
           {recentActivity.length === 0 ? (
             <p className="mt-2 text-sm text-ink-secondary">
-              Milestone status transitions will appear here once workers submit
-              evidence and managers record decisions.
+              Milestone updates will appear here once submissions and reviews
+              begin.
             </p>
           ) : (
-            <ul className="mt-3 divide-y divide-border">
+            <ul className="mt-3 divide-y divide-slate-200/80">
               {recentActivity.map((act) => (
                 <li
                   key={act.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                  className="flex flex-col gap-1.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                 >
-                  <span className="text-ink">
-                    <span className="font-semibold">{act.actorName}</span> moved{" "}
-                    <span className="font-semibold">{act.milestoneTitle}</span>{" "}
-                    to <Badge tone="info">{act.newStatus}</Badge>
+                  <span className="flex flex-wrap items-center gap-1.5 text-ink">
+                    <span className="font-semibold">{act.actorName}</span>
+                    <span className="text-ink-secondary">updated</span>
+                    <span className="font-semibold">{act.milestoneTitle}</span>
+                    <span className="text-ink-secondary">to</span>
+                    {isMilestoneStatus(act.newStatus) ? (
+                      <MilestoneStatusPill status={act.newStatus} />
+                    ) : (
+                      <Badge tone="info">{act.newStatus}</Badge>
+                    )}
                   </span>
                   <span
                     suppressHydrationWarning
-                    className="telemetry text-xs text-ink-muted"
+                    className="telemetry shrink-0 text-xs text-ink-muted"
                   >
                     {new Date(act.createdAt).toLocaleString()}
                   </span>

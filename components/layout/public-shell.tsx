@@ -16,37 +16,37 @@ export function PublicHeader() {
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-surface/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-surface/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" aria-label="AuditTrail Home">
+        <Link href="/" aria-label="AuditTrail Home" className="shrink-0">
           <BrandLogo size="md" />
         </Link>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 lg:flex"
+          className="hidden items-center gap-6 lg:flex"
         >
           {publicLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
+              className="rounded-md px-2 py-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
           <Link
             href="/login"
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
           >
             Sign In
           </Link>
           <Link
             href="/signup"
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover"
           >
             Get Started
           </Link>
@@ -57,7 +57,7 @@ export function PublicHeader() {
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="rounded-lg p-2 text-ink hover:bg-subtle lg:hidden"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-ink transition-colors hover:bg-subtle lg:hidden"
         >
           {menuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -105,15 +105,14 @@ export function PublicHeader() {
 
 export function PublicFooter() {
   return (
-    <footer id="about" className="border-t border-border bg-surface">
+    <footer id="about" className="border-t border-slate-200/80 bg-surface">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-4">
           <div className="space-y-3 md:col-span-2">
             <BrandLogo size="md" />
-            <p className="max-w-md text-sm leading-relaxed text-ink-secondary">
-              Milestone evidence verification for construction and commercial
-              solar teams. Location and photo checks support human review and
-              never replace Manager judgment.
+            <p className="max-w-sm text-sm leading-relaxed text-ink-secondary">
+              Verifiable milestone evidence and client progress reporting for
+              construction and commercial solar teams.
             </p>
           </div>
 
@@ -176,12 +175,9 @@ export function PublicFooter() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-border pt-6 text-xs text-ink-muted sm:flex-row sm:items-center">
+        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-200/80 pt-6 text-xs text-ink-muted sm:flex-row sm:items-center">
           <p>&copy; 2026 AuditTrail. All rights reserved.</p>
-          <p>
-            Automated location and photo checks support review; final decisions
-            remain with the Manager.
-          </p>
+          <p>Private evidence storage · Role-based project access</p>
         </div>
       </div>
     </footer>

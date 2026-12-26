@@ -57,6 +57,32 @@ export function ManagerShell({
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const accountRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!accountOpen && !mobileOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        accountOpen &&
+        accountRef.current &&
+        !accountRef.current.contains(event.target as Node)
+      ) {
+        setAccountOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountOpen, mobileOpen]);
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -122,7 +148,7 @@ export function ManagerShell({
                   <span>{item.label}</span>
                 </span>
                 {item.href === "/manager/reviews" && pendingReviewCount > 0 && (
-                  <span className="telemetry rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--status-warning-ink)]">
+                  <span className="telemetry inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--status-warning-ink)]">
                     {pendingReviewCount}
                   </span>
                 )}
@@ -132,15 +158,15 @@ export function ManagerShell({
         </nav>
       </div>
 
-      <div className="border-t border-navy-border p-4">
+      <div className="border-t border-white/10 p-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-surface text-xs font-semibold text-on-navy border border-navy-border">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-navy-surface text-xs font-semibold text-on-navy">
             {initials || "AT"}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-on-navy">{userName}</p>
-            <p className="truncate text-[11px] text-on-navy-surface/80">
-              {userEmail ?? authorizedRoles.join(" · ")}
+            <p className="truncate text-[11px] text-on-navy-surface/70">
+              {authorizedRoles.join(" · ")}
             </p>
           </div>
         </div>
@@ -151,7 +177,7 @@ export function ManagerShell({
   return (
     <div className="flex min-h-screen bg-canvas">
       {/* Persistent 256px Deep Navy Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-navy-border bg-navy lg:flex lg:flex-col">
+      <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:flex lg:flex-col">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -172,13 +198,13 @@ export function ManagerShell({
 
       {/* Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-surface/95 px-4 backdrop-blur-xs sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-ink hover:bg-subtle lg:hidden cursor-pointer"
+              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-surface text-ink transition-colors hover:bg-subtle lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -187,56 +213,59 @@ export function ManagerShell({
             </h1>
           </div>
 
-          <div className="relative flex items-center gap-2.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {headerAction}
             <NotificationBell tone="light" />
 
-            <button
-              type="button"
-              onClick={() => setAccountOpen((prev) => !prev)}
-              aria-expanded={accountOpen}
-              aria-label="Account menu"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-on-navy">
-                {initials || "AT"}
-              </span>
-              <span className="hidden sm:inline max-w-28 truncate">{userName}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            </button>
+            <div ref={accountRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setAccountOpen((prev) => !prev)}
+                aria-expanded={accountOpen}
+                aria-label="Account menu"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-subtle cursor-pointer"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-on-navy">
+                  {initials || "AT"}
+                </span>
+                <span className="hidden max-w-28 truncate sm:inline">{userName}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+              </button>
 
-            {accountOpen && (
-              <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-border bg-surface p-3 shadow-[var(--shadow-elevated)]">
-                <div className="border-b border-border pb-2.5">
-                  <p className="truncate text-xs font-semibold text-ink">{userName}</p>
-                  {userEmail && (
-                    <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
-                  )}
-                  <p className="mt-1 text-[11px] font-medium text-accent">
-                    Authorized Role(s): {authorizedRoles.join(", ")}
-                  </p>
+              {accountOpen && (
+                <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-slate-200 bg-surface p-3 shadow-[var(--shadow-elevated)]">
+                  <div className="border-b border-slate-200/80 pb-2.5">
+                    <p className="truncate text-xs font-semibold text-ink">{userName}</p>
+                    {userEmail && (
+                      <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
+                    )}
+                    <p className="mt-1 text-[11px] font-medium text-accent">
+                      {authorizedRoles.length === 1 ? "Role" : "Roles"}:{" "}
+                      {authorizedRoles.join(", ")}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex flex-col gap-1">
+                    <Link
+                      href="/settings"
+                      onClick={() => setAccountOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+                    >
+                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                      Profile &amp; Settings
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={signingOut}
+                      onClick={handleSignOut}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      {signingOut ? "Signing out..." : "Sign Out"}
+                    </button>
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-col gap-1">
-                  <Link
-                    href="/settings"
-                    onClick={() => setAccountOpen(false)}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
-                  >
-                    <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                    Profile &amp; Settings
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={signingOut}
-                    onClick={handleSignOut}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    {signingOut ? "Signing out..." : "Sign Out"}
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </header>
 

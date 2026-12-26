@@ -20,16 +20,23 @@ export const metadata: Metadata = {
 
 function DashboardFallback() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <CardSkeleton />
-        <CardSkeleton />
+    <div className="flex min-h-screen bg-canvas">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="h-16 border-b border-slate-200/80 bg-surface" />
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+          <CardSkeleton />
+        </div>
       </div>
     </div>
   );
@@ -107,12 +114,29 @@ async function ManagerDashboardLoader() {
             .limit(10),
         ])
       : [
-          { data: [] },
-          { data: [] },
-          { data: [] },
-          { data: [] },
-          { data: [] },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
         ];
+
+  const loadError = Boolean(
+    projectsRes.error ||
+      sitesRes.error ||
+      milestonesRes.error ||
+      submissionsRes.error ||
+      historyRes.error
+  );
+  if (loadError) {
+    console.error("[manager-dashboard:LOAD_FAILED]", {
+      projects: Boolean(projectsRes.error),
+      sites: Boolean(sitesRes.error),
+      milestones: Boolean(milestonesRes.error),
+      submissions: Boolean(submissionsRes.error),
+      history: Boolean(historyRes.error),
+    });
+  }
 
   const projectsList = projectsRes.data ?? [];
   const sitesList = sitesRes.data ?? [];
@@ -240,6 +264,7 @@ async function ManagerDashboardLoader() {
       upcomingDeadlines={upcomingDeadlines}
       recentActivity={recentActivity}
       queueItems={queueItems}
+      loadError={loadError}
     />
   );
 }

@@ -612,7 +612,7 @@ export function AuthPortal({
   }
 
   const inputBaseClass =
-    "h-11 w-full rounded-lg border bg-surface text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted";
+    "h-11 w-full rounded-lg border bg-surface text-sm text-ink placeholder:text-ink-muted transition-colors hover:border-slate-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted";
 
   const signUpConfirmation = signUpPendingEmail
     ? buildSignUpConfirmationFeedback(signUpPendingEmail)
@@ -621,13 +621,13 @@ export function AuthPortal({
   return (
     <div className="flex min-h-screen flex-col bg-canvas lg:grid lg:grid-cols-12">
       {/* Compact mobile brand bar */}
-      <header className="flex items-center justify-between bg-navy px-4 py-3.5 text-on-navy sm:px-6 lg:hidden">
+      <header className="flex items-center justify-between border-b border-white/10 bg-navy px-4 py-3 text-on-navy sm:px-6 lg:hidden">
         <Link href="/" aria-label="AuditTrail Home">
           <BrandLogo size="sm" tone="dark" />
         </Link>
         <Link
           href="/"
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to Home</span>
@@ -635,49 +635,53 @@ export function AuthPortal({
       </header>
 
       {/* Desktop Left Brand & Security Panel */}
-      <aside className="hidden bg-navy p-10 text-on-navy lg:col-span-5 lg:flex lg:flex-col lg:justify-between xl:p-12">
-        <div className="flex items-center justify-between">
+      <aside className="relative hidden overflow-hidden bg-navy p-10 text-on-navy lg:col-span-5 lg:flex lg:flex-col lg:justify-between xl:p-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(30,64,175,0.28),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(15,118,110,0.20),transparent_55%)]"
+        />
+        <div className="relative z-10 flex items-center justify-between">
           <Link href="/" aria-label="AuditTrail Home">
             <BrandLogo size="md" tone="dark" />
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-on-navy-surface transition-colors hover:bg-white/10 hover:text-on-navy"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Home</span>
           </Link>
         </div>
 
-        <div className="max-w-md space-y-6">
-          <p className="inline-flex items-center gap-2 rounded-full border border-navy-border bg-navy-surface px-3 py-1 text-xs font-semibold text-[#5EEAD4]">
+        <div className="relative z-10 max-w-md space-y-6">
+          <p className="inline-flex items-center gap-2 rounded-full border border-[#5EEAD4]/25 bg-[#0f766e]/20 px-3 py-1 text-xs font-semibold text-[#99F6E4]">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Construction &amp; solar verification</span>
           </p>
 
           <div className="space-y-3">
-            <h2 className="font-headline text-3xl leading-[1.15] font-bold tracking-tight text-on-navy">
-              Proof of work with clear workspace access.
+            <h2 className="font-headline text-3xl leading-[1.14] font-bold tracking-tight text-on-navy">
+              Clear evidence for every project milestone.
             </h2>
-            <p className="text-base leading-relaxed text-on-navy-surface">
-              Sign in to manage project sites and milestones, capture field
-              photos, review evidence signals, or view approved client updates.
+            <p className="text-[15px] leading-relaxed text-on-navy-surface/90">
+              Manage sites, capture field photos, review verification signals,
+              and share approved progress with clients.
             </p>
           </div>
 
-          <ul className="space-y-3.5 border-t border-navy-border pt-6">
+          <ul className="space-y-4 border-t border-white/10 pt-6">
             {trustHighlights.map((item) => {
               const Icon = item.icon;
               return (
                 <li key={item.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-navy-border bg-navy-surface text-[#5EEAD4]">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#5EEAD4]">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="space-y-0.5">
                     <p className="text-sm font-semibold text-on-navy">
                       {item.title}
                     </p>
-                    <p className="text-xs leading-relaxed text-on-navy-surface/85">
+                    <p className="text-xs leading-relaxed text-on-navy-surface/80">
                       {item.desc}
                     </p>
                   </div>
@@ -687,15 +691,14 @@ export function AuthPortal({
           </ul>
         </div>
 
-        <p className="max-w-md text-xs leading-relaxed text-on-navy-surface/80">
-          Automated location and photo checks support review; final decisions
-          remain with the Manager.
+        <p className="relative z-10 max-w-md text-xs leading-relaxed text-on-navy-surface/70">
+          Evidence checks assist review; Managers make final decisions.
         </p>
       </aside>
 
       {/* Right Authentication Form Column */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:col-span-7 lg:px-12 lg:py-12">
-        <div className="w-full max-w-[440px] rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-elevated)] sm:p-8">
+        <div className="w-full max-w-[448px] rounded-2xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-elevated)] ring-1 ring-slate-900/[0.03] sm:p-8">
           {/* Equal-width 3-column mode tablist */}
           <div
             role="tablist"
@@ -720,9 +723,9 @@ export function AuthPortal({
                   aria-controls={`auth-panel-${tab.id}`}
                   onClick={() => switchMode(tab.id)}
                   className={cn(
-                    "flex min-h-[40px] items-center justify-center rounded-lg px-2 py-2 text-center text-xs font-semibold transition-colors cursor-pointer sm:text-[13px]",
+                    "flex min-h-[40px] items-center justify-center rounded-lg px-1.5 py-2 text-center text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer sm:px-2 sm:text-[13px]",
                     active
-                      ? "bg-surface text-ink shadow-xs ring-1 ring-border/80"
+                      ? "bg-surface text-ink shadow-xs ring-1 ring-slate-900/5"
                       : "text-ink-secondary hover:text-ink"
                   )}
                 >
@@ -829,7 +832,7 @@ export function AuthPortal({
                       className={cn(
                         inputBaseClass,
                         "pr-3.5 pl-10",
-                        fieldErrors.email ? "border-danger" : "border-border-strong"
+                        fieldErrors.email ? "border-danger" : "border-slate-300"
                       )}
                     />
                   </div>
@@ -883,7 +886,7 @@ export function AuthPortal({
                         "pr-11 pl-10",
                         fieldErrors.password
                           ? "border-danger"
-                          : "border-border-strong"
+                          : "border-slate-300"
                       )}
                     />
                     <button
@@ -1001,8 +1004,7 @@ export function AuthPortal({
                       Create your account
                     </h1>
                     <p className="text-sm text-ink-secondary">
-                      Start a private workspace account. Managers assign roles
-                      per project.
+                      Verify your email to activate your AuditTrail account.
                     </p>
                   </div>
 
@@ -1045,7 +1047,7 @@ export function AuthPortal({
                             "pr-3.5 pl-10",
                             fieldErrors.fullName
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                       </div>
@@ -1090,7 +1092,7 @@ export function AuthPortal({
                             "pr-3.5 pl-10",
                             fieldErrors.email
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                       </div>
@@ -1142,7 +1144,7 @@ export function AuthPortal({
                             "pr-11 pl-10",
                             fieldErrors.password
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                         <button
@@ -1166,16 +1168,12 @@ export function AuthPortal({
                         password={password}
                         showErrors={Boolean(fieldErrors.password)}
                       />
-                      {fieldErrors.password ? (
+                      {fieldErrors.password && (
                         <p
                           id="signup-password-error"
                           className="text-xs text-danger"
                         >
                           {fieldErrors.password}
-                        </p>
-                      ) : (
-                        <p className="text-xs text-ink-secondary">
-                          Email verification is required before first sign-in.
                         </p>
                       )}
                     </div>
@@ -1224,7 +1222,7 @@ export function AuthPortal({
                               (confirmPassword.length > 0 &&
                                 confirmPassword !== password)
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                         <button
@@ -1338,14 +1336,26 @@ export function AuthPortal({
                 </div>
               ) : recoverySessionActive ? (
                 <>
-                  <div className="space-y-1">
+                  <div className="space-y-2">
+                    <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-verified-ink)]">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Verified recovery session</span>
+                    </p>
                     <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
                       Set a new password
                     </h1>
                     <p className="text-sm text-ink-secondary">
-                      {recoveryEmail
-                        ? `Setting a new password for ${recoveryEmail}.`
-                        : "Choose a strong new password for your account."}
+                      {recoveryEmail ? (
+                        <>
+                          Choose a strong new password for{" "}
+                          <span className="font-medium text-ink">
+                            {recoveryEmail}
+                          </span>
+                          .
+                        </>
+                      ) : (
+                        "Choose a strong new password for your account."
+                      )}
                     </p>
                   </div>
 
@@ -1395,7 +1405,7 @@ export function AuthPortal({
                             "pr-11 pl-10",
                             fieldErrors.newPassword
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                         <button
@@ -1475,7 +1485,7 @@ export function AuthPortal({
                               (confirmNewPassword.length > 0 &&
                                 confirmNewPassword !== newPassword)
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                         <button
@@ -1530,8 +1540,8 @@ export function AuthPortal({
                       Reset your password
                     </h1>
                     <p className="text-sm text-ink-secondary">
-                      Enter your registered email to request a password reset
-                      link.
+                      Enter your work email and we&apos;ll send a reset link if
+                      an account exists.
                     </p>
                   </div>
 
@@ -1574,7 +1584,7 @@ export function AuthPortal({
                             "pr-3.5 pl-10",
                             fieldErrors.email
                               ? "border-danger"
-                              : "border-border-strong"
+                              : "border-slate-300"
                           )}
                         />
                       </div>
@@ -1614,9 +1624,8 @@ export function AuthPortal({
         </div>
 
         {/* Compact mobile-only footer note */}
-        <p className="mt-5 max-w-[440px] text-center text-xs leading-relaxed text-ink-secondary lg:hidden">
-          Automated location and photo checks support review; final decisions
-          remain with the Manager.
+        <p className="mt-5 max-w-[448px] text-center text-xs leading-relaxed text-ink-muted lg:hidden">
+          Evidence checks assist review; Managers make final decisions.
         </p>
       </main>
     </div>

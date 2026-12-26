@@ -98,25 +98,25 @@ const workflowStages = [
     step: "01",
     icon: FolderKanban,
     title: "Set Up",
-    desc: "Manager creates the project, site and milestones.",
+    desc: "Manager creates the project, site boundary, and milestones.",
   },
   {
     step: "02",
     icon: Camera,
     title: "Capture",
-    desc: "Worker submits milestone photos with site context.",
+    desc: "Worker submits live milestone photos with site location.",
   },
   {
     step: "03",
     icon: ClipboardCheck,
     title: "Review",
-    desc: "Location/photo checks provide signals; Manager makes the decision.",
+    desc: "Checks surface review signals while your Manager decides.",
   },
   {
     step: "04",
     icon: Eye,
     title: "Share",
-    desc: "Client views approved progress and evidence.",
+    desc: "Client views approved milestones and private photos only.",
   },
 ];
 
@@ -124,26 +124,26 @@ const capabilityItems = [
   {
     icon: MapPin,
     title: "Site-aware photo capture",
-    desc: "Replace scattered chat threads with milestone photos tied directly to each project site and its configured radius.",
+    desc: "Keep milestone photos tied directly to each project site and its configured boundary instead of scattered chats.",
   },
   {
     icon: Fingerprint,
-    title: "Exact-duplicate and similar-photo review signals",
-    desc: "Spot reused uploads early with server-computed duplicate checks and visual similarity alerts before sign-off.",
+    title: "Duplicate & similar-photo checks",
+    desc: "Flag exact repeats and visually similar uploads early so Managers can review them before sign-off.",
   },
   {
     icon: ClipboardCheck,
-    title: "Manager approvals and recorded decisions",
-    desc: "Keep approvals, rejection reasons, and optional weather-related delay records in one clear project audit trail.",
+    title: "Recorded Manager approvals",
+    desc: "Keep approvals, rejection reasons, and optional delay records together in one clear project history.",
     supporting: {
       icon: CloudRain,
-      text: "Supports Open-Meteo rainfall delay records where enabled.",
+      text: "Optional Open-Meteo rainfall records for delay review.",
     },
   },
   {
     icon: Lock,
-    title: "Private, permission-controlled client visibility",
-    desc: "Give clients a read-only view of approved milestones and photos while keeping pending work and internal notes private.",
+    title: "Read-only client portal",
+    desc: "Share approved progress and photos with clients while pending work and internal notes stay private.",
   },
 ];
 
@@ -231,7 +231,7 @@ export function LandingPage() {
 
             {/* Integrated Hero Visual — 1 local photo + 1 compact HTML/CSS preview */}
             <div id="preview" className="lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-navy-border bg-navy shadow-[var(--shadow-elevated)]">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-navy shadow-[var(--shadow-elevated)] ring-1 ring-slate-900/5">
                 {/* Asset 1: Properly licensed local WebP solar site photo */}
                 <div className="relative aspect-[3/2] w-full overflow-hidden">
                   <Image
@@ -359,27 +359,27 @@ export function LandingPage() {
           <ol className="relative mt-9 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-9 right-10 left-10 hidden h-px bg-border lg:block"
+              className="pointer-events-none absolute top-9 right-10 left-10 hidden h-px bg-slate-200 lg:block"
             />
             {workflowStages.map((stage) => {
               const Icon = stage.icon;
               return (
                 <li
                   key={stage.step}
-                  className="relative flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+                  className="relative flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300"
                 >
                   <div className="flex items-center justify-between">
                     <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-accent">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className="telemetry text-xs font-bold text-ink-secondary">
+                    <span className="telemetry text-xs font-semibold text-ink-muted">
                       Stage {stage.step}
                     </span>
                   </div>
                   <h3 className="font-headline text-base font-bold text-ink">
                     {stage.title}
                   </h3>
-                  <p className="text-[15px] leading-6 text-ink-secondary">
+                  <p className="text-sm leading-6 text-ink-secondary">
                     {stage.desc}
                   </p>
                 </li>
@@ -389,7 +389,7 @@ export function LandingPage() {
         </section>
 
         {/* 3. Core Capabilities + Compact Accountability Section */}
-        <section id="features" className="border-t border-border bg-surface">
+        <section id="features" className="border-t border-slate-200/80 bg-surface">
           <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
             <div className="max-w-2xl space-y-2">
               <p className="text-xs font-semibold tracking-wider text-verified uppercase">
@@ -399,8 +399,8 @@ export function LandingPage() {
                 Clear verification workflows without scattered site updates
               </h2>
               <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-                AuditTrail keeps photos, review signals, rework feedback, and
-                client reporting organized by project milestone.
+                Photos, check signals, rework feedback, and client progress stay
+                organized by milestone.
               </p>
             </div>
 
@@ -410,19 +410,19 @@ export function LandingPage() {
                 return (
                   <article
                     key={item.title}
-                    className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-5"
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-canvas/70 p-6 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-accent">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200/90 bg-surface text-accent shadow-xs">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <h3 className="font-headline text-base font-bold text-ink">
                       {item.title}
                     </h3>
-                    <p className="text-[15px] leading-6 text-ink-secondary">
+                    <p className="text-sm leading-6 text-ink-secondary">
                       {item.desc}
                     </p>
                     {item.supporting && (
-                      <p className="mt-auto inline-flex items-center gap-1.5 pt-1 text-[13px] leading-5 font-medium text-ink-secondary">
+                      <p className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] leading-5 font-medium text-ink-secondary">
                         <item.supporting.icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                         <span>{item.supporting.text}</span>
                       </p>
@@ -435,7 +435,7 @@ export function LandingPage() {
             {/* Compact Trust & Accountability Band */}
             <div
               id="security"
-              className="mt-10 rounded-2xl border border-border bg-canvas p-6 sm:p-8"
+              className="mt-10 rounded-2xl border border-slate-200/90 bg-canvas/70 p-6 shadow-[var(--shadow-card)] sm:p-8"
             >
               <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
                 <div className="space-y-2 lg:col-span-4">
@@ -465,7 +465,7 @@ export function LandingPage() {
                 </div>
               </div>
 
-              <p className="mt-6 border-t border-border pt-4 text-xs leading-relaxed text-ink-secondary">
+              <p className="mt-6 border-t border-slate-200/80 pt-4 text-xs leading-relaxed text-ink-secondary">
                 Automated location and photo checks support review. They do not
                 independently prove that work was completed or that a person was
                 present. Final decisions remain with the Manager.
@@ -475,29 +475,33 @@ export function LandingPage() {
         </section>
 
         {/* 4. Final CTA */}
-        <section className="bg-navy text-on-navy">
-          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8 lg:py-14">
+        <section className="relative overflow-hidden bg-navy text-on-navy">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_right,rgba(30,64,175,0.28),transparent_55%)]"
+          />
+          <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8 lg:py-16">
             <div className="max-w-xl space-y-2">
               <h2 className="font-headline text-2xl font-bold tracking-tight text-on-navy sm:text-3xl">
                 Bring clear accountability to every project.
               </h2>
-              <p className="text-sm leading-relaxed text-on-navy-surface sm:text-base">
-                Create an account to set up a project workspace or sign in to
-                your assigned Manager, Worker, or Client view.
+              <p className="text-sm leading-relaxed text-on-navy-surface/90 sm:text-base">
+                Create a private account for project access, or sign in to your
+                assigned Manager, Worker, or Client workspace.
               </p>
             </div>
 
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center shrink-0">
+            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
               <Link
                 href="/signup"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-sm font-semibold text-ink shadow-xs transition-colors hover:bg-subtle"
               >
                 <span>Get Started</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-navy-border bg-navy-surface px-6 py-3 text-sm font-semibold text-on-navy transition-colors hover:bg-navy"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-on-navy transition-colors hover:bg-white/10"
               >
                 Sign In
               </Link>

@@ -166,14 +166,32 @@ export function NotificationBell({
             </button>
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-border">
+          <div className="max-h-80 overflow-y-auto divide-y divide-slate-200/80">
             {error && (
-              <p className="p-3 text-xs text-danger">{error}</p>
+              <div className="flex items-center justify-between gap-2 bg-[var(--status-danger-bg)]/50 px-3.5 py-2.5 text-xs text-danger">
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => void loadNotifications()}
+                  className="shrink-0 font-semibold underline hover:no-underline cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
             )}
-            {items.length === 0 ? (
-              <p className="p-4 text-center text-xs text-ink-secondary">
-                No notifications yet. Activity alerts appear here automatically.
-              </p>
+            {loading && items.length === 0 ? (
+              <div className="space-y-2.5 p-3.5" aria-label="Loading notifications">
+                <div className="h-3.5 w-2/3 animate-pulse rounded bg-subtle" />
+                <div className="h-3 w-full animate-pulse rounded bg-subtle" />
+                <div className="h-3.5 w-1/2 animate-pulse rounded bg-subtle" />
+              </div>
+            ) : items.length === 0 ? (
+              <div className="px-4 py-6 text-center">
+                <p className="text-xs font-semibold text-ink">No alerts yet</p>
+                <p className="mt-1 text-[11px] text-ink-secondary">
+                  Project updates appear here automatically.
+                </p>
+              </div>
             ) : (
               items.map((item) => {
                 const actionPath =
