@@ -19,8 +19,8 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 
 | Area | Routes |
 | :--- | :--- |
-| **Public & Auth** | `/`, `/login`, `/signup`, `/auth/callback` |
-| **Shared** | `/settings` |
+| **Public & Auth** | `/`, `/login`, `/signup`, `/reset-password`, `/auth/callback`, custom `not-found` |
+| **Shared** | `/welcome` (pending project access), `/settings` |
 | **Manager** | `/manager`, `/manager/projects`, `/manager/projects/[projectId]`, `/manager/reviews`, `/manager/reviews/[submissionId]`, `/manager/penalties` |
 | **Worker** | `/worker`, `/worker/capture`, `/worker/submissions` |
 | **Client (Read-Only)** | `/client`, `/client/evidence`, `/client/evidence/[submissionId]` |
@@ -48,9 +48,9 @@ AuditTrail is built on **Next.js 16.4.6** (`App Router`, `cacheComponents: true`
 
 ---
 
-## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0013`)
+## 3. Database Schema & Privileged RPC Inventory (`supabase/migrations/0001`–`0014`)
 
-Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0013` (see [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) and `supabase/pre_migration_compat.sql` for non-destructive legacy schema reconciliation; `0010` hardens RLS helper grants, trigger `search_path`, self-demotion guard & notification update policy; `0011` revokes all default `Dxtm` (`TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` via PG16/17-safe `REVOKE ALL`) privileges from `PUBLIC`, `anon`, `authenticated`, and `service_role` on all 16 tables and `api_rate_limits_id_seq` before granting explicit least-privilege DML required when `postgres` lacks default `arwd` grants in `public`; `0012` adds `auth.uid()` / `service_role` anti-probing checks to all 4 `SECURITY DEFINER` RLS helpers and revokes `PUBLIC`/`anon`/`authenticated` `EXECUTE` on all 10 trigger functions; and `0013` restricts direct base-table `SELECT` on `milestones`, `sites`, and `project_policies`, enforces `client_can_view_gps` inside `get_project_sites`, and adds column-scoped `get_client_project_milestones`, `get_client_project_policies`, and `get_worker_project_policy` RPCs):
+Every SQL table has `ENABLE ROW LEVEL SECURITY` enforced across migrations `0001`–`0014` (see [docs/DATABASE_VERIFICATION.md](DATABASE_VERIFICATION.md) and `supabase/pre_migration_compat.sql` for non-destructive legacy schema reconciliation; `0010` hardens RLS helper grants, trigger `search_path`, self-demotion guard & notification update policy; `0011` revokes all default `Dxtm` (`TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` via PG16/17-safe `REVOKE ALL`) privileges from `PUBLIC`, `anon`, `authenticated`, and `service_role` on all 16 tables and `api_rate_limits_id_seq` before granting explicit least-privilege DML required when `postgres` lacks default `arwd` grants in `public`; `0012` adds `auth.uid()` / `service_role` anti-probing checks to all 4 `SECURITY DEFINER` RLS helpers and revokes `PUBLIC`/`anon`/`authenticated` `EXECUTE` on all 10 trigger functions; `0013` restricts direct base-table `SELECT` on `milestones`, `sites`, and `project_policies`, enforces `client_can_view_gps` inside `get_project_sites`, and adds column-scoped `get_client_project_milestones`, `get_client_project_policies`, and `get_worker_project_policy` RPCs; and `0014` restricts `create_project_with_owner` strictly to `profiles.account_role = 'admin'` or existing `project_members.role = 'manager'`, revoking `PUBLIC`/`anon` execution and granting `EXECUTE` to `authenticated` — **applied on Staging `ipsqjdyceqdxirsxgsbj`, NOT yet applied on Production `rtvsljzrxggxfayqngse`**):
 
 - **Core Identity & Project Setup:** `profiles`, `projects`, `project_policies`, `project_members`, `sites`, `site_coordinate_history`, `milestones`, `milestone_assignments`
 - **Evidence, Locking & Audit:** `submissions`, `milestone_status_history`, `idempotency_keys`, `api_rate_limits`
@@ -92,4 +92,4 @@ All 10 privileged functions explicitly run `REVOKE ALL ON FUNCTION ... FROM PUBL
 | **Supabase** | Free | PostgreSQL + PostGIS + Auth + Private Storage; pauses after 7 days of inactivity (ping `/api/health` before demos) |
 | **Vercel** | Hobby | Next.js 16 serverless runtime; security headers set in `next.config.ts`; server-only secrets isolated from `NEXT_PUBLIC_*` |
 | **Open-Meteo** | Free Non-Commercial | Archive & Forecast REST APIs, no API key required, CC BY 4.0 footer attribution; settled archive data cached in `weather_records` |
-| **Resend** | Free | Up to free-tier email quota; optional `EMAIL_DEMO_OVERRIDE_TO` sandbox guard; `notifications` table guarantees in-app delivery if email fails |
+| **Resend** | Free | Up to free-tier email quota; optional `EMAIL_DEMO_OVERRIDE_TO` sandbox guard; `notifications` table guarantees in-app delivery if email fails (`RESEND_API_KEY` & `EMAIL_FROM` currently unconfigured in Preview and Production — `resendConfigured: false`) |

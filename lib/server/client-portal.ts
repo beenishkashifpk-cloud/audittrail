@@ -134,27 +134,6 @@ export async function getClientPortalOverview(
     };
   }
 
-  if (clientOrManagerProjectIds.length === 0) {
-    return {
-      ok: true,
-      data: {
-        projects: [],
-        selectedProjectId: null,
-        milestones: [],
-        approvedEvidence: [],
-        recentActivity: [],
-        aggregate: {
-          assignedProjects: 0,
-          totalMilestones: 0,
-          completedMilestones: 0,
-          pendingMilestones: 0,
-          approvedEvidenceCount: 0,
-          overallProgressPercent: 0,
-        },
-      },
-    };
-  }
-
   const supabase = await createServerSupabaseClient();
   const admin = createAdminSupabaseClient();
 
@@ -454,10 +433,6 @@ export async function getClientApprovedEvidenceDetail(
       code: "FORBIDDEN",
       message: "Your account does not hold Client portal access on any project.",
     };
-  }
-
-  if (clientOrManagerProjectIds.length === 0) {
-    return notFoundResult;
   }
 
   const admin = createAdminSupabaseClient();

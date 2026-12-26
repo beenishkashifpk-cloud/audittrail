@@ -45,7 +45,7 @@ Copy `.env.example` to `.env.local` (never commit `.env.local`):
 
 ### 3. Provision Supabase Schema, PostGIS & Private Storage
 
-Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI (run the read-only inspection queries in [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md) first; if legacy `schema.sql` tables or pre-existing `auth.users` exist, capture live ACLs before `STEP A` and run `STEP A` lines `29–321` as-is before `0001` and `STEP B` lines `338–385` as-is after `0001`–`0013` from `supabase/pre_migration_compat.sql`—both already include `BEGIN; ... COMMIT;`, while `0001`–`0013` should each be wrapped individually in `BEGIN; ... COMMIT;` inside SQL Editor, adding `SET LOCAL search_path = public, extensions;` inside `0001`'s wrapper if `extensions` is absent from session `search_path`):
+Apply the versioned SQL migrations in strict numeric order inside your Supabase SQL Editor or CLI (run the read-only inspection queries in [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md) first; if legacy `schema.sql` tables or pre-existing `auth.users` exist, capture live ACLs before `STEP A` and run `STEP A` lines `29–321` as-is before `0001` and `STEP B` lines `338–385` as-is after `0001`–`0014` from `supabase/pre_migration_compat.sql`—both already include `BEGIN; ... COMMIT;`, while `0001`–`0014` should each be wrapped individually in `BEGIN; ... COMMIT;` inside SQL Editor, adding `SET LOCAL search_path = public, extensions;` inside `0001`'s wrapper if `extensions` is absent from session `search_path`):
 
 1. `supabase/migrations/0001_core_schema_and_rls.sql`
 2. `supabase/migrations/0002_rpc_locking_geofence_phash.sql`
@@ -60,6 +60,9 @@ Apply the versioned SQL migrations in strict numeric order inside your Supabase 
 11. `supabase/migrations/0011_explicit_role_grants.sql`
 12. `supabase/migrations/0012_harden_rls_helper_auth_checks.sql`
 13. `supabase/migrations/0013_database_level_privacy_hardening.sql`
+14. `supabase/migrations/0014_restrict_project_creation_to_managers_and_admins.sql`
+
+> **Current Environment Status (2026-12-26):** Staging (`ipsqjdyceqdxirsxgsbj`) has `0001`–`0014` applied and verified with synthetic demo data. Production (`rtvsljzrxggxfayqngse`) has `0001`–`0013` + `STEP B` applied, **`0014` NOT yet applied**, and `https://audittrail-one.vercel.app` is still serving the legacy `cdfdfc3` deployment until a verified release merges to `main`. See [docs/DATABASE_VERIFICATION.md](docs/DATABASE_VERIFICATION.md).
 
 Confirm that:
 - The `postgis` extension is enabled.
@@ -80,7 +83,7 @@ Then run `supabase/seed.sql` in the Supabase SQL Editor to seed the synthetic **
 npm.cmd run dev        # Start local Next.js dev server on http://localhost:3000
 npm.cmd run typecheck  # tsc --noEmit
 npm.cmd run lint       # eslint
-npx.cmd vitest run     # 30 unit & SQL security-invariant test files (163 offline tests)
+npx.cmd vitest run     # 34 unit & SQL security-invariant test files (194 offline tests)
 npm.cmd run build      # Production Next.js build (Turbopack)
 ```
 

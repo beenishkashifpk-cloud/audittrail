@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock, LogOut, RefreshCw, Settings, ShieldCheck } from "lucide-react";
-import { BrandLogo, Button } from "@/components/ui";
+import { Alert, BrandLogo, Button } from "@/components/ui";
 
 export interface WelcomeClientProps {
   userName: string;
@@ -14,13 +14,25 @@ export interface WelcomeClientProps {
 export function WelcomeClient({ userName, userEmail }: WelcomeClientProps) {
   const router = useRouter();
   const [signingOut, setSigningOut] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<string | null>(null);
 
   async function handleSignOut() {
+    setSignOutError(null);
     setSigningOut(true);
     try {
-      await fetch("/api/auth/signout", { method: "POST" });
+      const res = await fetch("/api/auth/signout", { method: "POST" });
+      if (!res.ok) {
+        setSignOutError(
+          "Unable to sign out right now. Please try again in a moment."
+        );
+        return;
+      }
       router.push("/login");
       router.refresh();
+    } catch {
+      setSignOutError(
+        "Network error while signing out. Check your connection and try again."
+      );
     } finally {
       setSigningOut(false);
     }
@@ -56,6 +68,11 @@ export function WelcomeClient({ userName, userEmail }: WelcomeClientProps) {
 
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <section className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-elevated)] sm:p-8">
+          {signOutError && (
+            <Alert tone="danger" className="mb-5">
+              {signOutError}
+            </Alert>
+          )}
           <div className="flex flex-col items-center text-center">
             <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-accent">
               <Clock className="h-6 w-6" aria-hidden="true" />

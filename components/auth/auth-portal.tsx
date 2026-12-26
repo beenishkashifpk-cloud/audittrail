@@ -438,7 +438,8 @@ export function AuthPortal({
       setFeedback({
         tone: "success",
         title: "Reset Request Received",
-        message: `If an account exists for ${parsed.data.email} and email delivery is configured for this environment, a password reset link will arrive shortly. Check your inbox and spam folder.`,
+        message:
+          "If an account exists for this email, a password reset link will arrive shortly. Please check your inbox and spam folder.",
       });
     } catch {
       const mapped = mapAuthError({ message: "failed to fetch" }, "reset");

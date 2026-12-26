@@ -21,6 +21,12 @@ import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
+const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
+  manager: "Manager",
+  worker: "Worker",
+  client: "Client",
+};
+
 export interface SettingsClientProps {
   initialFullName: string;
   email: string;
@@ -30,6 +36,7 @@ export interface SettingsClientProps {
     projectName: string;
     role: ProjectRole;
   }>;
+  projectLoadWarning?: boolean;
   defaultWorkspace: string;
   recoveryMode?: boolean;
   supabaseConfigured?: boolean;
@@ -99,6 +106,7 @@ export function SettingsClient({
   initialFullName,
   email,
   memberships,
+  projectLoadWarning = false,
   defaultWorkspace,
   recoveryMode = false,
   supabaseConfigured = true,
@@ -132,16 +140,24 @@ export function SettingsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fullName: fullName.trim() }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setStatus({
           tone: "danger",
-          message: json?.message ?? "Unable to update profile.",
+          message:
+            typeof json?.message === "string"
+              ? json.message
+              : "Unable to update profile right now.",
         });
         return;
       }
       setStatus({ tone: "success", message: "Profile display name updated." });
       router.refresh();
+    } catch {
+      setStatus({
+        tone: "danger",
+        message: "Network error while updating your profile. Please try again.",
+      });
     } finally {
       setSaving(false);
     }
@@ -209,11 +225,24 @@ export function SettingsClient({
   }
 
   async function handleSignOut() {
+    setStatus(null);
     setSigningOut(true);
     try {
-      await fetch("/api/auth/signout", { method: "POST" });
+      const res = await fetch("/api/auth/signout", { method: "POST" });
+      if (!res.ok) {
+        setStatus({
+          tone: "danger",
+          message: "Unable to sign out right now. Please try again.",
+        });
+        return;
+      }
       router.push("/login");
       router.refresh();
+    } catch {
+      setStatus({
+        tone: "danger",
+        message: "Network error while signing out. Please try again.",
+      });
     } finally {
       setSigningOut(false);
     }
@@ -376,7 +405,13 @@ export function SettingsClient({
               managers.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {projectLoadWarning && (
+              <Alert tone="warning" title="Project Names Unavailable">
+                We could not load project names right now. Your assigned roles
+                are still active — refresh the page in a moment to try again.
+              </Alert>
+            )}
             {memberships.length === 0 ? (
               <p className="text-sm text-ink-secondary">
                 Your account is active and awaiting project assignment. Ask a
@@ -402,7 +437,7 @@ export function SettingsClient({
                           : "verified"
                       }
                     >
-                      {m.role}
+                      {PROJECT_ROLE_LABELS[m.role] ?? m.role}
                     </Badge>
                   </li>
                 ))}

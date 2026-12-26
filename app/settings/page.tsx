@@ -33,10 +33,14 @@ async function SettingsLoader({
 
   const projectIds = memberships.map((m) => m.project_id);
   const supabase = await createServerSupabaseClient();
-  const { data: projects } =
+  const { data: projects, error: projectsError } =
     projectIds.length > 0
       ? await supabase.from("projects").select("id, name").in("id", projectIds)
-      : { data: [] };
+      : { data: [], error: null };
+
+  if (projectsError) {
+    console.error("[settings:PROJECTS_LOAD_FAILED]", projectsError);
+  }
 
   const projectNameMap = new Map(
     (projects ?? []).map((p) => [p.id as string, p.name as string])
@@ -52,6 +56,7 @@ async function SettingsLoader({
         projectName: projectNameMap.get(m.project_id) ?? "Project",
         role: m.role as ProjectRole,
       }))}
+      projectLoadWarning={Boolean(projectsError)}
       defaultWorkspace={defaultWorkspace}
       recoveryMode={params.recovery === "1"}
       supabaseConfigured={supabaseConfigured}
@@ -65,9 +70,28 @@ export default function SettingsPage(props: {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-4xl space-y-4 p-6">
-          <CardSkeleton />
-          <CardSkeleton />
+        <div
+          className="min-h-screen bg-canvas"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <span className="sr-only">Loading account settings…</span>
+          <header className="border-b border-border bg-surface">
+            <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+              <div className="h-5 w-28 animate-pulse rounded bg-subtle" />
+              <div className="h-8 w-24 animate-pulse rounded-lg bg-subtle" />
+            </div>
+          </header>
+          <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+            <div className="space-y-2">
+              <div className="h-7 w-48 animate-pulse rounded bg-subtle" />
+              <div className="h-4 w-72 max-w-full animate-pulse rounded bg-subtle" />
+            </div>
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+          </main>
         </div>
       }
     >
