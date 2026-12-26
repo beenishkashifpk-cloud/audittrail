@@ -9,17 +9,20 @@ import {
 import { getClientPortalOverview } from "@/lib/server/client-portal";
 
 export const metadata: Metadata = {
-  title: "Approved Evidence Gallery — Client Portal",
+  title: "Approved Photos — Client Portal",
 };
 
 function GalleryFallback() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <CardSkeleton />
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="h-16 border-b border-slate-200/80 bg-surface" />
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       </div>
     </div>
   );
@@ -38,11 +41,11 @@ async function ClientEvidenceGalleryLoader() {
       : "/welcome";
     return (
       <UnauthorizedState
-        title="Client Portal Access Required"
+        title="Client Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Only authorized Clients (or reviewing Project Managers) can access this approved evidence gallery."
+            ? "Your account has not been added to a project yet. Ask your Project Manager to invite you."
+            : "Your account does not have access to this photo gallery."
         }
         returnHref={returnHref}
         returnLabel={
@@ -58,10 +61,10 @@ async function ClientEvidenceGalleryLoader() {
   if (!overviewRes.ok) {
     return (
       <UnauthorizedState
-        title="Gallery Unavailable"
+        title="Couldn't Load Approved Photos"
         description={overviewRes.message}
         returnHref="/client"
-        returnLabel="Return to Client Portal"
+        returnLabel="Back to Overview"
       />
     );
   }

@@ -9,14 +9,21 @@ import {
 import { getClientApprovedEvidenceDetail } from "@/lib/server/client-portal";
 
 export const metadata: Metadata = {
-  title: "Approved Evidence Detail — Client Portal",
+  title: "Approved Photo — Client Portal",
 };
 
 function DetailFallback() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <CardSkeleton />
-      <CardSkeleton />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="h-16 border-b border-slate-200/80 bg-surface" />
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:px-8">
+        <div className="lg:col-span-7">
+          <CardSkeleton />
+        </div>
+        <div className="lg:col-span-5">
+          <CardSkeleton />
+        </div>
+      </div>
     </div>
   );
 }
@@ -40,11 +47,11 @@ async function ClientEvidenceDetailLoader({
       : "/welcome";
     return (
       <UnauthorizedState
-        title="Client Portal Access Required"
+        title="Client Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Your account cannot view Client Portal evidence pages."
+            ? "Your account has not been added to a project yet. Ask your Project Manager to invite you."
+            : "Your account does not have access to this Client Portal page."
         }
         returnHref={returnHref}
         returnLabel={
@@ -62,12 +69,12 @@ async function ClientEvidenceDetailLoader({
       <UnauthorizedState
         title={
           res.status === 403
-            ? "Access Restricted to Approved Authorized Evidence"
-            : "Approved Evidence Not Found"
+            ? "This Photo Is Not Available"
+            : "Photo Not Found"
         }
         description={res.message}
         returnHref="/client/evidence"
-        returnLabel="Return to Approved Gallery"
+        returnLabel="Back to Approved Photos"
       />
     );
   }

@@ -9,20 +9,23 @@ import {
 import { getClientPortalOverview } from "@/lib/server/client-portal";
 
 export const metadata: Metadata = {
-  title: "Client Progress Portal",
+  title: "Project Overview — Client Portal",
 };
 
 function ClientFallback() {
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <CardSkeleton />
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="h-16 border-b border-slate-200/80 bg-surface" />
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
         <CardSkeleton />
       </div>
-      <CardSkeleton />
     </div>
   );
 }
@@ -40,11 +43,11 @@ async function ClientDashboardLoader() {
       : "/welcome";
     return (
       <UnauthorizedState
-        title="Client Portal Access Required"
+        title="Client Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Your account is assigned exclusively as a Field Worker and cannot access executive Client progress portals."
+            ? "Your account has not been added to a project yet. Ask your Project Manager to invite you."
+            : "Your account does not have access to this Client Portal."
         }
         returnHref={returnHref}
         returnLabel={
@@ -60,10 +63,10 @@ async function ClientDashboardLoader() {
   if (!overviewRes.ok) {
     return (
       <UnauthorizedState
-        title="Client Portal Unavailable"
+        title="Couldn't Load Your Projects"
         description={overviewRes.message}
         returnHref={rolesSet.has("manager") ? "/manager" : "/worker"}
-        returnLabel="Return to Authorized Workspace"
+        returnLabel="Return to Your Workspace"
       />
     );
   }

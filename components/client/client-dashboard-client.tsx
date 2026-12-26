@@ -22,6 +22,10 @@ import {
   MetricCard,
   ProgressBar,
 } from "@/components/ui";
+import {
+  formatClientPlural,
+  formatClientProjectStatus,
+} from "@/lib/domain/client-labels";
 import type { ClientPortalOverview } from "@/lib/domain/client-portal";
 
 export interface ClientDashboardClientProps {
@@ -54,6 +58,7 @@ export function ClientDashboardClient({
   );
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [brokenImageIds, setBrokenImageIds] = React.useState<Record<string, boolean>>({});
 
   async function handleSelectProject(nextProjectId: string) {
     setSelectedProjectId(nextProjectId);
@@ -69,14 +74,15 @@ export function ClientDashboardClient({
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setLoadError(
-          json?.message ?? "Unable to refresh project progress right now."
+          json?.message ?? "Could not refresh project progress right now."
         );
         return;
       }
       setOverview(json.data as ClientPortalOverview);
+      setBrokenImageIds({});
     } catch {
       setLoadError(
-        "Network error while loading project progress. Please retry."
+        "Could not reach the server. Check your internet connection and try again."
       );
     } finally {
       setLoading(false);
@@ -94,27 +100,27 @@ export function ClientDashboardClient({
       authorizedRoles={authorizedRoles}
     >
       <div className="flex flex-col gap-6">
-        {/* Top Filter & Read-Only Scope Header */}
+        {/* Top Header & Project Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
-              Client Progress Portal
+              Project Overview
             </h1>
-            <p className="text-xs text-ink-secondary">
-              Shows only manager-approved milestone completion and verified
-              project photos for your authorized projects.
+            <p className="mt-0.5 text-sm text-ink-secondary">
+              Track your project&apos;s approved progress and view finished work
+              photos.
             </p>
           </div>
 
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
             {overview.projects.length > 0 && (
               <select
-                aria-label="Filter by assigned project"
+                aria-label="Filter by project"
                 value={selectedProjectId}
                 onChange={(e) => void handleSelectProject(e.target.value)}
                 className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent sm:flex-none"
               >
-                <option value="">All Authorized Projects</option>
+                <option value="">All Projects</option>
                 {overview.projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -137,120 +143,125 @@ export function ClientDashboardClient({
 
         {loadError && <Alert tone="danger">{loadError}</Alert>}
 
-        {/* Empty State if Client has zero assigned projects */}
         {overview.projects.length === 0 ? (
           <EmptyState
             icon={<FolderKanban className="h-5 w-5" />}
-            title="No assigned client projects yet"
-            description="Once a Project Manager adds your account as a Client member on a project, verified milestone progress and approved evidence will appear here automatically."
+            title="No projects shared with you yet"
+            description="Once your Project Manager adds you to a project, approved progress and finished work photos will appear here."
           />
         ) : (
           <>
-            {/* Hero Completion Banner (Stitch v2 Client Portal) */}
+            {/* Hero Progress Card */}
             {focusedProject && (
-              <section className="grid grid-cols-1 gap-6 rounded-xl border border-border bg-surface p-6 shadow-[var(--shadow-card)] lg:grid-cols-12 lg:items-center">
+              <section className="grid grid-cols-1 gap-6 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 lg:grid-cols-12 lg:items-center">
                 <div className="space-y-2.5 lg:col-span-8">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={projectStatusTone(focusedProject.status)}>
-                      Status: {focusedProject.status}
+                      {formatClientProjectStatus(focusedProject.status)}
                     </Badge>
                     <Badge tone="verified">
                       <Eye className="h-3 w-3" aria-hidden="true" />
-                      Approved Evidence Only
+                      Approved Work Only
                     </Badge>
                     {focusedProject.code && (
-                      <span className="telemetry text-xs font-semibold text-ink-muted">
+                      <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
                         {focusedProject.code}
                       </span>
                     )}
                   </div>
                   <h2 className="font-headline text-2xl font-bold text-ink">
-                    {selectedProjectId
+                    {selectedProjectId || overview.projects.length === 1
                       ? focusedProject.name
-                      : `Portfolio Summary (${overview.aggregate.assignedProjects} Authorized Project${
-                          overview.aggregate.assignedProjects === 1 ? "" : "s"
-                        })`}
+                      : `All Projects (${overview.aggregate.assignedProjects})`}
                   </h2>
-                  <p className="text-sm text-ink-secondary">
+                  <p className="text-sm leading-relaxed text-ink-secondary">
                     <span className="telemetry font-semibold text-ink">
                       {overview.aggregate.completedMilestones} of{" "}
                       {overview.aggregate.totalMilestones}
                     </span>{" "}
-                    milestones manager-approved for client visibility. Pending or
-                    rejected submissions remain internal and never inflate
-                    completion.
+                    milestones approved. Only work approved by your Project
+                    Manager counts toward completion.
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-border bg-canvas p-5 space-y-2.5 lg:col-span-4">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-canvas p-5 lg:col-span-4">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-ink-secondary">
-                      Approved Completion
+                      Overall Progress
                     </span>
                     <span className="telemetry font-headline text-2xl font-bold text-verified">
                       {overview.aggregate.overallProgressPercent}%
                     </span>
                   </div>
                   <ProgressBar
-                    label="Approved milestone completion"
+                    label="Overall approved progress"
                     value={overview.aggregate.overallProgressPercent}
                     showPercent={false}
                     tone="verified"
                   />
-                  <p className="telemetry text-[11px] text-ink-muted">
-                    {overview.aggregate.approvedEvidenceCount} approved photo
-                    record(s)
+                  <p className="text-xs text-ink-muted">
+                    {formatClientPlural(
+                      overview.aggregate.approvedEvidenceCount,
+                      "approved photo"
+                    )}
                   </p>
                 </div>
               </section>
             )}
 
-            {/* 4 Client KPI Summary Cards */}
+            {/* 4 KPI Summary Cards (aligned single-line labels) */}
             <section
-              aria-label="Client progress summary metrics"
-              className="grid grid-cols-2 gap-4 md:grid-cols-4"
+              aria-label="Progress summary"
+              className="grid grid-cols-2 gap-4 lg:grid-cols-4"
             >
               <MetricCard
                 label="Total Milestones"
                 value={overview.aggregate.totalMilestones}
-                subtext={`${overview.aggregate.assignedProjects} project(s) in scope`}
+                subtext={formatClientPlural(
+                  overview.aggregate.assignedProjects,
+                  "project"
+                )}
                 tone="default"
                 icon={<FolderKanban className="h-4 w-4" />}
+                className="flex flex-col justify-between border-slate-200/90"
               />
               <MetricCard
-                label="Completed (Approved)"
+                label="Completed"
                 value={overview.aggregate.completedMilestones}
-                subtext="Verified by project manager"
+                subtext="Approved by manager"
                 tone="verified"
                 icon={<CheckCircle2 className="h-4 w-4" />}
+                className="flex flex-col justify-between border-slate-200/90"
               />
               <MetricCard
-                label="Pending Milestones"
+                label="Remaining"
                 value={overview.aggregate.pendingMilestones}
-                subtext="Awaiting field work or sign-off"
+                subtext="In progress or awaiting approval"
                 tone="warning"
                 icon={<Clock className="h-4 w-4" />}
+                className="flex flex-col justify-between border-slate-200/90"
               />
               <MetricCard
-                label="Approved Evidence"
+                label="Approved Photos"
                 value={overview.aggregate.approvedEvidenceCount}
-                subtext="Signed private gallery items"
+                subtext="Ready to view"
                 tone="verified"
                 icon={<ImageIcon className="h-4 w-4" />}
+                className="flex flex-col justify-between border-slate-200/90"
               />
             </section>
 
-            {/* Assigned Projects & Sites Breakdown */}
+            {/* Your Projects */}
             <section className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-headline text-lg font-semibold text-ink">
-                  Authorized Projects &amp; Sites
+                  Your Projects
                 </h2>
                 <Link
                   href="/client/evidence"
                   className="text-xs font-semibold text-accent hover:underline"
                 >
-                  Open Approved Gallery &rarr;
+                  View Approved Photos &rarr;
                 </Link>
               </div>
 
@@ -258,11 +269,11 @@ export function ClientDashboardClient({
                 {overview.projects.map((p) => (
                   <article
                     key={p.id}
-                    className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] flex flex-col justify-between gap-4"
+                    className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]"
                   >
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <h3 className="font-headline text-base font-semibold text-ink">
                             {p.name}
                           </h3>
@@ -273,18 +284,18 @@ export function ClientDashboardClient({
                           )}
                         </div>
                         <Badge tone={projectStatusTone(p.status)}>
-                          {p.status}
+                          {formatClientProjectStatus(p.status)}
                         </Badge>
                       </div>
 
                       {p.description && (
-                        <p className="text-xs text-ink-secondary line-clamp-2">
+                        <p className="line-clamp-2 text-xs leading-relaxed text-ink-secondary">
                           {p.description}
                         </p>
                       )}
 
                       <ProgressBar
-                        label={`${p.progress.completedMilestones}/${p.progress.totalMilestones} milestones approved`}
+                        label={`${p.progress.completedMilestones} of ${p.progress.totalMilestones} completed`}
                         value={p.progress.progressPercent}
                         tone="verified"
                       />
@@ -294,7 +305,7 @@ export function ClientDashboardClient({
                           {p.sites.map((s) => (
                             <span
                               key={s.id}
-                              className="inline-flex items-center gap-1 rounded-md border border-border bg-canvas px-2 py-1 text-[11px] text-ink-secondary"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-canvas px-2 py-1 text-[11px] text-ink-secondary"
                             >
                               <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
                               <span>{s.name}</span>
@@ -304,17 +315,18 @@ export function ClientDashboardClient({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink-secondary">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-xs text-ink-secondary">
                       <span className="telemetry">
-                        {p.approvedEvidenceCount} approved photo(s) · {p.siteCount} site(s)
+                        {formatClientPlural(p.approvedEvidenceCount, "photo")} ·{" "}
+                        {formatClientPlural(p.siteCount, "site")}
                         {p.penaltiesVisible
-                          ? ` · ${p.recordedPenaltiesCount} penalty assessment(s)`
+                          ? ` · ${formatClientPlural(p.recordedPenaltiesCount, "delay update")}`
                           : ""}
                       </span>
                       <div className="flex items-center gap-3">
                         {p.nextMilestoneDueAt && (
                           <span className="telemetry text-[11px] text-ink-muted">
-                            Next due:{" "}
+                            Expected{" "}
                             <span suppressHydrationWarning>
                               {new Date(p.nextMilestoneDueAt).toLocaleDateString()}
                             </span>
@@ -325,7 +337,7 @@ export function ClientDashboardClient({
                           onClick={() => void handleSelectProject(p.id)}
                           className="font-semibold text-accent hover:underline cursor-pointer"
                         >
-                          Focus View
+                          View Project
                         </button>
                       </div>
                     </div>
@@ -334,23 +346,22 @@ export function ClientDashboardClient({
               </div>
             </section>
 
-            {/* Recent Approved Evidence Gallery Strip */}
+            {/* Recent Approved Photos */}
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-headline text-lg font-semibold text-ink">
-                    Recent Approved Evidence
+                    Recent Approved Photos
                   </h2>
                   <p className="text-xs text-ink-secondary">
-                    Displays only manager-approved milestone photos through
-                    protected viewing links.
+                    Only photos approved by your Project Manager appear here.
                   </p>
                 </div>
                 <Link
                   href="/client/evidence"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
                 >
-                  <span>View Full Gallery</span>
+                  <span>View All Photos</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
@@ -358,8 +369,8 @@ export function ClientDashboardClient({
               {overview.approvedEvidence.length === 0 ? (
                 <EmptyState
                   icon={<ImageIcon className="h-5 w-5" />}
-                  title="No manager-approved evidence yet"
-                  description="Photos appear here only after a Project Manager reviews and approves a milestone submission."
+                  title="No approved photos yet"
+                  description="Completed work photos appear here once your Project Manager reviews and approves them."
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -367,19 +378,25 @@ export function ClientDashboardClient({
                     <Link
                       key={item.submissionId}
                       href={`/client/evidence/${item.submissionId}`}
-                      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+                      className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
                     >
-                      <div className="relative h-44 w-full bg-canvas overflow-hidden">
-                        {item.signedImageUrl ? (
+                      <div className="relative h-44 w-full overflow-hidden bg-canvas">
+                        {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
                             src={item.signedImageUrl}
-                            alt={`Approved evidence for ${item.milestoneTitle}`}
+                            alt={`Approved photo for ${item.milestoneTitle}`}
+                            onError={() =>
+                              setBrokenImageIds((prev) => ({
+                                ...prev,
+                                [item.submissionId]: true,
+                              }))
+                            }
                             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                           />
                         ) : (
-                          <div className="flex h-full items-center justify-center text-xs text-ink-muted">
-                            Signed preview expired — open to refresh
+                          <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
+                            Photo preview expired — open to refresh
                           </div>
                         )}
                       </div>
@@ -392,7 +409,7 @@ export function ClientDashboardClient({
                             {item.milestoneTitle}
                           </h3>
                         </div>
-                        <div className="flex items-center justify-between border-t border-border pt-2.5">
+                        <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
                           <Badge tone="verified">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Approved
@@ -413,23 +430,23 @@ export function ClientDashboardClient({
               )}
             </section>
 
-            {/* Authorized Milestone Timeline & Latest Activity */}
-            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+            {/* Project Schedule & Recent Updates */}
+            <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               <div className="space-y-3 lg:col-span-8">
                 <h2 className="font-headline text-lg font-semibold text-ink">
-                  Authorized Milestone Timeline
+                  Project Schedule
                 </h2>
 
                 {overview.milestones.length === 0 ? (
                   <EmptyState
                     icon={<CalendarClock className="h-5 w-5" />}
                     title="No milestones scheduled yet"
-                    description="Milestones configured by your Project Manager will appear here."
+                    description="Milestones added by your Project Manager will appear here."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead className="border-b border-border bg-canvas">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
+                    <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                      <thead className="border-b border-slate-200/80 bg-canvas/80">
                         <tr>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
                             Milestone
@@ -438,14 +455,14 @@ export function ClientDashboardClient({
                             Project &amp; Site
                           </th>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Target Date
+                            Expected Date
                           </th>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Client Status
+                            Status
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="divide-y divide-slate-200/80">
                         {overview.milestones.map((m) => (
                           <tr key={m.id} className="hover:bg-canvas/70">
                             <td className="px-4 py-3">
@@ -467,7 +484,7 @@ export function ClientDashboardClient({
                             </td>
                             <td
                               suppressHydrationWarning
-                              className="px-4 py-3 telemetry text-ink-muted"
+                              className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted"
                             >
                               {new Date(m.dueAt).toLocaleDateString()}
                             </td>
@@ -483,7 +500,7 @@ export function ClientDashboardClient({
                               ) : (
                                 <Badge tone="warning">
                                   <Clock className="h-3 w-3" aria-hidden="true" />
-                                  Pending Approval
+                                  In Progress
                                 </Badge>
                               )}
                             </td>
@@ -495,22 +512,22 @@ export function ClientDashboardClient({
                 )}
               </div>
 
-              <div className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-3 lg:col-span-4">
+              <div className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-4">
                 <h2 className="font-headline text-base font-semibold text-ink">
-                  Latest Approved Activity
+                  Recent Updates
                 </h2>
                 {overview.recentActivity.length === 0 ? (
-                  <p className="text-xs text-ink-secondary">
-                    Approved milestones appear here as soon as manager sign-off
-                    occurs.
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    Updates appear here as soon as your Project Manager approves
+                    completed work.
                   </p>
                 ) : (
-                  <ul className="divide-y divide-border">
+                  <ul className="divide-y divide-slate-200/80">
                     {overview.recentActivity.map((act) => (
                       <li key={act.id} className="py-2.5 first:pt-0 last:pb-0">
                         <Link
                           href={`/client/evidence/${act.submissionId}`}
-                          className="block group"
+                          className="group block"
                         >
                           <p className="text-xs font-semibold text-ink group-hover:text-accent">
                             {act.milestoneTitle}

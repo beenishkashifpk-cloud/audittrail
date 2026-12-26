@@ -7,9 +7,9 @@ import {
   ChevronDown,
   Eye,
   FolderKanban,
+  Images,
   LogOut,
   Settings,
-  ShieldCheck,
 } from "lucide-react";
 import { BrandLogo, Badge } from "@/components/ui";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -25,12 +25,12 @@ export interface ClientShellProps {
 
 const clientNav = [
   { href: "/client", label: "Overview", icon: FolderKanban, exact: true },
-  { href: "/client/evidence", label: "Approved Evidence", icon: ShieldCheck },
+  { href: "/client/evidence", label: "Approved Photos", icon: Images },
 ];
 
 /**
- * Stitch v2 Clean executive progress-monitoring portal for authorized Clients.
- * Read-only by default; strictly omits manager controls and worker-private telemetry.
+ * Clean read-only progress portal shell for authorized Clients.
+ * Omits internal manager controls and private field details.
  */
 export function ClientShell({
   userName = "Client Viewer",
@@ -43,6 +43,30 @@ export function ClientShell({
   const router = useRouter();
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const accountRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!accountOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        accountRef.current &&
+        !accountRef.current.contains(event.target as Node)
+      ) {
+        setAccountOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountOpen]);
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -71,17 +95,17 @@ export function ClientShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-surface/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <Link href="/client" className="shrink-0">
               <BrandLogo size="sm" />
             </Link>
             <Badge tone="verified" className="hidden sm:inline-flex">
               <Eye className="h-3 w-3" aria-hidden="true" />
-              Read-Only Client Portal
+              View Only
             </Badge>
-            <nav aria-label="Client navigation" className="hidden items-center gap-1 md:flex ml-2">
+            <nav aria-label="Client navigation" className="ml-2 hidden items-center gap-1 md:flex">
               {clientNav.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href, item.exact);
@@ -105,38 +129,39 @@ export function ClientShell({
             </nav>
           </div>
 
-          <div className="relative flex items-center gap-2.5 shrink-0">
+          <div ref={accountRef} className="relative flex shrink-0 items-center gap-2 sm:gap-2.5">
             <NotificationBell tone="light" />
             <button
               type="button"
               onClick={() => setAccountOpen((prev) => !prev)}
               aria-expanded={accountOpen}
               aria-label="Client account menu"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-subtle cursor-pointer"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-on-navy">
                 {initials || "CL"}
               </span>
-              <span className="hidden sm:inline max-w-28 truncate">{userName}</span>
+              <span className="hidden max-w-28 truncate sm:inline">{userName}</span>
               <ChevronDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
             </button>
 
             {accountOpen && (
-              <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-border bg-surface p-3 shadow-[var(--shadow-elevated)]">
-                <div className="border-b border-border pb-2.5">
+              <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-slate-200 bg-surface p-3 shadow-[var(--shadow-elevated)]">
+                <div className="border-b border-slate-200/80 pb-2.5">
                   <p className="truncate text-xs font-semibold text-ink">{userName}</p>
                   {userEmail && (
                     <p className="truncate text-[11px] text-ink-muted">{userEmail}</p>
                   )}
                   <p className="mt-1 text-[11px] font-medium text-verified">
-                    Authorized Role(s): {authorizedRoles.join(", ")}
+                    {authorizedRoles.length === 1 ? "Role" : "Roles"}:{" "}
+                    {authorizedRoles.join(", ")}
                   </p>
                 </div>
                 <div className="mt-2 flex flex-col gap-1">
                   <Link
                     href="/settings"
                     onClick={() => setAccountOpen(false)}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
                   >
                     <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     Profile &amp; Settings
@@ -145,7 +170,7 @@ export function ClientShell({
                     type="button"
                     disabled={signingOut}
                     onClick={handleSignOut}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-[var(--status-danger-bg)] cursor-pointer disabled:opacity-50"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     {signingOut ? "Signing out..." : "Sign Out"}
@@ -158,9 +183,10 @@ export function ClientShell({
 
         <nav
           aria-label="Mobile Client Navigation"
-          className="flex items-center gap-4 border-t border-border px-4 py-2 md:hidden overflow-x-auto"
+          className="flex items-center gap-2 overflow-x-auto border-t border-slate-200/80 px-4 py-2 md:hidden"
         >
           {clientNav.map((item) => {
+            const Icon = item.icon;
             const active = isActive(item.href, item.exact);
             return (
               <Link
@@ -168,20 +194,21 @@ export function ClientShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold",
+                  "inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                   active
                     ? "bg-accent text-white"
-                    : "text-ink-secondary hover:text-ink"
+                    : "text-ink-secondary hover:bg-subtle hover:text-ink"
                 )}
               >
-                {item.label}
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {children}
       </main>
     </div>

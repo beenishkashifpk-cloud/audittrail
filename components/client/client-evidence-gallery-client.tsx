@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ClientShell } from "@/components/layout";
 import { Alert, Badge, Button, EmptyState } from "@/components/ui";
+import { formatClientPlural } from "@/lib/domain/client-labels";
 import type { ClientApprovedEvidenceItem } from "@/lib/domain/client-portal";
 
 export interface ClientEvidenceGalleryClientProps {
@@ -66,7 +67,7 @@ export function ClientEvidenceGalleryClient({
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.ok) {
           setLoadError(
-            json?.message ?? "Unable to refresh approved photos right now."
+            json?.message ?? "Could not refresh approved photos right now."
           );
           return;
         }
@@ -74,7 +75,7 @@ export function ClientEvidenceGalleryClient({
         setBrokenImageIds({});
       } catch {
         setLoadError(
-          "Network error while loading approved photos. Please retry."
+          "Could not load photos right now. Check your connection and try again."
         );
       } finally {
         setLoading(false);
@@ -94,16 +95,16 @@ export function ClientEvidenceGalleryClient({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
-                Approved Evidence Gallery
+                Approved Photos
               </h1>
               <Badge tone="verified">
                 <Eye className="h-3 w-3" aria-hidden="true" />
-                Manager-Approved Only
+                Approved Work Only
               </Badge>
             </div>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Every photograph shown here is manager-approved and protected with
-              private viewing access.
+            <p className="mt-1 text-sm text-ink-secondary">
+              Browse finished work photos reviewed and approved by your Project
+              Manager.
             </p>
           </div>
 
@@ -122,7 +123,7 @@ export function ClientEvidenceGalleryClient({
 
         {/* Filters */}
         {projects.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-2">
             <div>
               <label
                 htmlFor="client-gallery-project"
@@ -139,9 +140,9 @@ export function ClientEvidenceGalleryClient({
                   setSiteId("");
                   void refreshGallery(val, "");
                 }}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
               >
-                <option value="">All Authorized Projects</option>
+                <option value="">All Projects</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -165,7 +166,7 @@ export function ClientEvidenceGalleryClient({
                   setSiteId(val);
                   void refreshGallery(projectId, val);
                 }}
-                className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
               >
                 <option value="">All Sites</option>
                 {availableSites.map((s) => (
@@ -178,17 +179,23 @@ export function ClientEvidenceGalleryClient({
           </div>
         )}
 
+        {evidence.length > 0 && (
+          <p className="text-xs font-medium text-ink-secondary">
+            Showing {formatClientPlural(evidence.length, "approved photo")}
+          </p>
+        )}
+
         {evidence.length === 0 ? (
           <EmptyState
             icon={<ImageIcon className="h-5 w-5" />}
-            title="No approved evidence found"
-            description="Only milestone evidence approved by a Project Manager appears here. Pending or rejected submissions remain strictly hidden."
+            title="No approved photos yet"
+            description="Photos appear here once your Project Manager reviews and approves completed work."
             action={
               <Link
                 href="/client"
-                className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
               >
-                Return to Client Overview
+                Back to Overview
               </Link>
             }
           />
@@ -198,14 +205,14 @@ export function ClientEvidenceGalleryClient({
               <Link
                 key={item.submissionId}
                 href={`/client/evidence/${item.submissionId}`}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
               >
-                <div className="relative h-52 w-full bg-canvas overflow-hidden">
+                <div className="relative h-52 w-full overflow-hidden bg-canvas">
                   {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={item.signedImageUrl}
-                      alt={`Approved evidence for ${item.milestoneTitle}`}
+                      alt={`Approved photo for ${item.milestoneTitle}`}
                       onError={() =>
                         setBrokenImageIds((prev) => ({
                           ...prev,
@@ -216,7 +223,7 @@ export function ClientEvidenceGalleryClient({
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                      Photo link expired — click to open and refresh
+                      Photo preview expired — open to refresh
                     </div>
                   )}
                 </div>
@@ -243,13 +250,13 @@ export function ClientEvidenceGalleryClient({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-border pt-3">
+                  <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
                     <Badge tone="verified">
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       Approved
                     </Badge>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-                      Inspect
+                      View Photo
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
