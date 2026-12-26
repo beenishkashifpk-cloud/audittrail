@@ -385,7 +385,7 @@ export function PenaltiesClient({
           className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
           <MetricCard
-            label="Checked Milestones"
+            label="Checked"
             value={overview.counts.evaluatedMilestones}
             subtext={`${overview.counts.disabledUnconfirmed} rules off`}
             tone="default"
@@ -393,7 +393,7 @@ export function PenaltiesClient({
             className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Rain-Exempt Days"
+            label="Rain-Exempt"
             value={overview.counts.totalRainExemptDays}
             subtext="Verified weather data"
             tone="verified"
@@ -401,7 +401,7 @@ export function PenaltiesClient({
             className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Needs Weather Check"
+            label="Needs Check"
             value={overview.counts.manualReviewRequired}
             subtext="Recent weather pending"
             tone="warning"
@@ -409,7 +409,7 @@ export function PenaltiesClient({
             className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Adjusted Amounts"
+            label="Adjusted"
             value={overview.counts.overridden}
             subtext={pluralize(overview.counts.failedEmails, "failed email")}
             tone={overview.counts.failedEmails > 0 ? "danger" : "default"}
@@ -468,7 +468,7 @@ export function PenaltiesClient({
             {selectedProjectId && (
               <Link
                 href={`/manager/projects/${selectedProjectId}#settings`}
-                className="text-xs font-semibold text-accent hover:underline"
+                className="self-center text-xs font-semibold text-accent hover:underline"
               >
                 Project Settings &rarr;
               </Link>

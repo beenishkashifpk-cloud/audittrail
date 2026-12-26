@@ -175,10 +175,14 @@ export function ProjectsListClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={pendingReviewCount}
       headerAction={
-        <Button size="sm" onClick={() => setCreateOpen(true)} className="min-h-[40px]">
+        <Button
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          aria-label="New Project"
+          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3"
+        >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
-          <span className="sm:hidden">New</span>
         </Button>
       }
     >

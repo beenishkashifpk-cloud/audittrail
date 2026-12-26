@@ -40,6 +40,14 @@ export interface ReviewQueueClientProps {
   initialQueue: ManagerReviewQueuePayload;
 }
 
+function formatCompactDistance(distanceMeters: number, radiusMeters: number): string {
+  const roundedDist =
+    distanceMeters >= 1000
+      ? `${(distanceMeters / 1000).toFixed(1)} km`
+      : `${Math.round(distanceMeters)}m`;
+  return `${roundedDist} / ${Math.round(radiusMeters)}m`;
+}
+
 export function ReviewQueueClient({
   userName,
   userEmail,
@@ -346,7 +354,7 @@ export function ReviewQueueClient({
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search milestone, site, or worker..."
+                  placeholder="Search submissions..."
                   className="h-9 w-full rounded-lg border border-slate-200 bg-canvas pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 />
               </div>
@@ -523,48 +531,48 @@ export function ReviewQueueClient({
           <>
             {/* Desktop / Tablet Table */}
             <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] md:block">
-              <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[700px] border-collapse text-left text-sm lg:min-w-0">
                 <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Milestone &amp; Attempt
+                      Milestone
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Project &amp; Site
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Worker &amp; Received
+                      Worker
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Location Check
+                      Checks
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Photo Reuse
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Review Status
+                      Status
                     </th>
                     <th
                       scope="col"
-                      className="px-4 py-3 text-right text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-right text-xs font-semibold text-ink-secondary"
                     >
                       Action
                     </th>
@@ -574,9 +582,10 @@ export function ReviewQueueClient({
                   {filteredItems.map((item) => {
                     const gpsDetail =
                       item.distanceFromSiteMeters !== null
-                        ? `${Math.round(item.distanceFromSiteMeters)}m / ${Math.round(
+                        ? formatCompactDistance(
+                            item.distanceFromSiteMeters,
                             item.siteRadiusMeters
-                          )}m`
+                          )
                         : item.locationStatus;
 
                     return (
@@ -584,43 +593,52 @@ export function ReviewQueueClient({
                         key={item.submissionId}
                         className="transition-colors hover:bg-canvas/70"
                       >
-                        <td className="px-4 py-3.5 align-top">
+                        <td className="px-3 py-3 align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
-                            className="font-semibold text-ink hover:text-accent"
+                            className="line-clamp-2 font-semibold text-ink hover:text-accent"
                           >
                             {item.milestoneTitle}
                           </Link>
-                          <p className="mt-0.5 telemetry text-[11px] text-ink-muted">
-                            Attempt #{item.attemptNumber} · #{item.shortCode}
+                          <p className="mt-0.5 telemetry whitespace-nowrap text-[11px] text-ink-muted">
+                            #{item.attemptNumber} · #{item.shortCode}
                           </p>
                         </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <p className="text-xs font-semibold text-ink">
+                        <td className="max-w-[160px] px-3 py-3 align-top">
+                          <p
+                            title={item.projectName}
+                            className="truncate text-xs font-semibold text-ink"
+                          >
                             {item.projectName}
                           </p>
-                          <p className="text-xs text-ink-secondary">
+                          <p
+                            title={item.siteName}
+                            className="truncate text-xs text-ink-secondary"
+                          >
                             {item.siteName}
                           </p>
                         </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <p className="text-xs font-medium text-ink">
+                        <td className="px-3 py-3 align-top">
+                          <p className="whitespace-nowrap text-xs font-medium text-ink">
                             {item.workerName}
                           </p>
                           <p
                             suppressHydrationWarning
-                            className="telemetry text-[11px] text-ink-muted"
+                            className="telemetry whitespace-nowrap text-[11px] text-ink-muted"
                           >
-                            {new Date(item.receivedAt).toLocaleString()}
+                            {new Date(item.receivedAt).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "2-digit",
+                            })}
                           </p>
                         </td>
-                        <td className="px-4 py-3.5 align-top">
+                        <td className="px-3 py-3 align-top">
                           <SystemVerificationPill
                             status={item.systemVerificationStatus}
                             detail={gpsDetail}
                           />
                         </td>
-                        <td className="px-4 py-3.5 align-top">
+                        <td className="px-3 py-3 align-top">
                           <div className="flex flex-col items-start gap-1">
                             <DuplicateStatusPill status={item.duplicateStatus} />
                             {item.duplicateStatus === "similar_match" &&
@@ -631,13 +649,13 @@ export function ReviewQueueClient({
                               )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 align-top">
+                        <td className="px-3 py-3 align-top">
                           <SubmissionReviewStatusPill status={item.reviewStatus} />
                         </td>
-                        <td className="px-4 py-3.5 text-right align-top">
+                        <td className="px-3 py-3 text-right align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-[var(--status-info-bg)]"
+                            className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-[var(--status-info-bg)]"
                           >
                             <span>
                               {item.reviewStatus === "pending_review"
@@ -659,9 +677,10 @@ export function ReviewQueueClient({
               {filteredItems.map((item) => {
                 const gpsDetail =
                   item.distanceFromSiteMeters !== null
-                    ? `${Math.round(item.distanceFromSiteMeters)}m / ${Math.round(
+                    ? formatCompactDistance(
+                        item.distanceFromSiteMeters,
                         item.siteRadiusMeters
-                      )}m`
+                      )
                     : item.locationStatus;
 
                 return (

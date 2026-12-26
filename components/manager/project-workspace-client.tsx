@@ -679,7 +679,8 @@ export function ProjectWorkspaceClient({
       headerAction={
         <Button
           size="sm"
-          className="min-h-[40px]"
+          aria-label="New Milestone"
+          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3"
           disabled={sites.length === 0}
           onClick={() => {
             setMSiteId(sites[0]?.id ?? "");
@@ -689,7 +690,6 @@ export function ProjectWorkspaceClient({
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Milestone</span>
-          <span className="sm:hidden">Milestone</span>
         </Button>
       }
     >
@@ -834,19 +834,19 @@ export function ProjectWorkspaceClient({
               />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[440px] border-collapse text-left text-sm lg:min-w-0">
                   <thead className="border-b border-slate-200/80 bg-canvas/80">
                     <tr>
-                      <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
+                      <th scope="col" className="px-2.5 py-2.5 text-xs font-semibold text-ink-secondary">
                         Site
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
-                        Map Coordinates
+                      <th scope="col" className="px-2.5 py-2.5 text-xs font-semibold text-ink-secondary">
+                        Coordinates
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
-                        Allowed Distance
+                      <th scope="col" className="px-2.5 py-2.5 text-xs font-semibold text-ink-secondary">
+                        Distance
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-right text-xs font-semibold text-ink-secondary">
+                      <th scope="col" className="px-2.5 py-2.5 text-right text-xs font-semibold text-ink-secondary">
                         Action
                       </th>
                     </tr>
@@ -854,21 +854,21 @@ export function ProjectWorkspaceClient({
                   <tbody className="divide-y divide-slate-200/80">
                     {sites.map((site) => (
                       <tr key={site.id}>
-                        <td className="px-3 py-3">
+                        <td className="px-2.5 py-3">
                           <p className="font-semibold text-ink">{site.name}</p>
                           <p className="text-xs text-ink-muted">{site.timezone}</p>
                         </td>
-                        <td className="px-3 py-3">
-                          <span className="telemetry text-xs text-ink-secondary">
+                        <td className="px-2.5 py-3">
+                          <span className="telemetry whitespace-nowrap text-xs text-ink-secondary">
                             {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
                           </span>
                         </td>
-                        <td className="px-3 py-3">
-                          <span className="telemetry text-xs font-semibold text-verified">
+                        <td className="px-2.5 py-3">
+                          <span className="telemetry whitespace-nowrap text-xs font-semibold text-verified">
                             {site.radius_meters}m
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-right">
+                        <td className="px-2.5 py-3 text-right">
                           <button
                             type="button"
                             onClick={() => startEditSite(site)}
