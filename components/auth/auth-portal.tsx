@@ -4,26 +4,66 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardCheck,
   Eye,
   EyeOff,
   Lock,
   Mail,
+  RefreshCw,
   ShieldCheck,
-  UserCheck,
   User as UserIcon,
+  Users,
 } from "lucide-react";
-import { Alert, Badge, BrandLogo, Button } from "@/components/ui";
+import { Alert, BrandLogo, Button } from "@/components/ui";
+import {
+  buildSignUpConfirmationFeedback,
+  mapAuthError,
+  mapCallbackError,
+  type AuthMode,
+} from "@/lib/domain/auth-feedback";
 import { sanitizeRedirectPath } from "@/lib/domain/routing";
 import { loginSchema, signUpSchema } from "@/lib/domain/schemas";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 
-type AuthMode = "login" | "signup" | "reset";
-
 export interface AuthPortalProps {
   initialMode?: AuthMode;
   supabaseConfigured: boolean;
 }
+
+type FieldErrors = Partial<Record<"fullName" | "email" | "password", string>>;
+
+type FeedbackState = {
+  tone: "info" | "success" | "warning" | "danger";
+  title: string;
+  message: string;
+};
+
+const RESEND_COOLDOWN_SECONDS = 60;
+
+function isAuthMode(value: string | null): value is AuthMode {
+  return value === "login" || value === "signup" || value === "reset";
+}
+
+const trustHighlights = [
+  {
+    icon: Lock,
+    title: "Private evidence storage",
+    desc: "Photos stay private and open only through authorized links.",
+  },
+  {
+    icon: Users,
+    title: "Role-based project access",
+    desc: "Manager, Worker, and Client views match assigned projects.",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Auditable review history",
+    desc: "Approvals and rework reasons stay preserved per milestone.",
+  },
+];
 
 export function AuthPortal({
   initialMode = "login",
@@ -31,42 +71,109 @@ export function AuthPortal({
 }: AuthPortalProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = React.useState<AuthMode>(initialMode);
+
+  const initialCallbackError = React.useMemo(
+    () => mapCallbackError(searchParams.get("error")),
+    [searchParams]
+  );
+
+  const [mode, setMode] = React.useState<AuthMode>(() => {
+    const modeParam = searchParams.get("mode");
+    if (isAuthMode(modeParam)) return modeParam;
+    if (initialCallbackError) return initialCallbackError.suggestedMode;
+    return initialMode;
+  });
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(() =>
-    searchParams.get("error") === "auth_callback_failed"
-      ? "Email confirmation link expired or is invalid. Please try again."
+  const [resending, setResending] = React.useState(false);
+  const [resendCooldown, setResendCooldown] = React.useState(0);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+  const [feedback, setFeedback] = React.useState<FeedbackState | null>(() =>
+    initialCallbackError
+      ? {
+          tone: "danger",
+          title: initialCallbackError.title,
+          message: initialCallbackError.message,
+        }
       : null
   );
-  const [notice, setNotice] = React.useState<string | null>(null);
+  const [showResendVerification, setShowResendVerification] = React.useState(
+    () => initialCallbackError?.showResendVerification ?? false
+  );
+  const [resendFeedback, setResendFeedback] = React.useState<{
+    tone: "info" | "danger";
+    message: string;
+  } | null>(null);
+  const [signUpPendingEmail, setSignUpPendingEmail] = React.useState<
+    string | null
+  >(null);
 
   const nextParam = searchParams.get("next");
 
+  React.useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
-    setError(null);
-    setNotice(null);
+    setFieldErrors({});
+    setFeedback(null);
+    setResendFeedback(null);
+    setShowResendVerification(false);
+    setSignUpPendingEmail(null);
   };
 
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    setNotice(null);
+    if (loading || resending) return;
+
+    setFeedback(null);
+    setResendFeedback(null);
+    setShowResendVerification(false);
+    setFieldErrors({});
 
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check your email and password.");
+      const nextErrors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if ((key === "email" || key === "password") && !nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      setFeedback({
+        tone: "danger",
+        title: "Check Your Details",
+        message:
+          parsed.error.issues[0]?.message ?? "Check your email and password.",
+      });
       return;
     }
 
     if (!supabaseConfigured) {
-      setError(
-        "Workspace sign-in is temporarily unavailable while project services are being configured."
-      );
+      setFeedback({
+        tone: "warning",
+        title: "Sign-In Temporarily Unavailable",
+        message:
+          "Workspace sign-in is temporarily unavailable while project services are being configured.",
+      });
       return;
     }
 
@@ -79,7 +186,13 @@ export function AuthPortal({
       });
 
       if (signInError) {
-        setError(signInError.message);
+        const mapped = mapAuthError(signInError, "login");
+        setFeedback({
+          tone: mapped.kind === "rate_limited" ? "warning" : "danger",
+          title: mapped.title,
+          message: mapped.message,
+        });
+        setShowResendVerification(mapped.showResendVerification);
         return;
       }
 
@@ -88,9 +201,12 @@ export function AuthPortal({
       if (!nextParam) {
         const meRes = await fetch("/api/auth/me");
         if (meRes.ok) {
-          const meJson = await meRes.json();
+          const meJson = await meRes.json().catch(() => null);
           if (meJson?.ok && meJson.data?.defaultWorkspace) {
-            destination = sanitizeRedirectPath(meJson.data.defaultWorkspace, "/manager");
+            destination = sanitizeRedirectPath(
+              meJson.data.defaultWorkspace,
+              "/manager"
+            );
           }
         }
       }
@@ -98,7 +214,12 @@ export function AuthPortal({
       router.push(destination);
       router.refresh();
     } catch {
-      setError("Unable to sign in right now. Please try again.");
+      const mapped = mapAuthError({ message: "failed to fetch" }, "login");
+      setFeedback({
+        tone: "danger",
+        title: mapped.title,
+        message: mapped.message,
+      });
     } finally {
       setLoading(false);
     }
@@ -106,19 +227,42 @@ export function AuthPortal({
 
   async function handleSignUp(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    setNotice(null);
+    if (loading || resending) return;
+
+    setFeedback(null);
+    setResendFeedback(null);
+    setShowResendVerification(false);
+    setFieldErrors({});
 
     const parsed = signUpSchema.safeParse({ fullName, email, password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Please complete all fields.");
+      const nextErrors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (
+          (key === "fullName" || key === "email" || key === "password") &&
+          !nextErrors[key]
+        ) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      setFeedback({
+        tone: "danger",
+        title: "Check Your Details",
+        message:
+          parsed.error.issues[0]?.message ?? "Please complete all fields.",
+      });
       return;
     }
 
     if (!supabaseConfigured) {
-      setError(
-        "Account registration is temporarily unavailable while project services are being configured."
-      );
+      setFeedback({
+        tone: "warning",
+        title: "Registration Temporarily Unavailable",
+        message:
+          "Account registration is temporarily unavailable while project services are being configured.",
+      });
       return;
     }
 
@@ -137,7 +281,12 @@ export function AuthPortal({
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        const mapped = mapAuthError(signUpError, "signup");
+        setFeedback({
+          tone: mapped.kind === "rate_limited" ? "warning" : "danger",
+          title: mapped.title,
+          message: mapped.message,
+        });
         return;
       }
 
@@ -147,12 +296,18 @@ export function AuthPortal({
         return;
       }
 
-      setNotice(
-        "Account created. Check your inbox for the verification link, then sign in. Your account starts isolated until you create a project or are assigned by a Manager."
-      );
+      setEmail(parsed.data.email);
       setPassword("");
+      setSignUpPendingEmail(parsed.data.email);
+      setShowResendVerification(true);
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch {
-      setError("Unable to create account right now. Please try again.");
+      const mapped = mapAuthError({ message: "failed to fetch" }, "signup");
+      setFeedback({
+        tone: "danger",
+        title: mapped.title,
+        message: mapped.message,
+      });
     } finally {
       setLoading(false);
     }
@@ -160,17 +315,30 @@ export function AuthPortal({
 
   async function handleReset(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    setNotice(null);
+    if (loading || resending) return;
+
+    setFeedback(null);
+    setResendFeedback(null);
+    setFieldErrors({});
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError("Enter your registered work email address.");
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFieldErrors({ email: "Enter a valid registered email address." });
+      setFeedback({
+        tone: "danger",
+        title: "Check Your Email",
+        message: "Enter your registered work email address.",
+      });
       return;
     }
 
     if (!supabaseConfigured) {
-      setError("Password reset is temporarily unavailable while project services are being configured.");
+      setFeedback({
+        tone: "warning",
+        title: "Password Reset Unavailable",
+        message:
+          "Password reset is temporarily unavailable while project services are being configured.",
+      });
       return;
     }
 
@@ -180,109 +348,191 @@ export function AuthPortal({
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         trimmedEmail,
         {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/settings?recovery=1")}`,
+          redirectTo: `${window.location.origin}/auth/callback?type=recovery&next=${encodeURIComponent(
+            "/settings?recovery=1"
+          )}`,
         }
       );
 
       if (resetError) {
-        setError(resetError.message);
+        const mapped = mapAuthError(resetError, "reset");
+        setFeedback({
+          tone: mapped.kind === "rate_limited" ? "warning" : "danger",
+          title: mapped.title,
+          message: mapped.message,
+        });
         return;
       }
 
-      setNotice(
-        "If an account exists for that email, a password reset link has been sent."
-      );
+      setFeedback({
+        tone: "success",
+        title: "Reset Request Received",
+        message: `If an account exists for ${trimmedEmail} and email delivery is configured for this environment, a password reset link will arrive shortly. Check your inbox and spam folder.`,
+      });
     } catch {
-      setError("Unable to send reset email right now. Please try again.");
+      const mapped = mapAuthError({ message: "failed to fetch" }, "reset");
+      setFeedback({
+        tone: "danger",
+        title: mapped.title,
+        message: mapped.message,
+      });
     } finally {
       setLoading(false);
     }
   }
 
+  async function handleResendVerification() {
+    if (loading || resending || resendCooldown > 0) return;
+
+    setResendFeedback(null);
+    const targetEmail = (signUpPendingEmail ?? email).trim();
+    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        email: "Enter the email address you registered with.",
+      }));
+      setResendFeedback({
+        tone: "danger",
+        message: "Enter your registered email address before requesting a new link.",
+      });
+      return;
+    }
+
+    if (!supabaseConfigured) {
+      setResendFeedback({
+        tone: "danger",
+        message:
+          "Verification emails are temporarily unavailable while project services are being configured.",
+      });
+      return;
+    }
+
+    setResending(true);
+    try {
+      const supabase = createBrowserSupabaseClient();
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: targetEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/manager`,
+        },
+      });
+
+      if (resendError) {
+        const mapped = mapAuthError(resendError, "resend");
+        setResendFeedback({
+          tone: "danger",
+          message: mapped.message,
+        });
+        return;
+      }
+
+      setResendCooldown(RESEND_COOLDOWN_SECONDS);
+      setResendFeedback({
+        tone: "info",
+        message: `Verification request submitted for ${targetEmail}. If email delivery is configured for this environment, a fresh link will arrive shortly. Check spam, or contact your workspace admin if it does not arrive.`,
+      });
+    } catch {
+      const mapped = mapAuthError({ message: "failed to fetch" }, "resend");
+      setResendFeedback({
+        tone: "danger",
+        message: mapped.message,
+      });
+    } finally {
+      setResending(false);
+    }
+  }
+
+  const inputBaseClass =
+    "h-11 w-full rounded-lg border bg-surface text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted";
+
+  const signUpConfirmation = signUpPendingEmail
+    ? buildSignUpConfirmationFeedback(signUpPendingEmail)
+    : null;
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas lg:grid lg:grid-cols-12">
-      {/* Compact mobile brand bar so sign-in form stays immediately above the fold on <lg screens */}
-      <div className="flex items-center justify-between bg-navy px-6 py-4 text-on-navy lg:hidden">
-        <Link href="/">
+      {/* Compact mobile brand bar */}
+      <header className="flex items-center justify-between bg-navy px-4 py-3.5 text-on-navy sm:px-6 lg:hidden">
+        <Link href="/" aria-label="AuditTrail Home">
           <BrandLogo size="sm" tone="dark" />
         </Link>
         <Link
           href="/"
-          className="text-xs font-medium text-on-navy-surface transition-colors hover:text-on-navy"
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
         >
-          Back to site
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to Home</span>
         </Link>
-      </div>
+      </header>
 
-      {/* Left Deep Navy Trust Anchor (Stitch v2) */}
-      <aside className="order-2 flex flex-col justify-between gap-8 bg-navy p-8 text-on-navy lg:order-1 lg:col-span-5 lg:p-12">
-        <div className="hidden items-center justify-between lg:flex">
-          <Link href="/">
+      {/* Desktop Left Brand & Security Panel */}
+      <aside className="hidden bg-navy p-10 text-on-navy lg:col-span-5 lg:flex lg:flex-col lg:justify-between xl:p-12">
+        <div className="flex items-center justify-between">
+          <Link href="/" aria-label="AuditTrail Home">
             <BrandLogo size="md" tone="dark" />
           </Link>
           <Link
             href="/"
-            className="text-xs font-medium text-on-navy-surface hover:text-on-navy transition-colors"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
           >
-            Back to site
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Back to Home</span>
           </Link>
         </div>
 
-        <div className="flex max-w-md flex-col gap-6">
-          <h1 className="font-headline text-3xl font-bold tracking-tight text-on-navy lg:text-4xl lg:leading-[1.2]">
-            Role-scoped access for every field and office team.
-          </h1>
-          <p className="text-base leading-relaxed text-on-navy-surface">
-            Sign in to manage sites and milestones, submit geofenced live-camera
-            evidence, review verification flags, or monitor authorized client
-            progress.
+        <div className="max-w-md space-y-6">
+          <p className="inline-flex items-center gap-2 rounded-full border border-navy-border bg-navy-surface px-3 py-1 text-xs font-semibold text-[#5EEAD4]">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Construction &amp; solar verification</span>
           </p>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-navy-border bg-navy-surface p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-on-navy">
-                Security Controls
-              </span>
-              <Badge tone="verified">Server-Enforced</Badge>
-            </div>
-            <div className="grid grid-cols-3 gap-3 border-t border-navy-border pt-3 text-xs">
-              <div>
-                <p className="telemetry font-semibold text-on-navy">Location</p>
-                <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Site boundary checks
-                </p>
-              </div>
-              <div>
-                <p className="telemetry font-semibold text-on-navy">Photo Reuse</p>
-                <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Similar photo alerts
-                </p>
-              </div>
-              <div>
-                <p className="telemetry font-semibold text-on-navy">Sign-Off</p>
-                <p className="mt-0.5 text-[11px] text-on-navy-surface/80">
-                  Locked manager review
-                </p>
-              </div>
-            </div>
+          <div className="space-y-3">
+            <h2 className="font-headline text-3xl leading-[1.15] font-bold tracking-tight text-on-navy">
+              Proof of work with clear workspace access.
+            </h2>
+            <p className="text-base leading-relaxed text-on-navy-surface">
+              Sign in to manage project sites and milestones, capture field
+              photos, review evidence signals, or view approved client updates.
+            </p>
           </div>
+
+          <ul className="space-y-3.5 border-t border-navy-border pt-6">
+            {trustHighlights.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.title} className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-navy-border bg-navy-surface text-[#5EEAD4]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-on-navy">
+                      {item.title}
+                    </p>
+                    <p className="text-xs leading-relaxed text-on-navy-surface/85">
+                      {item.desc}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        <p className="text-xs leading-relaxed text-on-navy-surface/80">
-          Permissions are verified strictly on the server per project. Location
-          and photo reuse checks provide review signals, never automatic
-          penalties or fraud verdicts.
+        <p className="max-w-md text-xs leading-relaxed text-on-navy-surface/80">
+          Automated location and photo checks support review; final decisions
+          remain with the Manager.
         </p>
       </aside>
 
-      {/* Right Auth Form Panel */}
-      <main className="order-1 flex flex-1 items-center justify-center p-4 sm:p-6 lg:order-2 lg:col-span-7 lg:p-12">
-        <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] sm:p-8">
-          {/* 3-Mode Stitch v2 Tabs */}
+      {/* Right Authentication Form Column */}
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:col-span-7 lg:px-12 lg:py-12">
+        <div className="w-full max-w-[440px] rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-elevated)] sm:p-8">
+          {/* Equal-width 3-column mode tablist */}
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1 rounded-lg bg-subtle p-1"
+            className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-subtle p-1"
           >
             {(
               [
@@ -295,14 +545,16 @@ export function AuthPortal({
               return (
                 <button
                   key={tab.id}
+                  id={`auth-tab-${tab.id}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls={`auth-panel-${tab.id}`}
                   onClick={() => switchMode(tab.id)}
                   className={cn(
-                    "whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-semibold transition-colors duration-120 cursor-pointer sm:px-3",
+                    "flex min-h-[40px] items-center justify-center rounded-lg px-2 py-2 text-center text-xs font-semibold transition-colors cursor-pointer sm:text-[13px]",
                     active
-                      ? "bg-surface text-ink shadow-xs"
+                      ? "bg-surface text-ink shadow-xs ring-1 ring-border/80"
                       : "text-ink-secondary hover:text-ink"
                   )}
                 >
@@ -313,40 +565,75 @@ export function AuthPortal({
           </div>
 
           {!supabaseConfigured && (
-            <Alert tone="warning" title="Sign-In Temporarily Unavailable" className="mb-5">
+            <Alert
+              tone="warning"
+              title="Sign-In Temporarily Unavailable"
+              className="mb-5"
+            >
               Workspace authentication is not connected yet. Please try again
               after project configuration is complete.
             </Alert>
           )}
 
-          {error && (
-            <Alert tone="danger" title="Authentication Error" className="mb-5">
-              {error}
-            </Alert>
-          )}
-
-          {notice && (
-            <Alert tone="success" title="Next Step" className="mb-5">
-              {notice}
+          {feedback && !signUpConfirmation && (
+            <Alert tone={feedback.tone} title={feedback.title} className="mb-5">
+              <p>{feedback.message}</p>
+              {showResendVerification && mode === "login" && (
+                <div className="mt-3 space-y-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={resending}
+                    disabled={loading || resending || resendCooldown > 0}
+                    onClick={handleResendVerification}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    {resendCooldown > 0
+                      ? `Resend available in ${resendCooldown}s`
+                      : "Resend verification email"}
+                  </Button>
+                  {resendFeedback && (
+                    <p
+                      role="status"
+                      className={cn(
+                        "text-xs leading-relaxed",
+                        resendFeedback.tone === "danger"
+                          ? "text-danger"
+                          : "text-ink"
+                      )}
+                    >
+                      {resendFeedback.message}
+                    </p>
+                  )}
+                </div>
+              )}
             </Alert>
           )}
 
           {/* Panel 1: Sign In */}
           {mode === "login" && (
-            <section className="flex flex-col gap-5">
-              <div>
-                <h2 className="font-headline text-[22px] font-semibold text-ink">
+            <section
+              id="auth-panel-login"
+              role="tabpanel"
+              aria-labelledby="auth-tab-login"
+              className="flex flex-col gap-5"
+            >
+              <div className="space-y-1">
+                <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
                   Sign in to AuditTrail
-                </h2>
-                <p className="mt-1 text-sm text-ink-secondary">
-                  Your workspace opens automatically to your authorized project
-                  role.
+                </h1>
+                <p className="text-sm text-ink-secondary">
+                  Access your assigned Manager, Worker, or Client workspace.
                 </p>
               </div>
 
               <form onSubmit={handleLogin} className="flex flex-col gap-4" noValidate>
                 <div className="space-y-1.5">
-                  <label htmlFor="login-email" className="block text-xs font-semibold text-ink">
+                  <label
+                    htmlFor="login-email"
+                    className="block text-xs font-semibold text-ink"
+                  >
                     Work Email
                   </label>
                   <div className="relative flex items-center">
@@ -360,17 +647,37 @@ export function AuthPortal({
                       type="email"
                       autoComplete="email"
                       required
+                      disabled={loading}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={
+                        fieldErrors.email ? "login-email-error" : undefined
+                      }
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        clearFieldError("email");
+                      }}
                       placeholder="name@company.com"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-3.5 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                      className={cn(
+                        inputBaseClass,
+                        "pr-3.5 pl-10",
+                        fieldErrors.email ? "border-danger" : "border-border-strong"
+                      )}
                     />
                   </div>
+                  {fieldErrors.email && (
+                    <p id="login-email-error" className="text-xs text-danger">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="login-password" className="block text-xs font-semibold text-ink">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-semibold text-ink"
+                    >
                       Password
                     </label>
                     <button
@@ -392,16 +699,31 @@ export function AuthPortal({
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       required
+                      disabled={loading}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.password)}
+                      aria-describedby={
+                        fieldErrors.password ? "login-password-error" : undefined
+                      }
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        clearFieldError("password");
+                      }}
                       placeholder="Enter your password"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-10 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                      className={cn(
+                        inputBaseClass,
+                        "pr-11 pl-10",
+                        fieldErrors.password
+                          ? "border-danger"
+                          : "border-border-strong"
+                      )}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2.5 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
+                      aria-pressed={showPassword}
+                      className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -410,162 +732,342 @@ export function AuthPortal({
                       )}
                     </button>
                   </div>
+                  {fieldErrors.password && (
+                    <p id="login-password-error" className="text-xs text-danger">
+                      {fieldErrors.password}
+                    </p>
+                  )}
                 </div>
 
-                <Button type="submit" loading={loading} fullWidth size="lg" className="mt-1">
-                  Sign In to Workspace
+                <Button
+                  type="submit"
+                  loading={loading}
+                  disabled={loading || resending}
+                  fullWidth
+                  size="lg"
+                  className="mt-1 min-h-[44px]"
+                >
+                  {loading ? "Signing in..." : "Sign In"}
                 </Button>
               </form>
 
-              <div className="flex items-start gap-2.5 border-t border-border pt-4 text-xs text-ink-secondary">
-                <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                <p>
-                  Need a new account?{" "}
-                  <button
-                    type="button"
-                    onClick={() => switchMode("signup")}
-                    className="font-semibold text-accent hover:underline cursor-pointer"
-                  >
-                    Create an account
-                  </button>{" "}
-                  — Managers can then add your email to their projects.
-                </p>
-              </div>
+              <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                New to AuditTrail?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("signup")}
+                  className="font-semibold text-accent hover:underline cursor-pointer"
+                >
+                  Create an account
+                </button>
+              </p>
             </section>
           )}
 
-          {/* Panel 2: Safe Public Sign-Up (NO self-selected privileged roles) */}
+          {/* Panel 2: Safe Public Sign-Up */}
           {mode === "signup" && (
-            <section className="flex flex-col gap-5">
-              <div>
-                <h2 className="font-headline text-[22px] font-semibold text-ink">
-                  Create your AuditTrail account
-                </h2>
-                <p className="mt-1 text-sm text-ink-secondary">
-                  New accounts start isolated with zero access to existing
-                  projects until assigned by a Manager or after creating your own
-                  project.
-                </p>
-              </div>
-
-              <form onSubmit={handleSignUp} className="flex flex-col gap-4" noValidate>
-                <div className="space-y-1.5">
-                  <label htmlFor="signup-name" className="block text-xs font-semibold text-ink">
-                    Full Name
-                  </label>
-                  <div className="relative flex items-center">
-                    <UserIcon
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+            <section
+              id="auth-panel-signup"
+              role="tabpanel"
+              aria-labelledby="auth-tab-signup"
+              className="flex flex-col gap-5"
+            >
+              {signUpConfirmation ? (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 rounded-xl border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] p-4">
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-verified"
                       aria-hidden="true"
                     />
-                    <input
-                      id="signup-name"
-                      name="fullName"
-                      type="text"
-                      autoComplete="name"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Rida Hassan"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-3.5 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
-                    />
+                    <div className="space-y-1">
+                      <h1 className="font-headline text-lg font-bold text-ink">
+                        {signUpConfirmation.title}
+                      </h1>
+                      <p className="text-sm leading-relaxed text-ink">
+                        {signUpConfirmation.message}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-ink-secondary">
+                    {signUpConfirmation.detail}
+                  </p>
+
+                  {resendFeedback && (
+                    <Alert tone={resendFeedback.tone}>
+                      {resendFeedback.message}
+                    </Alert>
+                  )}
+
+                  <div className="flex flex-col gap-2.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      fullWidth
+                      size="lg"
+                      loading={resending}
+                      disabled={loading || resending || resendCooldown > 0}
+                      onClick={handleResendVerification}
+                      className="min-h-[44px]"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      {resendCooldown > 0
+                        ? `Resend available in ${resendCooldown}s`
+                        : "Resend verification email"}
+                    </Button>
+                    <Button
+                      type="button"
+                      fullWidth
+                      size="lg"
+                      onClick={() => switchMode("login")}
+                      className="min-h-[44px]"
+                    >
+                      Go to Sign In
+                    </Button>
                   </div>
                 </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="signup-email" className="block text-xs font-semibold text-ink">
-                    Work Email
-                  </label>
-                  <div className="relative flex items-center">
-                    <Mail
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="signup-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@company.com"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-3.5 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
-                    />
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+                      Create your account
+                    </h1>
+                    <p className="text-sm text-ink-secondary">
+                      Start a private workspace account. Managers assign roles
+                      per project.
+                    </p>
                   </div>
-                </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="signup-password" className="block text-xs font-semibold text-ink">
-                    Password (minimum 8 characters)
-                  </label>
-                  <div className="relative flex items-center">
-                    <Lock
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="signup-password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a strong password"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-10 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
-                    />
+                  <form
+                    onSubmit={handleSignUp}
+                    className="flex flex-col gap-4"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="signup-name"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Full Name
+                      </label>
+                      <div className="relative flex items-center">
+                        <UserIcon
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="signup-name"
+                          name="fullName"
+                          type="text"
+                          autoComplete="name"
+                          required
+                          disabled={loading}
+                          value={fullName}
+                          aria-invalid={Boolean(fieldErrors.fullName)}
+                          aria-describedby={
+                            fieldErrors.fullName ? "signup-name-error" : undefined
+                          }
+                          onChange={(e) => {
+                            setFullName(e.target.value);
+                            clearFieldError("fullName");
+                          }}
+                          placeholder="Alex Rivera"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-3.5 pl-10",
+                            fieldErrors.fullName
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                      </div>
+                      {fieldErrors.fullName && (
+                        <p id="signup-name-error" className="text-xs text-danger">
+                          {fieldErrors.fullName}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="signup-email"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Work Email
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="signup-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          disabled={loading}
+                          value={email}
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          aria-describedby={
+                            fieldErrors.email ? "signup-email-error" : undefined
+                          }
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            clearFieldError("email");
+                          }}
+                          placeholder="name@company.com"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-3.5 pl-10",
+                            fieldErrors.email
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                      </div>
+                      {fieldErrors.email && (
+                        <p id="signup-email-error" className="text-xs text-danger">
+                          {fieldErrors.email}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="signup-password"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Password
+                      </label>
+                      <div className="relative flex items-center">
+                        <Lock
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="signup-password"
+                          name="password"
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          disabled={loading}
+                          value={password}
+                          aria-invalid={Boolean(fieldErrors.password)}
+                          aria-describedby={
+                            fieldErrors.password
+                              ? "signup-password-error"
+                              : "signup-password-hint"
+                          }
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            clearFieldError("password");
+                          }}
+                          placeholder="Create a strong password"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-11 pl-10",
+                            fieldErrors.password
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={
+                            showPassword ? "Hide password" : "Show password"
+                          }
+                          aria-pressed={showPassword}
+                          className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {fieldErrors.password ? (
+                        <p
+                          id="signup-password-error"
+                          className="text-xs text-danger"
+                        >
+                          {fieldErrors.password}
+                        </p>
+                      ) : (
+                        <p
+                          id="signup-password-hint"
+                          className="text-xs text-ink-secondary"
+                        >
+                          Use at least 8 characters. Email verification is
+                          required before first sign-in.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
+                      <ShieldCheck
+                        className="mt-0.5 h-4 w-4 shrink-0 text-verified"
+                        aria-hidden="true"
+                      />
+                      <p>
+                        New accounts cannot view existing projects until a
+                        Manager adds your email or you create your own project.
+                      </p>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      loading={loading}
+                      disabled={loading || resending}
+                      fullWidth
+                      size="lg"
+                      className="min-h-[44px]"
+                    >
+                      {loading ? "Creating account..." : "Create Account"}
+                    </Button>
+                  </form>
+
+                  <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                    Already have an account?{" "}
                     <button
                       type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-2.5 rounded p-1 text-ink-muted hover:text-ink cursor-pointer"
+                      onClick={() => switchMode("login")}
+                      className="font-semibold text-accent hover:underline cursor-pointer"
                     >
-                      {showPassword ? (
-                        <EyeOff className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                      )}
+                      Sign in
                     </button>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5 rounded-lg border border-border bg-canvas p-3 text-xs text-ink-secondary">
-                  <ShieldCheck
-                    className="mt-0.5 h-4 w-4 shrink-0 text-verified"
-                    aria-hidden="true"
-                  />
-                  <p>
-                    Project roles (Worker, Client, Manager) cannot be
-                    self-assigned on existing organizations. Managers explicitly
-                    provision project membership.
                   </p>
-                </div>
-
-                <Button type="submit" loading={loading} fullWidth size="lg">
-                  Create Account
-                </Button>
-              </form>
+                </>
+              )}
             </section>
           )}
 
-          {/* Panel 3: Password Reset */}
+          {/* Panel 3: Reset Password */}
           {mode === "reset" && (
-            <section className="flex flex-col gap-5">
-              <div>
-                <h2 className="font-headline text-[22px] font-semibold text-ink">
+            <section
+              id="auth-panel-reset"
+              role="tabpanel"
+              aria-labelledby="auth-tab-reset"
+              className="flex flex-col gap-5"
+            >
+              <div className="space-y-1">
+                <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
                   Reset your password
-                </h2>
-                <p className="mt-1 text-sm text-ink-secondary">
-                  We will send a secure password recovery link to your registered
-                  email address.
+                </h1>
+                <p className="text-sm text-ink-secondary">
+                  Enter your registered email to request a password reset link.
                 </p>
               </div>
 
               <form onSubmit={handleReset} className="flex flex-col gap-4" noValidate>
                 <div className="space-y-1.5">
-                  <label htmlFor="reset-email" className="block text-xs font-semibold text-ink">
+                  <label
+                    htmlFor="reset-email"
+                    className="block text-xs font-semibold text-ink"
+                  >
                     Registered Email
                   </label>
                   <div className="relative flex items-center">
@@ -579,21 +1081,64 @@ export function AuthPortal({
                       type="email"
                       autoComplete="email"
                       required
+                      disabled={loading}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={
+                        fieldErrors.email ? "reset-email-error" : undefined
+                      }
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        clearFieldError("email");
+                      }}
                       placeholder="name@company.com"
-                      className="w-full rounded-lg border border-border bg-surface py-2.5 pr-3.5 pl-10 text-sm text-ink placeholder:text-ink-muted focus:border-accent"
+                      className={cn(
+                        inputBaseClass,
+                        "pr-3.5 pl-10",
+                        fieldErrors.email
+                          ? "border-danger"
+                          : "border-border-strong"
+                      )}
                     />
                   </div>
+                  {fieldErrors.email && (
+                    <p id="reset-email-error" className="text-xs text-danger">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
-                <Button type="submit" loading={loading} fullWidth size="lg">
-                  Send Reset Link
+                <Button
+                  type="submit"
+                  loading={loading}
+                  disabled={loading || resending}
+                  fullWidth
+                  size="lg"
+                  className="min-h-[44px]"
+                >
+                  {loading ? "Sending reset link..." : "Send Reset Link"}
                 </Button>
               </form>
+
+              <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                Remembered your password?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("login")}
+                  className="font-semibold text-accent hover:underline cursor-pointer"
+                >
+                  Back to Sign In
+                </button>
+              </p>
             </section>
           )}
         </div>
+
+        {/* Compact mobile-only footer note */}
+        <p className="mt-5 max-w-[440px] text-center text-xs leading-relaxed text-ink-secondary lg:hidden">
+          Automated location and photo checks support review; final decisions
+          remain with the Manager.
+        </p>
       </main>
     </div>
   );

@@ -114,6 +114,7 @@ export function SettingsClient({
   const [showNewPassword, setShowNewPassword] = React.useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [updatingPassword, setUpdatingPassword] = React.useState(false);
+  const [passwordNeedsFreshReset, setPasswordNeedsFreshReset] = React.useState(false);
   const [passwordStatus, setPasswordStatus] = React.useState<{
     tone: "success" | "danger";
     message: string;
@@ -147,6 +148,7 @@ export function SettingsClient({
   async function handlePasswordSave(e: React.FormEvent) {
     e.preventDefault();
     setPasswordStatus(null);
+    setPasswordNeedsFreshReset(false);
 
     if (!supabaseConfigured) {
       setPasswordStatus({
@@ -177,6 +179,9 @@ export function SettingsClient({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
+        if (res.status === 401) {
+          setPasswordNeedsFreshReset(true);
+        }
         setPasswordStatus({
           tone: "danger",
           message: json?.message ?? "Unable to update password right now.",
@@ -250,9 +255,12 @@ export function SettingsClient({
         </div>
 
         {recoveryMode && (
-          <Alert tone="info">
-            Password recovery verified. Enter and confirm your new password below
-            to complete securing your account.
+          <Alert tone="info" title="Complete Password Reset">
+            Password recovery verified. Enter and confirm your new password in{" "}
+            <a href="#password" className="font-semibold text-accent hover:underline">
+              Password &amp; Account
+            </a>{" "}
+            below to finish securing your account.
           </Alert>
         )}
 
@@ -299,7 +307,17 @@ export function SettingsClient({
           <CardContent>
             <form onSubmit={handlePasswordSave} className="max-w-md space-y-4">
               {passwordStatus && (
-                <Alert tone={passwordStatus.tone}>{passwordStatus.message}</Alert>
+                <Alert tone={passwordStatus.tone}>
+                  <p>{passwordStatus.message}</p>
+                  {passwordNeedsFreshReset && (
+                    <Link
+                      href="/reset-password"
+                      className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
+                    >
+                      Request a new reset link
+                    </Link>
+                  )}
+                </Alert>
               )}
 
               <PasswordField
