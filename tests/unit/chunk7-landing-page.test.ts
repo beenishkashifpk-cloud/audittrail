@@ -17,41 +17,96 @@ const publicShellSource = fs.readFileSync(
   "utf8"
 );
 
-describe("Chunk 7 (Hamiza): Public SaaS Landing Page Structure, CTAs & Honesty Rules", () => {
-  it("renders the LandingPage component cleanly on / without redirecting away", () => {
-    expect(pageSource).toContain('import { LandingPage } from "@/components/marketing/landing-page"');
+const globalsCssSource = fs.readFileSync(
+  path.resolve(process.cwd(), "app/globals.css"),
+  "utf8"
+);
+
+describe("Public SaaS Landing Page Redesign — Structure, Assets, Copy & Honesty Rules", () => {
+  it("renders LandingPage cleanly on / with SEO metadata and Open Graph image", () => {
+    expect(pageSource).toContain(
+      'import { LandingPage } from "@/components/marketing/landing-page"'
+    );
     expect(pageSource).toContain("return <LandingPage />;");
     expect(pageSource).not.toContain('redirect("/login")');
+    expect(pageSource).toContain("/images/og-audittrail.jpg");
+    expect(pageSource).toContain("openGraph:");
+    expect(pageSource).toContain("twitter:");
   });
 
-  it("includes all 8 required sections with matching anchor navigation targets", () => {
+  it("uses the streamlined 5-part structure with a single H1 and required anchor targets", () => {
+    expect(landingSource.match(/<h1[\s>]/g)?.length).toBe(1);
+    expect(landingSource).toContain("Proof of work you can actually audit.");
+    expect(landingSource).toContain("Construction &amp; solar project teams");
+    expect(landingSource).toContain(
+      "Capture site photos against project milestones, review location"
+    );
     expect(landingSource).toContain('id="top"');
     expect(landingSource).toContain('id="preview"');
-    expect(landingSource).toContain('id="problem"');
-    expect(landingSource).toContain('id="solution"');
     expect(landingSource).toContain('id="how-it-works"');
     expect(landingSource).toContain('id="features"');
     expect(landingSource).toContain('id="security"');
+    expect(landingSource).not.toContain('id="problem"');
+    expect(landingSource).not.toContain("Why Field Reporting Breaks Down");
+    expect(landingSource).toContain("Set Up");
+    expect(landingSource).toContain("Capture");
+    expect(landingSource).toContain("Review");
+    expect(landingSource).toContain("Share");
+    expect(landingSource).toContain(
+      "Evidence with context. Decisions with accountability."
+    );
+    expect(landingSource).toContain(
+      "Bring clear accountability to every project."
+    );
     expect(landingSource).toContain("<PublicHeader />");
     expect(landingSource).toContain("<PublicFooter />");
-    expect(publicShellSource).toContain('href="/#features"');
-    expect(publicShellSource).toContain('href="/#how-it-works"');
-    expect(publicShellSource).toContain("Open-Meteo.com");
   });
 
-  it("wires authentic CTA destinations (/signup, /login, /#features) and role switcher tabs", () => {
+  it("preserves CTA destinations, accessible role-switcher tabs, and required disclaimer", () => {
     expect(landingSource).toContain('href="/signup"');
     expect(landingSource).toContain('href="/login"');
-    expect(landingSource).toContain('href="/#features"');
+    expect(landingSource).toContain('href="/#how-it-works"');
     expect(landingSource).toContain('role="tablist"');
     expect(landingSource).toContain('role="tabpanel"');
     expect(landingSource).toContain('aria-controls="preview-tabpanel"');
-    expect(landingSource).toContain("aria-labelledby={`preview-tab-${activeTab}`}");
+    expect(landingSource).toContain(
+      "aria-labelledby={`preview-tab-${activeTab}`}"
+    );
     expect(landingSource).toContain("Illustrative Preview");
+    expect(landingSource).toContain(
+      "Automated location and photo checks support review. They do not"
+    );
+    expect(publicShellSource).toContain("Open-Meteo.com");
+    expect(publicShellSource).toContain("CC BY 4.0");
   });
 
-  it("contains zero fabricated testimonials, fake metrics, non-existent certifications, or server secrets", () => {
+  it("stores optimized hero WebP and Open Graph image locally within performance budget", () => {
+    const heroPath = path.resolve(
+      process.cwd(),
+      "public/images/hero-solar-site.webp"
+    );
+    const ogPath = path.resolve(
+      process.cwd(),
+      "public/images/og-audittrail.jpg"
+    );
+    expect(fs.existsSync(heroPath)).toBe(true);
+    expect(fs.existsSync(ogPath)).toBe(true);
+    expect(fs.statSync(heroPath).size).toBeLessThanOrEqual(150 * 1024);
+    expect(fs.statSync(ogPath).size).toBeLessThanOrEqual(150 * 1024);
+    expect(landingSource).toContain('src="/images/hero-solar-site.webp"');
+    expect(landingSource).toContain("priority");
+    expect(globalsCssSource).toContain("prefers-reduced-motion: reduce");
+    expect(globalsCssSource).toContain(".animate-badge-reveal");
+  });
+
+  it("removes academic/student branding and Pasadena coordinates with zero fake claims or secrets", () => {
     const combined = `${landingSource}\n${publicShellSource}`;
+    expect(combined).not.toMatch(/University Semester Project/i);
+    expect(combined).not.toMatch(/university prototype/i);
+    expect(combined).not.toMatch(/AuditTrail Project Team/i);
+    expect(combined).not.toMatch(/Beenish|Rida|Hamiza/i);
+    expect(combined).not.toContain("Pasadena");
+    expect(combined).not.toContain("34.1478");
     expect(combined).not.toMatch(/SOC\s*2/i);
     expect(combined).not.toMatch(/ISO\s*27001/i);
     expect(combined).not.toMatch(/99\.99?%/i);

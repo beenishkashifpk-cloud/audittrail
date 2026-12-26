@@ -146,12 +146,27 @@ h1, h2, h3, .font-headline {
   }
 }
 
+@keyframes badge-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-fade-up {
-  animation: fade-up 220ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: fade-up 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-badge-reveal {
+  animation: badge-reveal 240ms cubic-bezier(0.2, 0, 0, 1) 120ms both;
 }
 
 .animate-pulse-ring {
-  animation: pulse-ring 2s ease-in-out infinite;
+  animation: pulse-ring 2.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -162,8 +177,14 @@ h1, h2, h3, .font-headline {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .animate-fade-up,
+  .animate-badge-reveal,
+  .animate-pulse-ring {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

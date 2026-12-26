@@ -1,24 +1,20 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowRight,
   Camera,
   CheckCircle2,
   ClipboardCheck,
   CloudRain,
-  Copy,
-  Database,
   Eye,
   Fingerprint,
   FolderKanban,
   Lock,
   MapPin,
-  ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Users,
 } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
@@ -26,87 +22,148 @@ import { cn } from "@/lib/utils/cn";
 
 type PreviewTab = "manager" | "worker" | "client";
 
+type StatusTone = "verified" | "warning" | "info";
+
 const previewModes: Record<
   PreviewTab,
   {
     label: string;
-    barTitle: string;
+    contextLabel: string;
     milestone: string;
     site: string;
-    coords: string;
-    statusOneLabel: string;
-    statusOneTone: "verified" | "warning" | "info";
-    statusTwoLabel: string;
-    statusTwoTone: "verified" | "warning" | "info";
-    metrics: Array<{ label: string; value: string; highlight?: "verified" | "warning" | "info" }>;
-    footnote: string;
+    statusLabel: string;
+    statusTone: StatusTone;
+    signals: Array<{ label: string; value: string; tone: StatusTone }>;
   }
 > = {
   manager: {
     label: "Manager Review",
-    barTitle: "Manager Inspector · Illustrative Preview",
-    milestone: "Roof Mounting Rails",
-    site: "Site B-02 · Pasadena",
-    coords: "34.1478° N, 118.1445° W",
-    statusOneLabel: "Check Result: Needs Review",
-    statusOneTone: "warning",
-    statusTwoLabel: "Review: Pending Decision",
-    statusTwoTone: "warning",
-    metrics: [
-      { label: "Site Distance", value: "18m / 100m radius", highlight: "verified" },
-      { label: "Exact Duplicate Check", value: "No exact match", highlight: "verified" },
-      { label: "Photo Similarity", value: "Similar angle · Review", highlight: "warning" },
+    contextLabel: "Review Queue · Illustrative Preview",
+    milestone: "Mounting Rail Anchoring",
+    site: "Sector B Commercial Solar",
+    statusLabel: "Pending Manager Decision",
+    statusTone: "warning",
+    signals: [
+      { label: "Location check", value: "Inside 150m site boundary", tone: "verified" },
+      { label: "Photo check", value: "No exact duplicate match", tone: "verified" },
+      { label: "Evidence link", value: "Private, sign-in required", tone: "info" },
     ],
-    footnote:
-      "Automated checks are supporting review signals; final approval or rejection always requires a Manager decision.",
   },
   worker: {
     label: "Worker Capture",
-    barTitle: "Worker Field Flow · Illustrative Preview",
-    milestone: "Inverter & Earthing Tie-In",
-    site: "Site A-01 · Sector Roof",
-    coords: "33.6844° N, 73.0479° E",
-    statusOneLabel: "Location Lock: Inside Site",
-    statusOneTone: "verified",
-    statusTwoLabel: "Camera Ready",
-    statusTwoTone: "info",
-    metrics: [
-      { label: "Location Accuracy", value: "±6.2m reported", highlight: "verified" },
-      { label: "Photo Storage", value: "Private Evidence Vault", highlight: "info" },
-      { label: "Receipt Confirmation", value: "Confirmed server receipt", highlight: "verified" },
+    contextLabel: "Field Flow · Illustrative Preview",
+    milestone: "Mounting Rail Anchoring",
+    site: "Sector B Commercial Solar",
+    statusLabel: "Receipt Confirmed",
+    statusTone: "info",
+    signals: [
+      { label: "Capture mode", value: "Live site camera photo", tone: "verified" },
+      { label: "Site context", value: "Attached to milestone", tone: "verified" },
+      { label: "Next step", value: "Awaiting Manager review", tone: "warning" },
     ],
-    footnote:
-      "Live browser camera capture links photo and site location directly to the assigned milestone.",
   },
   client: {
     label: "Client Portal",
-    barTitle: "Client Portal · Illustrative Preview",
-    milestone: "Array Racking Phase I",
-    site: "Commercial Solar 250kW",
-    coords: "Read-Only Portfolio",
-    statusOneLabel: "Manager Approved",
-    statusOneTone: "verified",
-    statusTwoLabel: "Read-Only Access",
-    statusTwoTone: "verified",
-    metrics: [
-      { label: "Completion Progress", value: "Approved milestones only", highlight: "verified" },
-      { label: "Photo Access", value: "Protected private links", highlight: "info" },
-      { label: "Internal Rejection Logs", value: "Hidden by default", highlight: "verified" },
+    contextLabel: "Read-Only Portal · Illustrative Preview",
+    milestone: "Mounting Rail Anchoring",
+    site: "Sector B Commercial Solar",
+    statusLabel: "Approved for Client",
+    statusTone: "verified",
+    signals: [
+      { label: "Progress rule", value: "Approved milestones only", tone: "verified" },
+      { label: "Photo access", value: "Private viewing link", tone: "info" },
+      { label: "Internal notes", value: "Hidden by default", tone: "verified" },
     ],
-    footnote:
-      "Clients view only manager-approved deliverables; unapproved and rejected attempts remain hidden.",
   },
 };
 
-function pillStyle(tone: "verified" | "warning" | "info") {
+function badgeClasses(tone: StatusTone) {
   if (tone === "verified") {
-    return "bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)] border-[var(--status-verified-border)]";
+    return "border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)]";
   }
   if (tone === "warning") {
-    return "bg-[var(--status-warning-bg)] text-[var(--status-warning-ink)] border-[var(--status-warning-border)]";
+    return "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-ink)]";
   }
-  return "bg-[var(--status-info-bg)] text-[var(--status-info-ink)] border-[var(--status-info-border)]";
+  return "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-ink)]";
 }
+
+function valueClasses(tone: StatusTone) {
+  if (tone === "verified") return "text-verified";
+  if (tone === "warning") return "text-warning";
+  return "text-accent";
+}
+
+const workflowStages = [
+  {
+    step: "01",
+    icon: FolderKanban,
+    title: "Set Up",
+    desc: "Manager creates the project, site and milestones.",
+  },
+  {
+    step: "02",
+    icon: Camera,
+    title: "Capture",
+    desc: "Worker submits milestone photos with site context.",
+  },
+  {
+    step: "03",
+    icon: ClipboardCheck,
+    title: "Review",
+    desc: "Location/photo checks provide signals; Manager makes the decision.",
+  },
+  {
+    step: "04",
+    icon: Eye,
+    title: "Share",
+    desc: "Client views approved progress and evidence.",
+  },
+];
+
+const capabilityItems = [
+  {
+    icon: MapPin,
+    title: "Site-aware photo capture",
+    desc: "Replace scattered chat threads with milestone photos tied directly to each project site and its configured radius.",
+  },
+  {
+    icon: Fingerprint,
+    title: "Exact-duplicate and similar-photo review signals",
+    desc: "Spot reused uploads early with server-computed duplicate checks and visual similarity alerts before sign-off.",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Manager approvals and recorded decisions",
+    desc: "Keep approvals, rejection reasons, and optional weather-related delay records in one clear project audit trail.",
+    supporting: {
+      icon: CloudRain,
+      text: "Supports Open-Meteo rainfall delay records where enabled.",
+    },
+  },
+  {
+    icon: Lock,
+    title: "Private, permission-controlled client visibility",
+    desc: "Give clients a read-only view of approved milestones and photos while keeping pending work and internal notes private.",
+  },
+];
+
+const trustPillars = [
+  {
+    icon: Lock,
+    title: "Private evidence access",
+    desc: "Photos stay in private storage and open only through short-lived authorized links.",
+  },
+  {
+    icon: Users,
+    title: "Project-based permissions",
+    desc: "Manager, Worker, and Client access is verified on the server for every project.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Recorded Manager decisions",
+    desc: "Approvals and rejection reasons remain preserved in an append-only review history.",
+  },
+];
 
 export function LandingPage() {
   const [activeTab, setActiveTab] = React.useState<PreviewTab>("manager");
@@ -117,252 +174,169 @@ export function LandingPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* 1. Hero Section */}
+        {/* 1. Hero — Product-led with one real jobsite photo + compact Illustrative Preview */}
         <section className="border-b border-border bg-surface">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-20">
-            <div className="flex flex-col gap-6 lg:col-span-5 animate-fade-up">
-              <div className="inline-flex items-center gap-2 self-start rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-verified-ink)]">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
+            {/* Copy & CTAs (always first on mobile) */}
+            <div className="flex flex-col gap-5 lg:col-span-5">
+              <p className="inline-flex items-center gap-2 self-start rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-verified-ink)]">
                 <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Construction &amp; Solar Evidence Verification</span>
-              </div>
+                <span>Construction &amp; solar project teams</span>
+              </p>
 
-              <h1 className="font-headline text-3xl leading-tight font-bold tracking-tight text-ink sm:text-5xl sm:leading-[1.12]">
+              <h1 className="font-headline text-3xl leading-[1.15] font-bold tracking-tight text-ink sm:text-5xl sm:leading-[1.08]">
                 Proof of work you can actually audit.
               </h1>
 
-              <p className="max-w-prose text-base leading-relaxed text-ink-secondary sm:text-lg">
-                AuditTrail connects field crews, project managers, and clients
-                through GPS-fenced milestone capture, duplicate image triage,
-                atomic manager sign-off, and weather-aware accountability.
+              <p className="max-w-lg text-base leading-relaxed text-ink-secondary sm:text-lg">
+                Capture site photos against project milestones, review location
+                and photo-check signals, and share only approved progress with
+                clients.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
                 <Link
                   href="/signup"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover"
                 >
                   <span>Get Started</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/#features"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-strong bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
+                  href="/#how-it-works"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-border-strong bg-surface px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
                 >
-                  Explore Features
+                  See How It Works
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 border-t border-border pt-5">
-                <div>
-                  <p className="font-headline text-base font-bold text-ink sm:text-lg">
-                    Location Checks
-                  </p>
-                  <p className="text-xs text-ink-secondary">
-                    Server site radius
-                  </p>
-                </div>
-                <div>
-                  <p className="font-headline text-base font-bold text-ink sm:text-lg">
-                    Reuse Alerts
-                  </p>
-                  <p className="text-xs text-ink-secondary">
-                    Exact &amp; similar photos
-                  </p>
-                </div>
-                <div>
-                  <p className="font-headline text-base font-bold text-ink sm:text-lg">
-                    3 Roles
-                  </p>
-                  <p className="text-xs text-ink-secondary">
-                    Manager, Worker, Client
-                  </p>
-                </div>
-              </div>
+              <ul
+                aria-label="Key workflow benefits"
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs font-semibold text-ink-secondary"
+              >
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <span>Site-aware capture</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <span>Manager-led review</span>
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <span>Approved client updates</span>
+                </li>
+              </ul>
             </div>
 
-            {/* Interactive Product Architecture Preview */}
-            <div id="preview" className="lg:col-span-7 animate-fade-up">
-              <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--shadow-elevated)]">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-navy px-4 py-3 text-on-navy">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-danger" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-warning" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-verified" />
-                    <span className="telemetry ml-1.5 text-[11px] text-on-navy-surface">
-                      {currentPreview.barTitle}
+            {/* Integrated Hero Visual — 1 local photo + 1 compact HTML/CSS preview */}
+            <div id="preview" className="lg:col-span-7">
+              <div className="overflow-hidden rounded-2xl border border-navy-border bg-navy shadow-[var(--shadow-elevated)]">
+                {/* Asset 1: Properly licensed local WebP solar site photo */}
+                <div className="relative aspect-[3/2] w-full overflow-hidden">
+                  <Image
+                    src="/images/hero-solar-site.webp"
+                    alt="Two solar construction professionals in hard hats and high-visibility vests inspecting a commercial photovoltaic array on site"
+                    width={1200}
+                    height={800}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                    className="h-full w-full object-cover object-center"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/20 to-navy/25"
+                  />
+
+                  {/* Subtle animated site boundary marker */}
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-navy/80 px-3 py-1.5 text-xs font-medium text-on-navy backdrop-blur-xs">
+                    <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                      <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#5EEAD4]" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#14B8A6]" />
                     </span>
+                    <span>Sector B Commercial Solar · 150m site boundary</span>
+                  </div>
+                </div>
+
+                {/* Asset 2: Compact, genuine HTML/CSS Illustrative Preview card */}
+                <div className="animate-fade-up border-t border-navy-border bg-surface p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                    <div className="min-w-0">
+                      <p className="telemetry text-[11px] font-medium text-ink-muted">
+                        {currentPreview.contextLabel}
+                      </p>
+                      <p className="mt-0.5 font-headline text-base font-bold text-ink">
+                        {currentPreview.milestone}
+                      </p>
+                    </div>
+
+                    <div
+                      role="tablist"
+                      aria-label="Preview workspace role"
+                      className="flex flex-wrap items-center gap-1 rounded-lg bg-subtle p-1"
+                    >
+                      {(Object.keys(previewModes) as PreviewTab[]).map((tab) => {
+                        const active = activeTab === tab;
+                        return (
+                          <button
+                            key={tab}
+                            id={`preview-tab-${tab}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            aria-controls="preview-tabpanel"
+                            onClick={() => setActiveTab(tab)}
+                            className={cn(
+                              "min-h-[34px] rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                              active
+                                ? "bg-surface text-ink shadow-xs"
+                                : "text-ink-secondary hover:text-ink"
+                            )}
+                          >
+                            {previewModes[tab].label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div
-                    role="tablist"
-                    aria-label="Preview workspace role"
-                    className="flex items-center gap-1 rounded-lg bg-navy-surface p-1"
+                    id="preview-tabpanel"
+                    role="tabpanel"
+                    aria-labelledby={`preview-tab-${activeTab}`}
+                    className="mt-3 space-y-3"
                   >
-                    {(Object.keys(previewModes) as PreviewTab[]).map((tab) => {
-                      const active = activeTab === tab;
-                      return (
-                        <button
-                          key={tab}
-                          id={`preview-tab-${tab}`}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          aria-controls="preview-tabpanel"
-                          onClick={() => setActiveTab(tab)}
-                          className={cn(
-                            "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
-                            active
-                              ? "bg-accent text-white"
-                              : "text-on-navy-surface hover:text-white"
-                          )}
-                        >
-                          {previewModes[tab].label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div
-                  id="preview-tabpanel"
-                  role="tabpanel"
-                  aria-labelledby={`preview-tab-${activeTab}`}
-                  className="grid grid-cols-1 gap-5 bg-canvas p-5 md:grid-cols-12"
-                >
-                  {/* Architectural Vector Solar / Construction Frame Blueprint */}
-                  <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface md:col-span-6">
-                    <div className="relative flex h-52 items-center justify-center bg-navy p-4">
-                      <svg
-                        viewBox="0 0 320 180"
-                        className="h-full w-full"
-                        role="img"
-                        aria-label="Illustrative site geofence and milestone verification schematic"
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                        <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                        <span>{currentPreview.site}</span>
+                      </span>
+                      <span
+                        key={activeTab}
+                        className={cn(
+                          "animate-badge-reveal inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+                          badgeClasses(currentPreview.statusTone)
+                        )}
                       >
-                        <defs>
-                          <pattern
-                            id="grid"
-                            width="20"
-                            height="20"
-                            patternUnits="userSpaceOnUse"
-                          >
-                            <path
-                              d="M 20 0 L 0 0 0 20"
-                              fill="none"
-                              stroke="#1E293B"
-                              strokeWidth="1"
-                            />
-                          </pattern>
-                        </defs>
-                        <rect width="320" height="180" fill="url(#grid)" rx="8" />
-                        <circle
-                          cx="160"
-                          cy="90"
-                          r="68"
-                          fill="rgba(15, 118, 110, 0.14)"
-                          stroke="#0F766E"
-                          strokeWidth="1.5"
-                          strokeDasharray="5 4"
-                        />
-                        <rect
-                          x="96"
-                          y="58"
-                          width="128"
-                          height="64"
-                          rx="4"
-                          fill="#1E293B"
-                          stroke="#64748B"
-                          strokeWidth="1.5"
-                        />
-                        <line x1="96" y1="79" x2="224" y2="79" stroke="#334155" strokeWidth="1" />
-                        <line x1="96" y1="101" x2="224" y2="101" stroke="#334155" strokeWidth="1" />
-                        <line x1="138" y1="58" x2="138" y2="122" stroke="#334155" strokeWidth="1" />
-                        <line x1="181" y1="58" x2="181" y2="122" stroke="#334155" strokeWidth="1" />
-                        <circle cx="168" cy="84" r="6" fill="#0F766E" />
-                        <circle
-                          cx="168"
-                          cy="84"
-                          r="13"
-                          fill="none"
-                          stroke="#5EEAD4"
-                          strokeWidth="1.5"
-                          opacity="0.7"
-                        />
-                      </svg>
-                      <span className="telemetry absolute top-3 left-3 rounded-md bg-navy-surface/90 px-2 py-1 text-[10px] font-semibold text-on-navy border border-navy-border">
-                        SITE BOUNDARY PREVIEW
+                        {currentPreview.statusLabel}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border bg-surface px-3.5 py-2.5">
-                      <span className="telemetry text-[11px] text-ink-secondary">
-                        {currentPreview.coords}
-                      </span>
-                      <span className="text-[11px] font-semibold text-verified">
-                        {currentPreview.site}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Structured Telemetry & Decision Preview */}
-                  <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 md:col-span-6">
-                    <div className="space-y-3">
-                      <div>
-                        <p className="text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
-                          Milestone Deliverable
-                        </p>
-                        <p className="mt-0.5 font-headline text-base font-bold text-ink">
-                          {currentPreview.milestone}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                            pillStyle(currentPreview.statusOneTone)
-                          )}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {currentPreview.signals.map((sig) => (
+                        <div
+                          key={sig.label}
+                          className="rounded-lg border border-border bg-canvas px-3 py-2"
                         >
-                          {currentPreview.statusOneLabel}
-                        </span>
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                            pillStyle(currentPreview.statusTwoTone)
-                          )}
-                        >
-                          {currentPreview.statusTwoLabel}
-                        </span>
-                      </div>
-
-                      <div className="space-y-2 border-t border-border pt-2.5 text-xs">
-                        {currentPreview.metrics.map((row) => (
-                          <div
-                            key={row.label}
-                            className="flex items-center justify-between gap-2"
-                          >
-                            <span className="text-ink-secondary">
-                              {row.label}
-                            </span>
-                            <span
-                              className={cn(
-                                "telemetry font-semibold",
-                                row.highlight === "verified"
-                                  ? "text-verified"
-                                  : row.highlight === "warning"
-                                  ? "text-warning"
-                                  : "text-accent"
-                              )}
-                            >
-                              {row.value}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                          <p className="text-[11px] font-medium text-ink-muted">
+                            {sig.label}
+                          </p>
+                          <p className={cn("mt-0.5 text-xs font-semibold", valueClasses(sig.tone))}>
+                            {sig.value}
+                          </p>
+                        </div>
+                      ))}
                     </div>
-
-                    <p className="border-t border-border pt-2.5 text-[11px] leading-relaxed text-ink-muted">
-                      {currentPreview.footnote}
-                    </p>
                   </div>
                 </div>
               </div>
@@ -370,276 +344,142 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 2. Problem Section */}
-        <section id="problem" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="max-w-2xl space-y-2 mb-10">
+        {/* 2. Four-Stage Workflow */}
+        <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+          <div id="solution" className="sr-only" aria-hidden="true" />
+          <div className="max-w-2xl space-y-2">
             <p className="text-xs font-semibold tracking-wider text-accent uppercase">
-              Why Field Reporting Breaks Down
+              How It Works
             </p>
             <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              Chat threads cannot substitute for verifiable site accountability
+              Four stages from project setup to client visibility
             </h2>
-            <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-              Distributed construction and solar installations routinely lose
-              auditability between mobile crews, project managers, and clients.
-            </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: Eye,
-                title: "Opaque Site Progress",
-                body: "Project owners struggle to separate completed work from unreviewed or pending tasks without structured completion metrics.",
-              },
-              {
-                icon: ShieldAlert,
-                title: "Unverified Photo Evidence",
-                body: "Photos shared informally can originate off-site or reuse older captures without distance or fingerprint checks.",
-              },
-              {
-                icon: AlertTriangle,
-                title: "Delayed Review & Rework",
-                body: "Without a locked review queue and clear rejection reasons, workers wait on approvals or lose track of required recaptures.",
-              },
-              {
-                icon: Copy,
-                title: "Disconnected Communication",
-                body: "Important deadline, weather delay, and resubmission notes get buried across scattered emails and messaging groups.",
-              },
-            ].map((item) => {
-              const Icon = item.icon;
+          <ol className="relative mt-9 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-9 right-10 left-10 hidden h-px bg-border lg:block"
+            />
+            {workflowStages.map((stage) => {
+              const Icon = stage.icon;
               return (
-                <article
-                  key={item.title}
-                  className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
+                <li
+                  key={stage.step}
+                  className="relative flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--status-danger-bg)] text-danger">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="font-headline text-base font-semibold text-ink">
-                    {item.title}
+                  <div className="flex items-center justify-between">
+                    <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-accent">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="telemetry text-xs font-bold text-ink-muted">
+                      Stage {stage.step}
+                    </span>
+                  </div>
+                  <h3 className="font-headline text-base font-bold text-ink">
+                    {stage.title}
                   </h3>
                   <p className="text-sm leading-relaxed text-ink-secondary">
-                    {item.body}
+                    {stage.desc}
                   </p>
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ol>
         </section>
 
-        {/* 3 & 4. Merged How It Works + Core Platform Features */}
-        <section id="how-it-works" className="border-t border-border bg-surface py-16">
-          <div id="solution" className="sr-only" aria-hidden="true" />
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl space-y-2 mb-10">
-              <p className="text-xs font-semibold tracking-wider text-accent uppercase">
-                How It Works
+        {/* 3. Core Capabilities + Compact Accountability Section */}
+        <section id="features" className="border-t border-border bg-surface">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
+                Core Capabilities
               </p>
               <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                One unbroken chain from field capture to client visibility
+                Clear verification workflows without scattered site updates
               </h2>
+              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
+                AuditTrail keeps photos, review signals, rework feedback, and
+                client reporting organized by project milestone.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {[
-                {
-                  step: "01",
-                  icon: FolderKanban,
-                  title: "Manager creates project",
-                  desc: "Configures sites, allowed location boundaries, milestones, and crew assignments.",
-                },
-                {
-                  step: "02",
-                  icon: Smartphone,
-                  title: "Worker submits photo",
-                  desc: "Captures live site photography on mobile with GPS check-in coordinates and notes.",
-                },
-                {
-                  step: "03",
-                  icon: Fingerprint,
-                  title: "System checks signals",
-                  desc: "Checks site distance, exact duplicate photos, and visually similar angles.",
-                },
-                {
-                  step: "04",
-                  icon: CheckCircle2,
-                  title: "Manager reviews queue",
-                  desc: "Inspects private photo evidence and approves or rejects with a required reason.",
-                },
-                {
-                  step: "05",
-                  icon: Eye,
-                  title: "Client tracks progress",
-                  desc: "Views strictly manager-approved completion progress and verified photo galleries.",
-                },
-              ].map((item) => {
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {capabilityItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <article
-                    key={item.step}
-                    className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-canvas p-5 shadow-[var(--shadow-card)]"
+                    key={item.title}
+                    className="flex flex-col gap-3 rounded-xl border border-border bg-canvas p-5"
                   >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-info-bg)] text-accent">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                        <span className="telemetry text-xs font-bold text-ink-muted">
-                          STEP {item.step}
-                        </span>
-                      </div>
-                      <h3 className="font-headline text-sm font-bold text-ink">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs leading-relaxed text-ink-secondary">
-                        {item.desc}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* 5. Solution & Capabilities Section (6 Focused Cards) */}
-        <section id="features" className="border-y border-border bg-canvas">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <div className="max-w-2xl space-y-2 mb-10">
-              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                Solution &amp; Capabilities
-              </p>
-              <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Automated verification signals paired with human manager review
-              </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-                Every upload runs server-verified location, live camera, and
-                duplicate photo checks before reaching a locked Manager queue.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: MapPin,
-                  title: "Site Location Checks",
-                  desc: "Verifies worker check-in coordinates on the server against each site's configured boundary radius and accuracy rules.",
-                },
-                {
-                  icon: Camera,
-                  title: "Live Camera Capture",
-                  desc: "Captures fresh photos directly from the field browser camera into private storage without public links.",
-                },
-                {
-                  icon: Fingerprint,
-                  title: "Duplicate & Similar Photo Alerts",
-                  desc: "Catches exact duplicate uploads automatically and flags visually similar angles for human manager inspection.",
-                },
-                {
-                  icon: ClipboardCheck,
-                  title: "Locked Manager Sign-Off",
-                  desc: "Prevents conflicting simultaneous approvals, logs audit history, and sends clear rejection instructions for recaptures.",
-                },
-                {
-                  icon: CloudRain,
-                  title: "Weather Delay Tracking",
-                  desc: "Accounts for local daily rainfall delays using Open-Meteo records with safe manual review during recent archive delays.",
-                },
-                {
-                  icon: Users,
-                  title: "Role-Based Client Portal",
-                  desc: "Separate Manager, Worker, and read-only Client views reveal only manager-approved progress and verified photos.",
-                },
-              ].map((feat) => {
-                const Icon = feat.icon;
-                return (
-                  <article
-                    key={feat.title}
-                    className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)]"
-                  >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-canvas text-accent">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-accent">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <h3 className="font-headline text-sm font-bold text-ink">
-                      {feat.title}
+                    <h3 className="font-headline text-base font-bold text-ink">
+                      {item.title}
                     </h3>
-                    <p className="text-xs leading-relaxed text-ink-secondary">
-                      {feat.desc}
+                    <p className="text-sm leading-relaxed text-ink-secondary">
+                      {item.desc}
                     </p>
+                    {item.supporting && (
+                      <p className="mt-auto inline-flex items-center gap-1.5 pt-1 text-xs font-medium text-ink-muted">
+                        <item.supporting.icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                        <span>{item.supporting.text}</span>
+                      </p>
+                    )}
                   </article>
                 );
               })}
             </div>
-          </div>
-        </section>
 
-        {/* 6. Security & Trust Section */}
-        <section id="security" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8">
-            <div className="max-w-2xl space-y-2 mb-8">
-              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                Accountability &amp; Privacy
+            {/* Compact Trust & Accountability Band */}
+            <div
+              id="security"
+              className="mt-10 rounded-2xl border border-border bg-canvas p-6 sm:p-8"
+            >
+              <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+                <div className="space-y-2 lg:col-span-5">
+                  <p className="text-xs font-semibold tracking-wider text-verified uppercase">
+                    Trust &amp; Accountability
+                  </p>
+                  <h2 className="font-headline text-xl font-bold tracking-tight text-ink sm:text-2xl">
+                    Evidence with context. Decisions with accountability.
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
+                  {trustPillars.map((pillar) => {
+                    const Icon = pillar.icon;
+                    return (
+                      <div key={pillar.title} className="space-y-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
+                          <Icon className="h-4 w-4 text-verified" aria-hidden="true" />
+                          <span>{pillar.title}</span>
+                        </span>
+                        <p className="text-xs leading-relaxed text-ink-secondary">
+                          {pillar.desc}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <p className="mt-6 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
+                Automated location and photo checks support review. They do not
+                independently prove that work was completed or that a person was
+                present. Final decisions remain with the Manager.
               </p>
-              <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Designed around least privilege and tamper-resistant logs
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  icon: Lock,
-                  title: "Private Photo Storage",
-                  detail:
-                    "Field photographs stay in private storage and open only through time-limited authorized links.",
-                },
-                {
-                  icon: Users,
-                  title: "Project-Scoped Permissions",
-                  detail:
-                    "Every page and action verifies project membership and role permissions strictly on the server.",
-                },
-                {
-                  icon: Database,
-                  title: "Immutable Audit History",
-                  detail:
-                    "Status decisions, rejection reasons, and weather delay adjustments are preserved in append-only logs.",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: "Server-Verified Checks",
-                  detail:
-                    "Location distances, photo reuse signals, and delay calculations run on the server—never trusted from the browser.",
-                },
-              ].map((sec) => {
-                const Icon = sec.icon;
-                return (
-                  <div
-                    key={sec.title}
-                    className="space-y-2 rounded-xl border border-border bg-canvas p-4"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--status-verified-bg)] text-verified">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <h3 className="text-sm font-bold text-ink">{sec.title}</h3>
-                    <p className="text-xs leading-relaxed text-ink-secondary">
-                      {sec.detail}
-                    </p>
-                  </div>
-                );
-              })}
             </div>
           </div>
         </section>
 
-        {/* 7. Final CTA Section */}
+        {/* 4. Final CTA */}
         <section className="bg-navy text-on-navy">
-          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8 lg:py-14">
             <div className="max-w-xl space-y-2">
               <h2 className="font-headline text-2xl font-bold tracking-tight text-on-navy sm:text-3xl">
-                Bring verifiable accountability to every construction milestone.
+                Bring clear accountability to every project.
               </h2>
               <p className="text-sm leading-relaxed text-on-navy-surface sm:text-base">
                 Create an account to set up a project workspace or sign in to
@@ -647,17 +487,17 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center shrink-0">
               <Link
                 href="/signup"
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-surface px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
               >
-                <span>Create Account</span>
+                <span>Get Started</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-navy-border bg-navy-surface px-5 py-2.5 text-sm font-semibold text-on-navy transition-colors hover:bg-navy"
+                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-navy-border bg-navy-surface px-6 py-3 text-sm font-semibold text-on-navy transition-colors hover:bg-navy"
               >
                 Sign In
               </Link>
@@ -666,7 +506,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* 8. Footer */}
+      {/* 5. Footer */}
       <PublicFooter />
     </div>
   );
