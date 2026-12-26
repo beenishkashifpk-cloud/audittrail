@@ -73,6 +73,8 @@ describe("Public SaaS Landing Page Redesign — Structure, Assets, Copy & Honest
       "aria-labelledby={`preview-tab-${activeTab}`}"
     );
     expect(landingSource).toContain("Illustrative Preview");
+    expect(landingSource).toContain("grid-cols-3");
+    expect(landingSource).toContain("Manager decision log");
     expect(landingSource).toContain(
       "Automated location and photo checks support review. They do not"
     );
@@ -97,6 +99,18 @@ describe("Public SaaS Landing Page Redesign — Structure, Assets, Copy & Honest
     expect(landingSource).toContain("priority");
     expect(globalsCssSource).toContain("prefers-reduced-motion: reduce");
     expect(globalsCssSource).toContain(".animate-badge-reveal");
+
+    const badgeKeyframes = globalsCssSource.match(
+      /@keyframes\s+badge-reveal\s*\{[\s\S]*?\n\}/
+    )?.[0];
+    expect(badgeKeyframes).toBeDefined();
+    expect(badgeKeyframes).not.toMatch(/opacity:\s*0\s*;/);
+
+    const badgeRule = globalsCssSource.match(
+      /\.animate-badge-reveal\s*\{[^}]*\}/
+    )?.[0];
+    expect(badgeRule).toBeDefined();
+    expect(badgeRule).not.toContain("120ms");
   });
 
   it("removes academic/student branding and Pasadena coordinates with zero fake claims or secrets", () => {

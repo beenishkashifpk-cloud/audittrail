@@ -160,7 +160,7 @@ const trustPillars = [
   },
   {
     icon: ShieldCheck,
-    title: "Recorded Manager decisions",
+    title: "Manager decision log",
     desc: "Approvals and rejection reasons remain preserved in an append-only review history.",
   },
 ];
@@ -260,7 +260,7 @@ export function LandingPage() {
 
                 {/* Asset 2: Compact, genuine HTML/CSS Illustrative Preview card */}
                 <div className="animate-fade-up border-t border-navy-border bg-surface p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                  <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="telemetry text-[11px] font-medium text-ink-muted">
                         {currentPreview.contextLabel}
@@ -273,7 +273,7 @@ export function LandingPage() {
                     <div
                       role="tablist"
                       aria-label="Preview workspace role"
-                      className="flex flex-wrap items-center gap-1 rounded-lg bg-subtle p-1"
+                      className="grid w-full grid-cols-3 gap-1 rounded-lg bg-subtle p-1 sm:inline-flex sm:w-auto sm:items-center"
                     >
                       {(Object.keys(previewModes) as PreviewTab[]).map((tab) => {
                         const active = activeTab === tab;
@@ -287,9 +287,9 @@ export function LandingPage() {
                             aria-controls="preview-tabpanel"
                             onClick={() => setActiveTab(tab)}
                             className={cn(
-                              "min-h-[34px] rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                              "flex min-h-[44px] items-center justify-center rounded-md px-1 py-1.5 text-center text-[11px] leading-tight font-semibold transition-colors cursor-pointer sm:min-h-[36px] sm:px-2.5 sm:py-1.5 sm:text-xs sm:whitespace-nowrap",
                               active
-                                ? "bg-surface text-ink shadow-xs"
+                                ? "bg-surface text-ink shadow-xs ring-1 ring-border/80"
                                 : "text-ink-secondary hover:text-ink"
                             )}
                           >
@@ -372,14 +372,14 @@ export function LandingPage() {
                     <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-accent">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className="telemetry text-xs font-bold text-ink-muted">
+                    <span className="telemetry text-xs font-bold text-ink-secondary">
                       Stage {stage.step}
                     </span>
                   </div>
                   <h3 className="font-headline text-base font-bold text-ink">
                     {stage.title}
                   </h3>
-                  <p className="text-sm leading-relaxed text-ink-secondary">
+                  <p className="text-[15px] leading-6 text-ink-secondary">
                     {stage.desc}
                   </p>
                 </li>
@@ -418,11 +418,11 @@ export function LandingPage() {
                     <h3 className="font-headline text-base font-bold text-ink">
                       {item.title}
                     </h3>
-                    <p className="text-sm leading-relaxed text-ink-secondary">
+                    <p className="text-[15px] leading-6 text-ink-secondary">
                       {item.desc}
                     </p>
                     {item.supporting && (
-                      <p className="mt-auto inline-flex items-center gap-1.5 pt-1 text-xs font-medium text-ink-muted">
+                      <p className="mt-auto inline-flex items-center gap-1.5 pt-1 text-[13px] leading-5 font-medium text-ink-secondary">
                         <item.supporting.icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                         <span>{item.supporting.text}</span>
                       </p>
@@ -438,7 +438,7 @@ export function LandingPage() {
               className="mt-10 rounded-2xl border border-border bg-canvas p-6 sm:p-8"
             >
               <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
-                <div className="space-y-2 lg:col-span-5">
+                <div className="space-y-2 lg:col-span-4">
                   <p className="text-xs font-semibold tracking-wider text-verified uppercase">
                     Trust &amp; Accountability
                   </p>
@@ -447,16 +447,16 @@ export function LandingPage() {
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-7">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 lg:col-span-8">
                   {trustPillars.map((pillar) => {
                     const Icon = pillar.icon;
                     return (
                       <div key={pillar.title} className="space-y-1.5">
                         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
-                          <Icon className="h-4 w-4 text-verified" aria-hidden="true" />
+                          <Icon className="h-4 w-4 shrink-0 text-verified" aria-hidden="true" />
                           <span>{pillar.title}</span>
                         </span>
-                        <p className="text-xs leading-relaxed text-ink-secondary">
+                        <p className="text-sm leading-relaxed text-ink-secondary">
                           {pillar.desc}
                         </p>
                       </div>
@@ -465,7 +465,7 @@ export function LandingPage() {
                 </div>
               </div>
 
-              <p className="mt-6 border-t border-border pt-4 text-xs leading-relaxed text-ink-muted">
+              <p className="mt-6 border-t border-border pt-4 text-xs leading-relaxed text-ink-secondary">
                 Automated location and photo checks support review. They do not
                 independently prove that work was completed or that a person was
                 present. Final decisions remain with the Manager.
