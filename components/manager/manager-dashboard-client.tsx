@@ -25,23 +25,11 @@ import {
   SystemVerificationPill,
 } from "@/components/ui";
 import { CreateProjectModal } from "./create-project-modal";
+import { isMilestoneStatus, pluralize } from "@/lib/domain/manager-labels";
 import type {
   MilestoneStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
-
-function pluralize(count: number, singular: string, plural = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : plural}`;
-}
-
-function isMilestoneStatus(status: string): status is MilestoneStatus {
-  return (
-    status === "pending" ||
-    status === "submitted" ||
-    status === "approved" ||
-    status === "rejected"
-  );
-}
 
 export interface DashboardProjectItem {
   id: string;
@@ -156,7 +144,7 @@ export function ManagerDashboardClient({
     >
       <div className="flex flex-col gap-6">
         {loadError && (
-          <Alert tone="danger" title="Dashboard Data Incomplete">
+          <Alert tone="danger" title="Some Information Couldn't Load">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
                 Some project records could not be loaded right now. Try
@@ -175,43 +163,79 @@ export function ManagerDashboardClient({
           </Alert>
         )}
 
-        {/* KPI Row — aligned single-line labels and exact pluralization */}
+        {/* Calm intro & quick navigation */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-secondary">
+            Here is what needs your attention across your projects.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Link
+              href="/manager/reviews"
+              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
+            >
+              Review Queue
+              {metrics.pendingReviews > 0 ? ` (${metrics.pendingReviews})` : ""}
+            </Link>
+            <Link
+              href="/manager/projects"
+              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
+            >
+              Projects
+            </Link>
+            <Link
+              href="/manager/penalties"
+              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
+            >
+              Delays &amp; Weather
+            </Link>
+          </div>
+        </div>
+
+        {/* KPI Row — clickable summary cards with aligned baselines */}
         <section
-          aria-label="Key verification metrics"
+          aria-label="Key project metrics"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
-          <MetricCard
-            label="Pending Reviews"
-            value={metrics.pendingReviews}
-            subtext="Awaiting decision"
-            tone="warning"
-            icon={<Clock className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Check Failures"
-            value={metrics.verificationFailures}
-            subtext="Boundary or exact duplicate"
-            tone="danger"
-            icon={<ShieldAlert className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Similar Photos"
-            value={metrics.similarityFlags}
-            subtext="Flagged for review"
-            tone="warning"
-            icon={<AlertTriangle className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Approved"
-            value={metrics.approvedEvidence}
-            subtext={`${pluralize(metrics.activeProjects, "active project")} · ${pluralize(metrics.totalSites, "site")}`}
-            tone="verified"
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
+          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+            <MetricCard
+              label="Pending Reviews"
+              value={metrics.pendingReviews}
+              subtext="Awaiting your decision"
+              tone="warning"
+              icon={<Clock className="h-4 w-4" />}
+              className="flex h-full flex-col justify-between border-slate-200/90"
+            />
+          </Link>
+          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+            <MetricCard
+              label="Flagged Checks"
+              value={metrics.verificationFailures}
+              subtext="Location or duplicate issues"
+              tone="danger"
+              icon={<ShieldAlert className="h-4 w-4" />}
+              className="flex h-full flex-col justify-between border-slate-200/90"
+            />
+          </Link>
+          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+            <MetricCard
+              label="Similar Photos"
+              value={metrics.similarityFlags}
+              subtext="Look closely before approving"
+              tone="warning"
+              icon={<AlertTriangle className="h-4 w-4" />}
+              className="flex h-full flex-col justify-between border-slate-200/90"
+            />
+          </Link>
+          <Link href="/manager/projects" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+            <MetricCard
+              label="Approved"
+              value={metrics.approvedEvidence}
+              subtext={`${pluralize(metrics.activeProjects, "active project")} · ${pluralize(metrics.totalSites, "site")}`}
+              tone="verified"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              className="flex h-full flex-col justify-between border-slate-200/90"
+            />
+          </Link>
         </section>
 
         {/* Project Completion + Upcoming Deadlines */}
@@ -382,12 +406,13 @@ export function ManagerDashboardClient({
                 </Link>
               </div>
               <p className="text-xs text-ink-secondary">
-                Checks assist review. Final decisions are recorded separately.
+                Location and photo checks help review. Final decisions are
+                recorded separately.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex min-w-0 flex-1 items-center sm:flex-none">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+              <div className="relative col-span-2 flex items-center sm:w-52">
                 <Search
                   className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
                   aria-hidden="true"
@@ -398,14 +423,14 @@ export function ManagerDashboardClient({
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search submissions..."
                   aria-label="Search evidence queue"
-                  className="h-9 w-full min-w-[190px] rounded-lg border border-slate-200 bg-surface pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none sm:w-52"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-surface pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 />
               </div>
               <select
                 value={verFilter}
                 onChange={(e) => setVerFilter(e.target.value)}
                 aria-label="Filter by automated check status"
-                className="h-9 rounded-lg border border-slate-200 bg-surface px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                className="h-9 w-full min-w-0 truncate rounded-lg border border-slate-200 bg-surface px-2.5 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none sm:w-auto sm:px-3"
               >
                 <option value="all">All Check Results</option>
                 <option value="passed">Passed</option>
@@ -416,7 +441,7 @@ export function ManagerDashboardClient({
                 value={revFilter}
                 onChange={(e) => setRevFilter(e.target.value)}
                 aria-label="Filter by manager review status"
-                className="h-9 rounded-lg border border-slate-200 bg-surface px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                className="h-9 w-full min-w-0 truncate rounded-lg border border-slate-200 bg-surface px-2.5 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none sm:w-auto sm:px-3"
               >
                 <option value="all">All Review Statuses</option>
                 <option value="submitted">Pending Review</option>
@@ -431,7 +456,7 @@ export function ManagerDashboardClient({
                     setVerFilter("all");
                     setRevFilter("all");
                   }}
-                  className="h-9 rounded-lg px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-subtle cursor-pointer"
+                  className="col-span-2 h-9 justify-self-start rounded-lg px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-subtle cursor-pointer"
                 >
                   Clear filters
                 </button>
@@ -533,7 +558,7 @@ export function ManagerDashboardClient({
         {/* Recent Status History */}
         <section className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
           <h2 className="font-headline text-lg font-semibold text-ink">
-            Recent Audit Activity
+            Recent Project Activity
           </h2>
           {recentActivity.length === 0 ? (
             <p className="mt-2 text-sm text-ink-secondary">

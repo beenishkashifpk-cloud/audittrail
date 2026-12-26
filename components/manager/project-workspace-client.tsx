@@ -9,6 +9,7 @@ import {
   Flag,
   MapPin,
   Plus,
+  RefreshCw,
   ShieldAlert,
   UserPlus,
   Users,
@@ -30,6 +31,11 @@ import {
   getMissingPenaltyRuleFields,
 } from "@/lib/domain/state-machine";
 import { APPROVED_CHUNK6_BASELINE_RULES } from "@/lib/domain/penalties";
+import {
+  formatProjectRoleLabel,
+  formatProjectStatusLabel,
+  pluralize,
+} from "@/lib/domain/manager-labels";
 import type {
   Milestone,
   Project,
@@ -57,13 +63,19 @@ export interface ProjectWorkspaceClientProps {
   userEmail: string;
   currentUserId: string;
   authorizedRoles: string[];
+  pendingReviewCount?: number;
   project: Project;
   policy: ProjectPolicy | null;
   sites: Site[];
   milestones: Milestone[];
   members: ProjectMemberRow[];
   assignments: AssignmentRow[];
+  loadError?: boolean;
 }
+
+const subscribeNow = () => () => {};
+const getClientMinuteMs = () => Math.floor(Date.now() / 60_000) * 60_000;
+const getServerMinuteMs = () => null;
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -80,18 +92,27 @@ export function ProjectWorkspaceClient({
   userEmail,
   currentUserId,
   authorizedRoles,
+  pendingReviewCount = 0,
   project,
   policy,
   sites,
   milestones,
   members,
   assignments,
+  loadError = false,
 }: ProjectWorkspaceClientProps) {
   const router = useRouter();
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger";
     message: string;
   } | null>(null);
+
+  // Client-only snapshot so overdue pills never cause hydration mismatches
+  const nowMs = React.useSyncExternalStore(
+    subscribeNow,
+    getClientMinuteMs,
+    getServerMinuteMs
+  );
 
   // Site form state (create or edit)
   const [editingSiteId, setEditingSiteId] = React.useState<string | null>(null);
@@ -102,6 +123,7 @@ export function ProjectWorkspaceClient({
   const [siteRadius, setSiteRadius] = React.useState("");
   const [siteTimezone, setSiteTimezone] = React.useState("Asia/Karachi");
   const [siteSaving, setSiteSaving] = React.useState(false);
+  const [siteError, setSiteError] = React.useState<string | null>(null);
 
   // Milestone modal state
   const [milestoneOpen, setMilestoneOpen] = React.useState(false);
@@ -110,12 +132,14 @@ export function ProjectWorkspaceClient({
   const [mDescription, setMDescription] = React.useState("");
   const [mDueAt, setMDueAt] = React.useState("");
   const [mSaving, setMSaving] = React.useState(false);
+  const [milestoneError, setMilestoneError] = React.useState<string | null>(null);
 
   // Add Member form state
   const [memberEmail, setMemberEmail] = React.useState("");
   const [memberRole, setMemberRole] = React.useState<ProjectRole>("worker");
   const [memberSaving, setMemberSaving] = React.useState(false);
   const [removingMember, setRemovingMember] = React.useState<ProjectMemberRow | null>(null);
+  const [removeError, setRemoveError] = React.useState<string | null>(null);
 
   // Policy saving state
   const [policySaving, setPolicySaving] = React.useState(false);
@@ -129,7 +153,7 @@ export function ProjectWorkspaceClient({
       : ""
   );
 
-  // Weather & Penalty policy configuration state (project-editable)
+  // Delay & weather settings state (project-editable)
   const [penaltyCurrencyInput, setPenaltyCurrencyInput] = React.useState(
     policy?.penalty_currency ?? ""
   );
@@ -172,6 +196,11 @@ export function ProjectWorkspaceClient({
   const workers = members.filter((m) => m.role === "worker");
   const siteNameById = new Map(sites.map((s) => [s.id, s.name]));
   const missingPenaltyFields = policy ? getMissingPenaltyRuleFields(policy) : [];
+  const approvedCount = milestones.filter((m) => m.status === "approved").length;
+  const completionPct =
+    milestones.length > 0
+      ? Math.round((approvedCount / milestones.length) * 100)
+      : 0;
 
   const resetSiteForm = () => {
     setEditingSiteId(null);
@@ -181,6 +210,7 @@ export function ProjectWorkspaceClient({
     setSiteLon("");
     setSiteRadius("");
     setSiteTimezone("Asia/Karachi");
+    setSiteError(null);
   };
 
   const startEditSite = (site: Site) => {
@@ -191,27 +221,25 @@ export function ProjectWorkspaceClient({
     setSiteLon(String(site.longitude));
     setSiteRadius(String(site.radius_meters));
     setSiteTimezone(site.timezone);
+    setSiteError(null);
     setFeedback(null);
   };
 
   const handleUseBrowserGps = () => {
     if (!navigator.geolocation) {
-      setFeedback({
-        tone: "danger",
-        message: "Browser geolocation is not available on this device.",
-      });
+      setSiteError("Location access is not available on this device.");
       return;
     }
+    setSiteError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setSiteLat(pos.coords.latitude.toFixed(6));
         setSiteLon(pos.coords.longitude.toFixed(6));
       },
-      (err) => {
-        setFeedback({
-          tone: "danger",
-          message: `Unable to read browser location: ${err.message}`,
-        });
+      () => {
+        setSiteError(
+          "Could not get your current location. Enter latitude and longitude manually instead."
+        );
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -219,7 +247,14 @@ export function ProjectWorkspaceClient({
 
   async function handleSaveSite(e: React.FormEvent) {
     e.preventDefault();
+    if (siteSaving) return;
     setFeedback(null);
+    setSiteError(null);
+
+    if (siteName.trim().length < 2) {
+      setSiteError("Site name must be at least 2 characters.");
+      return;
+    }
 
     const latitude = Number(siteLat);
     const longitude = Number(siteLon);
@@ -227,15 +262,18 @@ export function ProjectWorkspaceClient({
 
     if (
       !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
       !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180 ||
       !Number.isFinite(radiusMeters) ||
-      radiusMeters <= 0
+      radiusMeters <= 0 ||
+      radiusMeters > 50000
     ) {
-      setFeedback({
-        tone: "danger",
-        message:
-          "Enter valid numeric latitude, longitude, and an explicit positive geofence radius in meters.",
-      });
+      setSiteError(
+        "Enter valid latitude (-90 to 90), longitude (-180 to 180), and allowed distance between 1 and 50,000 meters."
+      );
       return;
     }
 
@@ -258,23 +296,22 @@ export function ProjectWorkspaceClient({
           timezone: siteTimezone,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setFeedback({
-          tone: "danger",
-          message: json?.message ?? "Failed to save site coordinates.",
-        });
+        setSiteError(json?.message ?? "Could not save this site. Please try again.");
         return;
       }
 
       setFeedback({
         tone: "success",
         message: editingSiteId
-          ? "Site coordinates updated and coordinate change logged."
-          : "Site geofence saved.",
+          ? "Site details updated and saved to project history."
+          : "New site added to this project.",
       });
       resetSiteForm();
       router.refresh();
+    } catch {
+      setSiteError("Network error while saving site. Please try again.");
     } finally {
       setSiteSaving(false);
     }
@@ -282,16 +319,20 @@ export function ProjectWorkspaceClient({
 
   async function handleCreateMilestone(e: React.FormEvent) {
     e.preventDefault();
+    if (mSaving) return;
     setFeedback(null);
+    setMilestoneError(null);
+
     if (!mSiteId) {
-      setFeedback({
-        tone: "danger",
-        message: "Create at least one site before adding a milestone.",
-      });
+      setMilestoneError("Add at least one site before creating a milestone.");
+      return;
+    }
+    if (mTitle.trim().length < 2) {
+      setMilestoneError("Milestone title must be at least 2 characters.");
       return;
     }
     if (!mDueAt) {
-      setFeedback({ tone: "danger", message: "Select a due date and time." });
+      setMilestoneError("Choose a due date and time.");
       return;
     }
 
@@ -308,20 +349,22 @@ export function ProjectWorkspaceClient({
           dueAt: dueIso,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setFeedback({
-          tone: "danger",
-          message: json?.message ?? "Failed to create milestone.",
-        });
+        setMilestoneError(
+          json?.message ?? "Could not create milestone. Please try again."
+        );
         return;
       }
       setMTitle("");
       setMDescription("");
       setMDueAt("");
+      setMilestoneError(null);
       setMilestoneOpen(false);
-      setFeedback({ tone: "success", message: "Milestone created." });
+      setFeedback({ tone: "success", message: "Milestone added." });
       router.refresh();
+    } catch {
+      setMilestoneError("Network error while creating milestone. Please try again.");
     } finally {
       setMSaving(false);
     }
@@ -329,6 +372,7 @@ export function ProjectWorkspaceClient({
 
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
+    if (memberSaving) return;
     setFeedback(null);
     setMemberSaving(true);
     try {
@@ -340,28 +384,35 @@ export function ProjectWorkspaceClient({
           role: memberRole,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          message: json?.message ?? "Failed to add project member.",
+          message:
+            json?.message ?? "Could not add team member. Confirm they have an account first.",
         });
         return;
       }
       setMemberEmail("");
       setFeedback({
         tone: "success",
-        message: `Added ${json.data?.profile?.full_name ?? memberEmail} as ${memberRole}.`,
+        message: `Added ${json.data?.profile?.full_name ?? memberEmail} as ${formatProjectRoleLabel(memberRole)}.`,
       });
       router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while adding team member. Please try again.",
+      });
     } finally {
       setMemberSaving(false);
     }
   }
 
   async function handleRemoveMemberConfirm() {
-    if (!removingMember) return;
+    if (!removingMember || memberSaving) return;
     setMemberSaving(true);
+    setRemoveError(null);
     try {
       const res = await fetch(
         `/api/projects/${project.id}/members?userId=${encodeURIComponent(
@@ -369,17 +420,19 @@ export function ProjectWorkspaceClient({
         )}`,
         { method: "DELETE" }
       );
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setFeedback({
-          tone: "danger",
-          message: json?.message ?? "Failed to remove member.",
-        });
+        setRemoveError(
+          json?.message ?? "Could not remove this team member. Please try again."
+        );
         return;
       }
       setRemovingMember(null);
-      setFeedback({ tone: "success", message: "Project member removed." });
+      setRemoveError(null);
+      setFeedback({ tone: "success", message: "Team member removed." });
       router.refresh();
+    } catch {
+      setRemoveError("Network error while removing team member. Please try again.");
     } finally {
       setMemberSaving(false);
     }
@@ -388,44 +441,58 @@ export function ProjectWorkspaceClient({
   async function handleAssignWorker(milestoneId: string, workerId: string) {
     if (!workerId) return;
     setFeedback(null);
-    const res = await fetch(
-      `/api/projects/${project.id}/milestones/${milestoneId}/assignments`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerId }),
+    try {
+      const res = await fetch(
+        `/api/projects/${project.id}/milestones/${milestoneId}/assignments`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ workerId }),
+        }
+      );
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setFeedback({
+          tone: "danger",
+          message: json?.message ?? "Could not assign worker. Please try again.",
+        });
+        return;
       }
-    );
-    const json = await res.json();
-    if (!res.ok || !json?.ok) {
+      setFeedback({ tone: "success", message: "Worker assigned to milestone." });
+      router.refresh();
+    } catch {
       setFeedback({
         tone: "danger",
-        message: json?.message ?? "Failed to assign worker.",
+        message: "Network error while assigning worker. Please try again.",
       });
-      return;
     }
-    setFeedback({ tone: "success", message: "Worker assigned to milestone." });
-    router.refresh();
   }
 
   async function handleRevokeWorker(milestoneId: string, workerId: string) {
     setFeedback(null);
-    const res = await fetch(
-      `/api/projects/${project.id}/milestones/${milestoneId}/assignments?workerId=${encodeURIComponent(
-        workerId
-      )}`,
-      { method: "DELETE" }
-    );
-    const json = await res.json();
-    if (!res.ok || !json?.ok) {
+    try {
+      const res = await fetch(
+        `/api/projects/${project.id}/milestones/${milestoneId}/assignments?workerId=${encodeURIComponent(
+          workerId
+        )}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setFeedback({
+          tone: "danger",
+          message: json?.message ?? "Could not remove worker assignment.",
+        });
+        return;
+      }
+      setFeedback({ tone: "success", message: "Worker unassigned from milestone." });
+      router.refresh();
+    } catch {
       setFeedback({
         tone: "danger",
-        message: json?.message ?? "Failed to revoke assignment.",
+        message: "Network error while removing worker assignment.",
       });
-      return;
     }
-    setFeedback({ tone: "success", message: "Worker assignment revoked." });
-    router.refresh();
   }
 
   async function handleTogglePolicyField(
@@ -437,6 +504,7 @@ export function ProjectWorkspaceClient({
       | "penalty_enforcement_enabled",
     nextValue: boolean
   ) {
+    if (policySaving) return;
     setFeedback(null);
     setPolicySaving(true);
     try {
@@ -445,16 +513,22 @@ export function ProjectWorkspaceClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [field]: nextValue }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          message: json?.message ?? "Policy update blocked.",
+          message:
+            json?.message ?? "Could not update this setting right now.",
         });
         return;
       }
-      setFeedback({ tone: "success", message: "Project policy updated." });
+      setFeedback({ tone: "success", message: "Project setting saved." });
       router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving setting. Please try again.",
+      });
     } finally {
       setPolicySaving(false);
     }
@@ -462,6 +536,7 @@ export function ProjectWorkspaceClient({
 
   async function handleSaveDuplicatePolicy(e: React.FormEvent) {
     e.preventDefault();
+    if (policySaving) return;
     setFeedback(null);
     const trimmed = phashThresholdInput.trim();
     const parsedThreshold = trimmed === "" ? null : Number(trimmed);
@@ -474,7 +549,7 @@ export function ProjectWorkspaceClient({
       setFeedback({
         tone: "danger",
         message:
-          "Similar photo threshold must be left blank or be a whole number from 0 to 64.",
+          "Similarity sensitivity must be left blank or set to a whole number between 0 and 64.",
       });
       return;
     }
@@ -489,19 +564,24 @@ export function ProjectWorkspaceClient({
           phash_hamming_threshold: parsedThreshold,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          message: json?.message ?? "Failed to update duplicate detection settings.",
+          message: json?.message ?? "Could not save photo check settings.",
         });
         return;
       }
       setFeedback({
         tone: "success",
-        message: "Duplicate and similar-photo policy saved.",
+        message: "Photo reuse settings saved.",
       });
       router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving photo check settings.",
+      });
     } finally {
       setPolicySaving(false);
     }
@@ -520,6 +600,7 @@ export function ProjectWorkspaceClient({
 
   async function handleSaveWeatherPenaltyRules(e: React.FormEvent) {
     e.preventDefault();
+    if (policySaving) return;
     setFeedback(null);
 
     const parsedRate =
@@ -541,7 +622,8 @@ export function ProjectWorkspaceClient({
     ) {
       setFeedback({
         tone: "danger",
-        message: "Enter valid non-negative numbers for rate, cap, rainfall threshold, and grace hours.",
+        message:
+          "Enter valid non-negative numbers for daily rate, maximum cap, rainfall threshold, and grace hours.",
       });
       return;
     }
@@ -563,20 +645,25 @@ export function ProjectWorkspaceClient({
           grace_period_hours: parsedGrace,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          message: json?.message ?? "Failed to update weather & penalty rules.",
+          message: json?.message ?? "Could not save delay and weather rules.",
         });
         return;
       }
       setFeedback({
         tone: "success",
         message:
-          "Weather & penalty rule configuration saved. Use the toggle above if you want to enable enforcement.",
+          "Delay and weather settings saved. Use the button above when you are ready to turn enforcement on.",
       });
       router.refresh();
+    } catch {
+      setFeedback({
+        tone: "danger",
+        message: "Network error while saving delay and weather settings.",
+      });
     } finally {
       setPolicySaving(false);
     }
@@ -588,84 +675,183 @@ export function ProjectWorkspaceClient({
       userName={userName}
       userEmail={userEmail}
       authorizedRoles={authorizedRoles}
+      pendingReviewCount={pendingReviewCount}
       headerAction={
         <Button
           size="sm"
+          className="min-h-[40px]"
           disabled={sites.length === 0}
           onClick={() => {
             setMSiteId(sites[0]?.id ?? "");
+            setMilestoneError(null);
             setMilestoneOpen(true);
           }}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New Milestone
+          <span className="hidden sm:inline">New Milestone</span>
+          <span className="sm:hidden">Milestone</span>
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/manager/projects"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to All Projects
-          </Link>
-          <div className="flex items-center gap-2">
-            {project.code && (
-              <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs text-ink-secondary">
-                {project.code}
+        {loadError && (
+          <Alert tone="danger" title="Some Information Couldn't Load">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Some project details could not be loaded right now. Try
+                refreshing in a moment.
               </span>
-            )}
-            <Badge tone={project.status === "active" ? "verified" : "neutral"}>
-              {project.status}
-            </Badge>
-          </div>
-        </div>
-
-        {feedback && (
-          <Alert tone={feedback.tone}>{feedback.message}</Alert>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => router.refresh()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Refresh
+              </Button>
+            </div>
+          </Alert>
         )}
 
-        {/* Section 1: Configured Sites & Geofence Coordinates (Stitch v2 7/5 split) */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
-            <div className="flex items-center justify-between gap-2">
+        {/* Top Breadcrumb + Summary Strip */}
+        <section className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/manager/projects"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to Projects
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {project.code && (
+                <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs text-ink-secondary">
+                  {project.code}
+                </span>
+              )}
+              <Badge
+                tone={
+                  project.status === "active"
+                    ? "verified"
+                    : project.status === "completed"
+                    ? "info"
+                    : "neutral"
+                }
+              >
+                {formatProjectStatusLabel(project.status)}
+              </Badge>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0 flex-1 space-y-2">
+              {project.description && (
+                <p className="max-w-2xl text-sm text-ink-secondary">
+                  {project.description}
+                </p>
+              )}
+              <div className="max-w-md space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-ink-secondary">
+                    {approvedCount} of {pluralize(milestones.length, "milestone")} approved
+                  </span>
+                  <span className="telemetry font-semibold text-ink">
+                    {completionPct}%
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Project completion"
+                  aria-valuenow={completionPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2 w-full overflow-hidden rounded-full bg-subtle"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      completionPct === 100 && milestones.length > 0
+                        ? "bg-verified"
+                        : "bg-accent"
+                    }`}
+                    style={{ width: `${completionPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <a
+                href="#sites"
+                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+              >
+                Sites ({sites.length})
+              </a>
+              <a
+                href="#milestones"
+                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+              >
+                Milestones ({milestones.length})
+              </a>
+              <a
+                href="#workers"
+                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+              >
+                Team ({members.length})
+              </a>
+              {policy && (
+                <a
+                  href="#settings"
+                  className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+                >
+                  Settings
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
+
+        {/* Section 1: Project Sites */}
+        <section id="sites" className="grid grid-cols-1 gap-6 scroll-mt-20 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
+            <div>
               <h2 className="font-headline text-lg font-semibold text-ink">
-                Configured Sites &amp; Geofences
+                Project Sites
               </h2>
-              <span className="text-xs text-ink-secondary">
-                Allowed check-in boundary radius per site (meters)
-              </span>
+              <p className="text-xs text-ink-secondary">
+                Set each site&apos;s location and how close photos must be taken.
+              </p>
             </div>
 
             {sites.length === 0 ? (
               <EmptyState
                 icon={<MapPin className="h-5 w-5" />}
-                title="No sites configured"
-                description="Add a site with GPS coordinates and allowed radius (meters) using the form on the right."
+                title="No sites added yet"
+                description="Add a site using the form on the right so you can create milestones and check photo locations."
                 className="py-8"
               />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead className="border-b border-border bg-canvas">
+                <table className="w-full min-w-[520px] border-collapse text-left text-sm">
+                  <thead className="border-b border-slate-200/80 bg-canvas/80">
                     <tr>
                       <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
                         Site
                       </th>
                       <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
-                        Coordinates (Lat, Lon)
+                        Map Coordinates
                       </th>
                       <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
-                        Radius
+                        Allowed Distance
                       </th>
-                      <th scope="col" className="px-3 py-2.5 text-xs font-semibold text-ink-secondary">
+                      <th scope="col" className="px-3 py-2.5 text-right text-xs font-semibold text-ink-secondary">
                         Action
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-slate-200/80">
                     {sites.map((site) => (
                       <tr key={site.id}>
                         <td className="px-3 py-3">
@@ -682,7 +868,7 @@ export function ProjectWorkspaceClient({
                             {site.radius_meters}m
                           </span>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 text-right">
                           <button
                             type="button"
                             onClick={() => startEditSite(site)}
@@ -699,10 +885,10 @@ export function ProjectWorkspaceClient({
             )}
           </div>
 
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-5">
+          <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-lg font-semibold text-ink">
-                {editingSiteId ? "Edit Site Geofence" : "Add Site Geofence"}
+                {editingSiteId ? "Edit Site" : "Add Site"}
               </h2>
               <button
                 type="button"
@@ -710,23 +896,24 @@ export function ProjectWorkspaceClient({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
               >
                 <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                Use GPS
+                Use My Location
               </button>
             </div>
 
             <form onSubmit={handleSaveSite} className="space-y-3.5">
+              {siteError && <Alert tone="danger">{siteError}</Alert>}
               <Input
                 label="Site Name"
                 required
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
-                placeholder="e.g. Sector B Solar Array Roof"
+                placeholder="e.g. North Wing Solar Roof"
               />
               <Input
-                label="Address / Notes (Optional)"
+                label="Address or Notes (Optional)"
                 value={siteAddress}
                 onChange={(e) => setSiteAddress(e.target.value)}
-                placeholder="Industrial Zone Block 4"
+                placeholder="e.g. Block 4, Industrial Park"
               />
               <div className="grid grid-cols-2 gap-3">
                 <Input
@@ -752,7 +939,7 @@ export function ProjectWorkspaceClient({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Input
-                  label="Allowed Radius (m)"
+                  label="Allowed Distance (m)"
                   required
                   type="number"
                   min={1}
@@ -761,10 +948,10 @@ export function ProjectWorkspaceClient({
                   telemetry
                   value={siteRadius}
                   onChange={(e) => setSiteRadius(e.target.value)}
-                  placeholder="Enter meters"
+                  placeholder="e.g. 150"
                 />
                 <Select
-                  label="Site Timezone"
+                  label="Time Zone"
                   value={siteTimezone}
                   onChange={(e) => setSiteTimezone(e.target.value)}
                   options={COMMON_TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
@@ -773,10 +960,10 @@ export function ProjectWorkspaceClient({
 
               <div className="flex items-center gap-2 pt-1">
                 <Button type="submit" loading={siteSaving} fullWidth>
-                  {editingSiteId ? "Update Site Coordinates" : "Save Site Coordinates"}
+                  {editingSiteId ? "Update Site" : "Save Site"}
                 </Button>
                 {editingSiteId && (
-                  <Button variant="secondary" onClick={resetSiteForm}>
+                  <Button variant="secondary" disabled={siteSaving} onClick={resetSiteForm}>
                     Cancel
                   </Button>
                 )}
@@ -785,21 +972,27 @@ export function ProjectWorkspaceClient({
           </div>
         </section>
 
-        {/* Section 2: Milestones & Worker Roster (Stitch v2 7/5 split) */}
-        <section id="milestones" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
+        {/* Section 2: Milestones & Project Team */}
+        <section id="milestones" className="grid grid-cols-1 gap-6 scroll-mt-20 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-headline text-lg font-semibold text-ink">
-                Milestones &amp; Worker Assignments
-              </h2>
+              <div>
+                <h2 className="font-headline text-lg font-semibold text-ink">
+                  Milestones &amp; Assigned Workers
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  Track due dates and choose which workers can submit photos.
+                </p>
+              </div>
               <button
                 type="button"
                 disabled={sites.length === 0}
                 onClick={() => {
                   setMSiteId(sites[0]?.id ?? "");
+                  setMilestoneError(null);
                   setMilestoneOpen(true);
                 }}
-                className="text-xs font-semibold text-accent hover:underline disabled:opacity-45 cursor-pointer"
+                className="shrink-0 text-xs font-semibold text-accent hover:underline disabled:opacity-45 cursor-pointer"
               >
                 + Add Milestone
               </button>
@@ -811,13 +1004,13 @@ export function ProjectWorkspaceClient({
                 title="No milestones yet"
                 description={
                   sites.length === 0
-                    ? "Create a site above first, then add milestones with due dates and field instructions."
-                    : "Create milestones and assign field workers from the roster."
+                    ? "Add a site above first, then create milestones with due dates and photo instructions."
+                    : "Create milestones and assign workers from your project team."
                 }
                 className="py-8"
               />
             ) : (
-              <div className="divide-y divide-border">
+              <div className="divide-y divide-slate-200/80">
                 {milestones.map((m) => {
                   const assignedIds = assignments
                     .filter((a) => a.milestoneId === m.id)
@@ -828,19 +1021,24 @@ export function ProjectWorkspaceClient({
                   const unassignedWorkers = workers.filter(
                     (w) => !assignedIds.includes(w.userId)
                   );
+                  const isPastDue =
+                    nowMs !== null &&
+                    m.status !== "approved" &&
+                    new Date(m.due_at).getTime() < nowMs;
 
                   return (
                     <div key={m.id} className="space-y-2.5 py-3.5 first:pt-0 last:pb-0">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-semibold text-ink">{m.title}</p>
                           <p className="text-xs text-ink-secondary">
                             {siteNameById.get(m.site_id) ?? "Site"}
                             {m.description ? ` · ${m.description}` : ""}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <MilestoneStatusPill status={m.status} />
+                          {isPastDue && <Badge tone="danger">Past Due</Badge>}
                           <span className="telemetry text-xs text-ink-secondary">
                             Due{" "}
                             <span suppressHydrationWarning>
@@ -862,12 +1060,12 @@ export function ProjectWorkspaceClient({
                           assignedWorkers.map((w) => (
                             <span
                               key={w.userId}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink"
                             >
                               {w.fullName}
                               <button
                                 type="button"
-                                onClick={() => handleRevokeWorker(m.id, w.userId)}
+                                onClick={() => void handleRevokeWorker(m.id, w.userId)}
                                 aria-label={`Unassign ${w.fullName}`}
                                 className="text-ink-muted hover:text-danger cursor-pointer"
                               >
@@ -888,7 +1086,7 @@ export function ProjectWorkspaceClient({
                                 e.target.value = "";
                               }
                             }}
-                            className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink"
+                            className="h-7 rounded-md border border-slate-200 bg-surface px-2 text-xs text-ink focus:border-accent focus:outline-none"
                           >
                             <option value="">+ Assign worker...</option>
                             {unassignedWorkers.map((w) => (
@@ -906,39 +1104,50 @@ export function ProjectWorkspaceClient({
             )}
           </div>
 
-          <div id="workers" className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-5">
+          <div
+            id="workers"
+            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] scroll-mt-20 lg:col-span-5"
+          >
             <div className="flex items-center justify-between">
-              <h2 className="font-headline text-lg font-semibold text-ink">
-                Project Roster &amp; Roles
-              </h2>
+              <div>
+                <h2 className="font-headline text-lg font-semibold text-ink">
+                  Project Team
+                </h2>
+                <p className="text-xs text-ink-secondary">
+                  Add people who already have an AuditTrail account.
+                </p>
+              </div>
               <Users className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             </div>
 
-            <form onSubmit={handleAddMember} className="space-y-3 rounded-lg border border-border bg-canvas p-3.5">
+            <form
+              onSubmit={handleAddMember}
+              className="space-y-3 rounded-lg border border-slate-200/80 bg-canvas p-3.5"
+            >
               <p className="text-xs font-semibold text-ink">
-                Assign Registered Account to Project
+                Add Team Member
               </p>
               <Input
-                label="User Email"
+                label="Email Address"
                 type="email"
                 required
                 value={memberEmail}
                 onChange={(e) => setMemberEmail(e.target.value)}
-                placeholder="worker@company.com"
+                placeholder="teammate@company.com"
               />
               <Select
-                label="Project Role"
+                label="Role"
                 value={memberRole}
                 onChange={(e) => setMemberRole(e.target.value as ProjectRole)}
                 options={[
-                  { value: "worker", label: "Worker (Field Evidence)" },
-                  { value: "client", label: "Client (Read-Only Progress)" },
-                  { value: "manager", label: "Manager (Review & Setup)" },
+                  { value: "worker", label: "Worker (Submits Photos)" },
+                  { value: "client", label: "Client (View Only)" },
+                  { value: "manager", label: "Manager (Full Access)" },
                 ]}
               />
               <Button type="submit" size="sm" loading={memberSaving} fullWidth>
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add Project Member
+                Add to Project
               </Button>
             </form>
 
@@ -946,7 +1155,7 @@ export function ProjectWorkspaceClient({
               {members.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-canvas/70 px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-canvas/70 px-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">
@@ -964,12 +1173,15 @@ export function ProjectWorkspaceClient({
                           : "verified"
                       }
                     >
-                      {m.role}
+                      {formatProjectRoleLabel(m.role)}
                     </Badge>
                     {m.userId !== currentUserId && (
                       <button
                         type="button"
-                        onClick={() => setRemovingMember(m)}
+                        onClick={() => {
+                          setRemoveError(null);
+                          setRemovingMember(m);
+                        }}
                         className="text-xs font-semibold text-danger hover:underline cursor-pointer"
                       >
                         Remove
@@ -982,116 +1194,124 @@ export function ProjectWorkspaceClient({
           </div>
         </section>
 
-        {/* Section 3: Configurable Verification & Unconfirmed Business-Rule Policies */}
+        {/* Section 3: Project Settings */}
         {policy && (
-          <section className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
+          <section
+            id="settings"
+            className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] scroll-mt-20 space-y-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-headline text-lg font-semibold text-ink">
-                  Verification &amp; Penalty Policy Controls
+                  Project Settings
                 </h2>
                 <p className="text-xs text-ink-secondary">
-                  Unconfirmed business rules remain unset and penalty
-                  enforcement stays disabled until your team confirms exact
-                  values.
+                  Late-fee rules stay off until your team fills in the details
+                  below and turns them on.
                 </p>
               </div>
               <Badge
                 tone={policy.penalty_enforcement_enabled ? "verified" : "warning"}
               >
                 {policy.penalty_enforcement_enabled
-                  ? "Penalty Enforcement Active"
-                  : "Penalty Enforcement Disabled (Unconfirmed Rules)"}
+                  ? "Late-Fee Rules Active"
+                  : "Late-Fee Rules Off"}
               </Badge>
             </div>
 
             {missingPenaltyFields.length > 0 && (
-              <Alert tone="warning" title="Unconfirmed Penalty & Weather Rules">
-                Missing rules required before enabling penalties:{" "}
+              <Alert tone="warning" title="Setup Needed Before Turning On Late Fees">
+                Fill in these details first:{" "}
                 <span className="font-semibold">
                   {missingPenaltyFields
                     .map(formatPenaltyRuleFieldLabel)
                     .join(", ")}
                 </span>
-                . Server-side validation blocks enabling penalty enforcement
-                while these remain unconfirmed.
+                .
               </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {(
-                [
-                  {
-                    field: "allow_manager_self_approval",
-                    label: "Manager Self-Approval",
-                    value: policy.allow_manager_self_approval,
-                    note: "Recommended: Off",
-                  },
-                  {
-                    field: "client_can_view_gps",
-                    label: "Client GPS Visibility",
-                    value: policy.client_can_view_gps,
-                    note: "Least-privilege: Off",
-                  },
-                  {
-                    field: "client_can_view_duplicate_flags",
-                    label: "Client Duplicate Flags",
-                    value: policy.client_can_view_duplicate_flags,
-                    note: "Least-privilege: Off",
-                  },
-                  {
-                    field: "client_can_view_penalties",
-                    label: "Client Penalty Visibility",
-                    value: policy.client_can_view_penalties,
-                    note: "Least-privilege: Off",
-                  },
-                ] as const
-              ).map((item) => (
-                <div
-                  key={item.field}
-                  className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-canvas p-3.5"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-ink">{item.label}</p>
-                    <p className="text-[11px] text-ink-muted">{item.note}</p>
+            <div className="space-y-2.5">
+              <h3 className="text-sm font-semibold text-ink">
+                Access &amp; Client Privacy
+              </h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                {(
+                  [
+                    {
+                      field: "allow_manager_self_approval",
+                      label: "Manager Self-Approval",
+                      value: policy.allow_manager_self_approval,
+                      note: "Keep off so another person reviews your photos",
+                    },
+                    {
+                      field: "client_can_view_gps",
+                      label: "Share Map Locations",
+                      value: policy.client_can_view_gps,
+                      note: "Let clients see exact site GPS coordinates",
+                    },
+                    {
+                      field: "client_can_view_duplicate_flags",
+                      label: "Share Photo Alerts",
+                      value: policy.client_can_view_duplicate_flags,
+                      note: "Let clients see duplicate photo alerts",
+                    },
+                    {
+                      field: "client_can_view_penalties",
+                      label: "Share Delay Figures",
+                      value: policy.client_can_view_penalties,
+                      note: "Let clients see delay and late-fee summaries",
+                    },
+                  ] as const
+                ).map((item) => (
+                  <div
+                    key={item.field}
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3.5"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-ink">{item.label}</p>
+                      <p className="text-[11px] leading-snug text-ink-muted">
+                        {item.note}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Badge tone={item.value ? "info" : "neutral"}>
+                        {item.value ? "On" : "Off"}
+                      </Badge>
+                      <button
+                        type="button"
+                        disabled={policySaving}
+                        onClick={() =>
+                          void handleTogglePolicyField(item.field, !item.value)
+                        }
+                        className="text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        {item.value ? "Turn Off" : "Turn On"}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <Badge tone={item.value ? "info" : "neutral"}>
-                      {item.value ? "Enabled" : "Disabled"}
-                    </Badge>
-                    <button
-                      type="button"
-                      disabled={policySaving}
-                      onClick={() =>
-                        handleTogglePolicyField(item.field, !item.value)
-                      }
-                      className="text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      {item.value ? "Disable" : "Enable"}
-                    </button>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
-            {/* Configurable Duplicate & Visual Similarity Policy */}
+            {/* Photo Reuse Settings */}
             <form
               onSubmit={handleSaveDuplicatePolicy}
-              className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-canvas p-4 md:grid-cols-3 md:items-end"
+              className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-4 md:grid-cols-3 md:items-end"
             >
               <Select
-                label="Duplicate Check Scope"
+                label="Check for Reused Photos Across"
                 value={dupScope}
                 onChange={(e) =>
                   setDupScope(e.target.value as "project" | "global")
                 }
                 options={[
-                  { value: "project", label: "Single Project Only (Privacy Default)" },
-                  { value: "global", label: "Global Across All Projects" },
+                  { value: "project", label: "This Project Only (Recommended)" },
+                  { value: "global", label: "All Projects" },
                 ]}
               />
               <Input
-                label="Similar Photo Threshold (0–64)"
+                label="Similar Photo Sensitivity (0–64)"
                 type="number"
                 min={0}
                 max={64}
@@ -1099,27 +1319,27 @@ export function ProjectWorkspaceClient({
                 telemetry
                 value={phashThresholdInput}
                 onChange={(e) => setPhashThresholdInput(e.target.value)}
-                placeholder="Unconfirmed (leave blank)"
-                hint="Exact duplicate photos are always flagged; adding a threshold also flags visually similar photos."
+                placeholder="Optional (leave blank)"
+                hint="Exact duplicates are always caught; set a number to also flag look-alike photos."
               />
               <Button type="submit" size="md" loading={policySaving}>
-                Save Duplicate Policy
+                Save Photo Settings
               </Button>
             </form>
 
-            {/* Configurable Weather Exemption & Daily Penalty Rule Controls */}
+            {/* Delay & Weather Rules */}
             <form
               onSubmit={handleSaveWeatherPenaltyRules}
-              className="space-y-4 rounded-lg border border-border bg-canvas p-4"
+              className="space-y-4 rounded-lg border border-slate-200/80 bg-canvas p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">
-                    Open-Meteo Weather &amp; Penalty Rule Configuration
+                    Delay &amp; Weather Rules
                   </h3>
                   <p className="text-xs text-ink-secondary">
-                    Specify financial currency, daily rate, cap, rainfall threshold,
-                    and grace window. Enforcement stays off until explicitly enabled.
+                    Choose currency, daily amount, rainfall limit, and grace
+                    window for late milestones.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1129,7 +1349,7 @@ export function ProjectWorkspaceClient({
                     variant="secondary"
                     onClick={handleApplyApprovedWeatherBaseline}
                   >
-                    Load Recommended Defaults
+                    Use Recommended Defaults
                   </Button>
                   <Button
                     type="button"
@@ -1146,15 +1366,15 @@ export function ProjectWorkspaceClient({
                     }
                   >
                     {policy.penalty_enforcement_enabled
-                      ? "Disable Penalty Enforcement"
-                      : "Enable Penalty Enforcement"}
+                      ? "Turn Off Late Fees"
+                      : "Turn On Late Fees"}
                   </Button>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Input
-                  label="Penalty Currency"
+                  label="Currency"
                   value={penaltyCurrencyInput}
                   onChange={(e) =>
                     setPenaltyCurrencyInput(e.target.value.toUpperCase())
@@ -1162,27 +1382,27 @@ export function ProjectWorkspaceClient({
                   placeholder="e.g. PKR or USD"
                 />
                 <Input
-                  label="Daily Penalty Rate"
+                  label="Daily Late Amount"
                   type="number"
                   min={0}
                   step="0.01"
                   telemetry
                   value={penaltyRateInput}
                   onChange={(e) => setPenaltyRateInput(e.target.value)}
-                  placeholder="Unconfirmed (project rate)"
+                  placeholder="e.g. 5000"
                 />
                 <Input
-                  label="Maximum Penalty Cap"
+                  label="Maximum Cap (Optional)"
                   type="number"
                   min={0}
                   step="0.01"
                   telemetry
                   value={penaltyCapInput}
                   onChange={(e) => setPenaltyCapInput(e.target.value)}
-                  placeholder="Optional max cap"
+                  placeholder="Optional limit"
                 />
                 <Select
-                  label="Open-Meteo Rain Variable"
+                  label="Weather Measurement"
                   value={rainVariableInput}
                   onChange={(e) =>
                     setRainVariableInput(
@@ -1190,19 +1410,19 @@ export function ProjectWorkspaceClient({
                     )
                   }
                   options={[
-                    { value: "", label: "Select variable..." },
+                    { value: "", label: "Select measurement..." },
                     {
                       value: "precipitation_sum",
-                      label: "precipitation_sum (All precipitation — Recommended)",
+                      label: "All precipitation (Recommended)",
                     },
                     {
                       value: "rain_sum",
-                      label: "rain_sum (Liquid rain only)",
+                      label: "Rain only",
                     },
                   ]}
                 />
                 <Input
-                  label="Heavy-Rain Exemption Threshold (mm/day)"
+                  label="Rain Exemption Limit (mm/day)"
                   type="number"
                   min={0}
                   step="0.1"
@@ -1212,7 +1432,7 @@ export function ProjectWorkspaceClient({
                   placeholder="Recommended: 10.0"
                 />
                 <Select
-                  label="Recent Weather Archive Lag Rule"
+                  label="When Recent Weather Is Pending"
                   value={lagPolicyInput}
                   onChange={(e) =>
                     setLagPolicyInput(
@@ -1222,16 +1442,16 @@ export function ProjectWorkspaceClient({
                   options={[
                     {
                       value: "manual_review",
-                      label: "Hold Recent Days for Manual Review (Recommended)",
+                      label: "Hold for manual check (Recommended)",
                     },
                     {
                       value: "provisional_forecast",
-                      label: "Use Recent Forecast Until Archive Confirms",
+                      label: "Use recent forecast temporarily",
                     },
                   ]}
                 />
                 <Select
-                  label="Deadline Day Mode"
+                  label="How Late Days Are Counted"
                   value={deadlineDayModeInput}
                   onChange={(e) =>
                     setDeadlineDayModeInput(
@@ -1239,16 +1459,16 @@ export function ProjectWorkspaceClient({
                     )
                   }
                   options={[
-                    { value: "", label: "Select mode..." },
+                    { value: "", label: "Select day count..." },
                     {
                       value: "calendar_days",
-                      label: "Calendar Days (Recommended)",
+                      label: "Calendar days (Recommended)",
                     },
-                    { value: "working_days", label: "Working Days" },
+                    { value: "working_days", label: "Working days" },
                   ]}
                 />
                 <Select
-                  label="Resubmission Clock Rule"
+                  label="Count Completion Time From"
                   value={resubmissionClockInput}
                   onChange={(e) =>
                     setResubmissionClockInput(
@@ -1259,14 +1479,14 @@ export function ProjectWorkspaceClient({
                     )
                   }
                   options={[
-                    { value: "", label: "Select clock rule..." },
+                    { value: "", label: "Select timing rule..." },
                     {
                       value: "final_approved_submission",
-                      label: "Final Approved (Excludes Manager Wait — Recommended)",
+                      label: "Final approved photo (Recommended)",
                     },
                     {
                       value: "first_submission",
-                      label: "First Submission",
+                      label: "First photo sent",
                     },
                   ]}
                 />
@@ -1288,10 +1508,10 @@ export function ProjectWorkspaceClient({
                   href="/manager/penalties"
                   className="text-xs font-semibold text-accent hover:underline"
                 >
-                  Open Weather Exemptions &amp; Penalty Evaluations &rarr;
+                  Open Delays &amp; Weather &rarr;
                 </Link>
                 <Button type="submit" size="md" loading={policySaving}>
-                  Save Weather &amp; Penalty Rules
+                  Save Delay Rules
                 </Button>
               </div>
             </form>
@@ -1302,12 +1522,23 @@ export function ProjectWorkspaceClient({
       {/* Create Milestone Modal */}
       <Modal
         open={milestoneOpen}
-        onClose={() => setMilestoneOpen(false)}
-        title="Create Milestone"
-        description="Bind a deliverable milestone and field instructions to a configured site."
+        onClose={() => {
+          if (mSaving) return;
+          setMilestoneError(null);
+          setMilestoneOpen(false);
+        }}
+        title="Add Milestone"
+        description="Set a site deliverable, due date, and what the worker should photograph."
         footer={
           <>
-            <Button variant="secondary" onClick={() => setMilestoneOpen(false)}>
+            <Button
+              variant="secondary"
+              disabled={mSaving}
+              onClick={() => {
+                setMilestoneError(null);
+                setMilestoneOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button type="submit" form="create-milestone-form" loading={mSaving}>
@@ -1317,6 +1548,7 @@ export function ProjectWorkspaceClient({
         }
       >
         <form id="create-milestone-form" onSubmit={handleCreateMilestone} className="space-y-4">
+          {milestoneError && <Alert tone="danger">{milestoneError}</Alert>}
           <Select
             label="Site"
             required
@@ -1324,7 +1556,7 @@ export function ProjectWorkspaceClient({
             onChange={(e) => setMSiteId(e.target.value)}
             options={sites.map((s) => ({
               value: s.id,
-              label: `${s.name} (${s.radius_meters}m radius)`,
+              label: `${s.name} (${s.radius_meters}m allowed distance)`,
             }))}
           />
           <Input
@@ -1332,7 +1564,7 @@ export function ProjectWorkspaceClient({
             required
             value={mTitle}
             onChange={(e) => setMTitle(e.target.value)}
-            placeholder="e.g. Inverter Array Mounting & Grounding"
+            placeholder="e.g. Inverter Mounting & Grounding"
           />
           <Input
             label="Due Date & Time"
@@ -1342,10 +1574,10 @@ export function ProjectWorkspaceClient({
             onChange={(e) => setMDueAt(e.target.value)}
           />
           <Textarea
-            label="Field Evidence Instructions (Optional)"
+            label="Photo Instructions (Optional)"
             value={mDescription}
             onChange={(e) => setMDescription(e.target.value)}
-            placeholder="Describe what must be clearly visible in the worker's live camera capture."
+            placeholder="Describe what should be clearly visible in the submitted photo."
           />
         </form>
       </Modal>
@@ -1353,30 +1585,44 @@ export function ProjectWorkspaceClient({
       {/* Confirm Member Removal Modal */}
       <Modal
         open={Boolean(removingMember)}
-        onClose={() => setRemovingMember(null)}
-        title="Remove Project Member?"
+        onClose={() => {
+          if (memberSaving) return;
+          setRemoveError(null);
+          setRemovingMember(null);
+        }}
+        title="Remove Team Member?"
         maxWidthClass="max-w-sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setRemovingMember(null)}>
+            <Button
+              variant="secondary"
+              disabled={memberSaving}
+              onClick={() => {
+                setRemoveError(null);
+                setRemovingMember(null);
+              }}
+            >
               Cancel
             </Button>
             <Button
               variant="danger"
               loading={memberSaving}
-              onClick={handleRemoveMemberConfirm}
+              onClick={() => void handleRemoveMemberConfirm()}
             >
-              Confirm Remove
+              Remove Member
             </Button>
           </>
         }
       >
-        <div className="flex items-start gap-3 text-sm text-ink-secondary">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
-          <p>
-            Remove <span className="font-semibold text-ink">{removingMember?.fullName}</span>{" "}
-            from this project? Existing historical submissions remain preserved.
-          </p>
+        <div className="space-y-3">
+          {removeError && <Alert tone="danger">{removeError}</Alert>}
+          <div className="flex items-start gap-3 text-sm text-ink-secondary">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-danger" aria-hidden="true" />
+            <p>
+              Remove <span className="font-semibold text-ink">{removingMember?.fullName}</span>{" "}
+              from this project? Past submissions and decisions stay saved.
+            </p>
+          </div>
         </div>
       </Modal>
     </ManagerShell>

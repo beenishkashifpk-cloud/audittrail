@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FolderKanban, Plus } from "lucide-react";
+import { CalendarClock, FolderKanban, Plus, RefreshCw, Search } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
   Alert,
@@ -13,8 +13,13 @@ import {
   Input,
   Modal,
   Select,
+  Textarea,
 } from "@/components/ui";
 import { CreateProjectModal } from "./create-project-modal";
+import {
+  formatProjectStatusLabel,
+  pluralize,
+} from "@/lib/domain/manager-labels";
 
 export interface ManagedProjectSummary {
   id: string;
@@ -25,6 +30,8 @@ export interface ManagedProjectSummary {
   siteCount: number;
   milestoneCount: number;
   approvedCount: number;
+  pendingCount: number;
+  nextDueAt: string | null;
   createdAt: string;
 }
 
@@ -32,53 +39,98 @@ export interface ProjectsListClientProps {
   userName: string;
   userEmail: string;
   authorizedRoles: string[];
+  pendingReviewCount?: number;
   projects: ManagedProjectSummary[];
+  loadError?: boolean;
 }
 
 export function ProjectsListClient({
   userName,
   userEmail,
   authorizedRoles,
+  pendingReviewCount = 0,
   projects,
+  loadError = false,
 }: ProjectsListClientProps) {
   const router = useRouter();
   const [createOpen, setCreateOpen] = React.useState(false);
   const [statusFilter, setStatusFilter] = React.useState<string>("all");
+  const [search, setSearch] = React.useState("");
   const [editing, setEditing] = React.useState<ManagedProjectSummary | null>(null);
   const [archiving, setArchiving] = React.useState<ManagedProjectSummary | null>(null);
   const [editName, setEditName] = React.useState("");
+  const [editCode, setEditCode] = React.useState("");
+  const [editDescription, setEditDescription] = React.useState("");
   const [editStatus, setEditStatus] = React.useState<"active" | "completed" | "archived">("active");
+  const [editNameError, setEditNameError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [modalError, setModalError] = React.useState<string | null>(null);
 
-  const visible = projects.filter(
-    (p) => statusFilter === "all" || p.status === statusFilter
+  const visible = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.code ?? "").toLowerCase().includes(q) ||
+        (p.description ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [projects, statusFilter, search]);
+
+  const counts = React.useMemo(
+    () => ({
+      all: projects.length,
+      active: projects.filter((p) => p.status === "active").length,
+      completed: projects.filter((p) => p.status === "completed").length,
+      archived: projects.filter((p) => p.status === "archived").length,
+    }),
+    [projects]
   );
+
+  const hasFilters = statusFilter !== "all" || search.trim().length > 0;
 
   const openEdit = (p: ManagedProjectSummary) => {
     setEditing(p);
     setEditName(p.name);
+    setEditCode(p.code ?? "");
+    setEditDescription(p.description ?? "");
     setEditStatus(p.status);
+    setEditNameError(null);
     setError(null);
     setModalError(null);
   };
 
   async function handleEditSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || saving) return;
+
+    const trimmedName = editName.trim();
+    if (trimmedName.length < 2) {
+      setEditNameError("Project name must be at least 2 characters.");
+      return;
+    }
+
     setSaving(true);
     setError(null);
     setModalError(null);
+    setEditNameError(null);
     try {
       const res = await fetch(`/api/projects/${editing.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName.trim(), status: editStatus }),
+        body: JSON.stringify({
+          name: trimmedName,
+          code: editCode.trim() || null,
+          description: editDescription.trim() || null,
+          status: editStatus,
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setModalError(json?.message ?? "Failed to update project.");
+        setModalError(json?.message ?? "Could not save project changes.");
         return;
       }
       setEditing(null);
@@ -91,7 +143,7 @@ export function ProjectsListClient({
   }
 
   async function handleArchiveConfirm() {
-    if (!archiving) return;
+    if (!archiving || saving) return;
     setSaving(true);
     setError(null);
     setModalError(null);
@@ -103,7 +155,7 @@ export function ProjectsListClient({
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setModalError(json?.message ?? "Failed to archive project.");
+        setModalError(json?.message ?? "Could not archive this project.");
         return;
       }
       setArchiving(null);
@@ -117,44 +169,93 @@ export function ProjectsListClient({
 
   return (
     <ManagerShell
-      pageTitle="Projects, Sites & Milestones"
+      pageTitle="Projects & Sites"
       userName={userName}
       userEmail={userEmail}
       authorizedRoles={authorizedRoles}
+      pendingReviewCount={pendingReviewCount}
       headerAction={
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
+        <Button size="sm" onClick={() => setCreateOpen(true)} className="min-h-[40px]">
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New Project
+          <span className="hidden sm:inline">New Project</span>
+          <span className="sm:hidden">New</span>
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        {loadError && (
+          <Alert tone="danger" title="Some Information Couldn't Load">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Your project list may be incomplete right now. Try refreshing in
+                a moment.
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => router.refresh()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Refresh
+              </Button>
+            </div>
+          </Alert>
+        )}
+
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="font-headline text-lg font-semibold text-ink">
-              Managed Projects
+              Your Projects
             </h2>
             <p className="text-xs text-ink-secondary">
-              Select a project to configure site GPS geofences, milestones,
-              worker assignments, and policies.
+              Open a project to manage sites, milestones, team members, and
+              project settings.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {(["all", "active", "completed", "archived"] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setStatusFilter(tab)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition-colors cursor-pointer ${
-                  statusFilter === tab
-                    ? "bg-accent text-white"
-                    : "border border-border bg-surface text-ink-secondary hover:bg-subtle"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative flex items-center sm:w-56">
+              <Search
+                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search projects..."
+                aria-label="Search projects"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-surface pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {(["all", "active", "completed", "archived"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-pressed={statusFilter === tab}
+                  onClick={() => setStatusFilter(tab)}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    statusFilter === tab
+                      ? "bg-accent text-white"
+                      : "border border-slate-200 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                  }`}
+                >
+                  <span>{tab === "all" ? "All" : formatProjectStatusLabel(tab)}</span>
+                  <span
+                    className={`telemetry rounded-full px-1.5 py-0.5 text-[10px] ${
+                      statusFilter === tab
+                        ? "bg-white/20 text-white"
+                        : "bg-canvas text-ink-muted"
+                    }`}
+                  >
+                    {counts[tab]}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -163,93 +264,165 @@ export function ProjectsListClient({
         {visible.length === 0 ? (
           <EmptyState
             icon={<FolderKanban className="h-5 w-5" />}
-            title="No projects found"
-            description="Create a project to start adding construction or solar sites, geofence radii, and verifiable milestones."
+            title={
+              projects.length === 0
+                ? "No projects yet"
+                : "No matching projects"
+            }
+            description={
+              projects.length === 0
+                ? "Create your first project to add sites, set due dates, and invite your team."
+                : "Try clearing your search or choosing another status filter."
+            }
             action={
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Create Your First Project
-              </Button>
+              projects.length === 0 ? (
+                <Button onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Create Your First Project
+                </Button>
+              ) : hasFilters ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : undefined
             }
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {visible.map((p) => (
-              <article
-                key={p.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)]"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge
-                      tone={
-                        p.status === "active"
-                          ? "verified"
-                          : p.status === "completed"
-                          ? "info"
-                          : "neutral"
-                      }
-                    >
-                      {p.status[0].toUpperCase() + p.status.slice(1)}
-                    </Badge>
-                    {p.code && (
-                      <span className="telemetry text-xs text-ink-muted">
-                        {p.code}
+            {visible.map((p) => {
+              const pct =
+                p.milestoneCount > 0
+                  ? Math.round((p.approvedCount / p.milestoneCount) * 100)
+                  : 0;
+              return (
+                <article
+                  key={p.id}
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)]"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        tone={
+                          p.status === "active"
+                            ? "verified"
+                            : p.status === "completed"
+                            ? "info"
+                            : "neutral"
+                        }
+                      >
+                        {formatProjectStatusLabel(p.status)}
+                      </Badge>
+                      {p.code && (
+                        <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+                          {p.code}
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <Link
+                        href={`/manager/projects/${p.id}`}
+                        className="font-headline text-base font-semibold text-ink transition-colors hover:text-accent"
+                      >
+                        {p.name}
+                      </Link>
+                      {p.description && (
+                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                          {p.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-ink-secondary">
+                          {p.approvedCount} of {pluralize(p.milestoneCount, "milestone")} approved
+                        </span>
+                        <span className="telemetry font-semibold text-ink">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div
+                        role="progressbar"
+                        aria-label={`${p.name} completion`}
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="h-2 w-full overflow-hidden rounded-full bg-subtle"
+                      >
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            pct === 100 && p.milestoneCount > 0
+                              ? "bg-verified"
+                              : "bg-accent"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span className="telemetry">
+                        {pluralize(p.siteCount, "site")}
+                        {p.pendingCount > 0
+                          ? ` · ${p.pendingCount} awaiting review`
+                          : ""}
                       </span>
-                    )}
+                      {p.nextDueAt && (
+                        <span
+                          suppressHydrationWarning
+                          className="inline-flex items-center gap-1 telemetry text-ink-secondary"
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Next{" "}
+                          {new Date(p.nextDueAt).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "2-digit",
+                          })}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div>
-                    <Link
-                      href={`/manager/projects/${p.id}`}
-                      className="font-headline text-base font-semibold text-ink hover:text-accent"
-                    >
-                      {p.name}
-                    </Link>
-                    {p.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">
-                        {p.description}
-                      </p>
-                    )}
-                  </div>
-
-                  <p className="telemetry text-xs text-ink-secondary">
-                    {p.siteCount} site(s) · {p.milestoneCount} milestone(s) ·{" "}
-                    {p.approvedCount} approved
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="font-semibold text-accent hover:underline cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    {p.status !== "archived" && (
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-xs">
+                    <div className="flex items-center gap-3">
                       <button
                         type="button"
-                        onClick={() => {
-                          setModalError(null);
-                          setArchiving(p);
-                        }}
-                        className="font-semibold text-danger hover:underline cursor-pointer"
+                        onClick={() => openEdit(p)}
+                        className="font-semibold text-ink-secondary transition-colors hover:text-accent cursor-pointer"
                       >
-                        Archive
+                        Edit
                       </button>
-                    )}
+                      {p.status !== "archived" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModalError(null);
+                            setArchiving(p);
+                          }}
+                          className="font-semibold text-danger transition-colors hover:underline cursor-pointer"
+                        >
+                          Archive
+                        </button>
+                      )}
+                    </div>
+                    <Link
+                      href={`/manager/projects/${p.id}`}
+                      className="rounded-lg bg-subtle px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-accent hover:text-white"
+                    >
+                      Manage Project &rarr;
+                    </Link>
                   </div>
-                  <Link
-                    href={`/manager/projects/${p.id}`}
-                    className="rounded-md bg-subtle px-2.5 py-1.5 font-semibold text-ink hover:bg-border/60"
-                  >
-                    Open Workspace &rarr;
-                  </Link>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
@@ -260,23 +433,27 @@ export function ProjectsListClient({
       <Modal
         open={Boolean(editing)}
         onClose={() => {
+          if (saving) return;
           setEditing(null);
           setModalError(null);
+          setEditNameError(null);
         }}
-        title="Edit Project Details"
+        title="Edit Project"
         footer={
           <>
             <Button
               variant="secondary"
+              disabled={saving}
               onClick={() => {
                 setEditing(null);
                 setModalError(null);
+                setEditNameError(null);
               }}
             >
               Cancel
             </Button>
             <Button type="submit" form="edit-project-form" loading={saving}>
-              Save Project
+              Save Changes
             </Button>
           </>
         }
@@ -287,10 +464,28 @@ export function ProjectsListClient({
             label="Project Name"
             required
             value={editName}
-            onChange={(e) => setEditName(e.target.value)}
+            error={editNameError ?? undefined}
+            onChange={(e) => {
+              setEditName(e.target.value);
+              if (editNameError) setEditNameError(null);
+            }}
+          />
+          <Input
+            label="Project Code (Optional)"
+            value={editCode}
+            onChange={(e) => setEditCode(e.target.value)}
+            placeholder="e.g. SG-250"
+            telemetry
+          />
+          <Textarea
+            label="Description (Optional)"
+            rows={3}
+            value={editDescription}
+            onChange={(e) => setEditDescription(e.target.value)}
+            placeholder="Short summary of the work for your team."
           />
           <Select
-            label="Status"
+            label="Project Status"
             value={editStatus}
             onChange={(e) =>
               setEditStatus(e.target.value as "active" | "completed" | "archived")
@@ -304,20 +499,22 @@ export function ProjectsListClient({
         </form>
       </Modal>
 
-      {/* Destructive Archive Confirmation Dialog (Stitch v2 requirement) */}
+      {/* Destructive Archive Confirmation Dialog */}
       <Modal
         open={Boolean(archiving)}
         onClose={() => {
+          if (saving) return;
           setArchiving(null);
           setModalError(null);
         }}
         title="Archive Project?"
-        description="Archived projects retain all historical evidence and audit logs but stop active field workflows."
+        description="Archived projects keep all photos and decision history, and pause active field submissions."
         maxWidthClass="max-w-sm"
         footer={
           <>
             <Button
               variant="secondary"
+              disabled={saving}
               onClick={() => {
                 setArchiving(null);
                 setModalError(null);
@@ -326,7 +523,7 @@ export function ProjectsListClient({
               Cancel
             </Button>
             <Button variant="danger" loading={saving} onClick={handleArchiveConfirm}>
-              Confirm Archive
+              Archive Project
             </Button>
           </>
         }

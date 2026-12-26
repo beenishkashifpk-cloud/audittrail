@@ -12,19 +12,25 @@ import {
 } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
-  title: "Evidence Detail Inspector — Manager",
+  title: "Review Submission — Manager",
 };
 
 function InspectorFallback() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <CardSkeleton />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+    <div className="flex min-h-screen bg-canvas">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="h-16 border-b border-slate-200/80 bg-surface" />
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
           <CardSkeleton />
-        </div>
-        <div className="lg:col-span-5">
-          <CardSkeleton />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <CardSkeleton />
+            </div>
+            <div className="lg:col-span-5">
+              <CardSkeleton />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -52,15 +58,15 @@ async function EvidenceInspectorLoader({
       memberships.length === 0
         ? "Go to Account Status"
         : rolesSet.has("worker")
-        ? "Return to Worker Workspace"
-        : "Return to Client Portal";
+        ? "Go to Worker Workspace"
+        : "Go to Client Portal";
     return (
       <UnauthorizedState
-        title="Manager Review Access Required"
+        title="Manager Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Only authorized project managers can inspect evidence telemetry and record approval or rejection decisions."
+            ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
+            : "Only Project Managers can inspect site photos and record approval decisions."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}
@@ -77,10 +83,10 @@ async function EvidenceInspectorLoader({
     if (detailRes.status === 403) {
       return (
         <UnauthorizedState
-          title="Unauthorized Evidence Access"
-          description="You do not hold a manager role on the project associated with this submission."
+          title="You don't have access to this submission"
+          description="You are not assigned as a Manager for this project."
           returnHref="/manager/reviews"
-          returnLabel="Return to Review Queue"
+          returnLabel="Back to Evidence Review"
         />
       );
     }
@@ -90,11 +96,11 @@ async function EvidenceInspectorLoader({
         title={
           detailRes.status === 404
             ? "Submission Not Found"
-            : "Unable to Load Evidence"
+            : "Couldn't Load Submission"
         }
         description={detailRes.message}
         returnHref="/manager/reviews"
-        returnLabel="Return to Review Queue"
+        returnLabel="Back to Evidence Review"
       />
     );
   }

@@ -25,6 +25,14 @@ import {
   Modal,
   Textarea,
 } from "@/components/ui";
+import {
+  formatAssessmentStatusLabel,
+  formatDelayDayStatusLabel,
+  formatNotificationEventLabel,
+  formatWeatherSourceLabel,
+  formatWeatherVariableLabel,
+  pluralize,
+} from "@/lib/domain/manager-labels";
 import type {
   ManagerPenaltiesOverview,
   PenaltyOverviewItem,
@@ -49,25 +57,25 @@ function generateIdempotencyKey(): string {
 function getAssessmentBadge(status: string | undefined) {
   switch (status) {
     case "computed":
-      return <Badge tone="info">Computed</Badge>;
+      return <Badge tone="info">Calculated</Badge>;
     case "manual_review_required":
-      return <Badge tone="warning">Manual Review Required</Badge>;
+      return <Badge tone="warning">Needs Weather Check</Badge>;
     case "overridden":
-      return <Badge tone="verified">Manager Overridden</Badge>;
+      return <Badge tone="verified">Adjusted</Badge>;
     case "disabled_unconfirmed":
     default:
-      return <Badge tone="neutral">Enforcement Disabled</Badge>;
+      return <Badge tone="neutral">Turned Off</Badge>;
   }
 }
 
 function getDeliveryBadge(status: string) {
   switch (status) {
     case "sent":
-      return <Badge tone="verified">Email Sent</Badge>;
+      return <Badge tone="verified">Sent</Badge>;
     case "failed":
       return <Badge tone="danger">Failed</Badge>;
     case "skipped_demo":
-      return <Badge tone="neutral">In-App Only / Demo</Badge>;
+      return <Badge tone="neutral">Not Sent (Demo Mode)</Badge>;
     default:
       return <Badge tone="warning">Pending</Badge>;
   }
@@ -75,24 +83,24 @@ function getDeliveryBadge(status: string) {
 
 function formatWeatherSourceStatus(dataSource: string, fetchStatus: string) {
   if (fetchStatus === "pending_archive") {
-    return "Recent Weather Pending";
+    return "Waiting for Confirmed Data";
   }
   if (fetchStatus !== "success") {
     return "Weather Unavailable";
   }
   return dataSource === "era5_archive"
-    ? "Confirmed Weather Archive · Verified"
-    : "Recent Forecast · Provisional";
+    ? "Confirmed weather archive"
+    : "Recent forecast (temporary)";
 }
 
 function formatHistoryEventLabel(eventType: string) {
   switch (eventType) {
     case "overridden":
-      return "Manager Override";
+      return "Amount Adjusted";
     case "disabled_unconfirmed":
-      return "Informational (Enforcement Off)";
+      return "Info Only (Rules Off)";
     default:
-      return "Delay Assessed";
+      return "Delay Checked";
   }
 }
 
@@ -121,7 +129,7 @@ export function PenaltiesClient({
     null
   );
 
-  // Override modal state
+  // Adjustment modal state
   const [overrideTarget, setOverrideTarget] =
     React.useState<PenaltyOverviewItem | null>(null);
   const [overrideAmountInput, setOverrideAmountInput] = React.useState("");
@@ -184,7 +192,7 @@ export function PenaltiesClient({
   }, []);
 
   async function handleEvaluateProject(milestoneId?: string) {
-    if (!selectedProjectId) return;
+    if (!selectedProjectId || evaluating) return;
     setEvaluating(true);
     setFeedback(null);
     try {
@@ -201,10 +209,10 @@ export function PenaltiesClient({
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          title: "Evaluation Failed",
+          title: "Delay Check Failed",
           message:
             json?.message ??
-            "Could not evaluate milestone penalties and weather records.",
+            "Could not update delay and weather records right now.",
         });
         return;
       }
@@ -213,10 +221,10 @@ export function PenaltiesClient({
       const proj = overview.projects.find((p) => p.id === selectedProjectId);
       setFeedback({
         tone: proj?.policy.penalty_enforcement_enabled ? "success" : "info",
-        title: `Evaluated ${evaluated} Milestone(s)`,
+        title: `Checked ${pluralize(evaluated, "Milestone")}`,
         message: proj?.policy.penalty_enforcement_enabled
-          ? "Open-Meteo weather records synced and daily penalty breakdowns saved atomically."
-          : "Recorded assessments with enforcement disabled because project penalty rules are not yet enabled in Project Policies.",
+          ? "Weather records were updated and daily delay details saved safely."
+          : "Saved for review only because late-fee rules are currently turned off in Project Settings.",
       });
       await refreshOverview(selectedProjectId);
       router.refresh();
@@ -224,7 +232,7 @@ export function PenaltiesClient({
       setFeedback({
         tone: "danger",
         title: "Network Error",
-        message: "Failed to reach the penalty & weather service.",
+        message: "Could not reach the delay and weather service.",
       });
     } finally {
       setEvaluating(false);
@@ -245,16 +253,16 @@ export function PenaltiesClient({
 
   async function handleConfirmOverride(e: React.FormEvent) {
     e.preventDefault();
-    if (!overrideTarget?.assessment) return;
+    if (!overrideTarget?.assessment || overrideSubmitting) return;
 
     const parsedAmount = Number(overrideAmountInput);
     if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
-      setOverrideError("Enter a valid non-negative monetary amount.");
+      setOverrideError("Enter a valid amount of 0 or higher.");
       return;
     }
     if (overrideReasonInput.trim().length < 5) {
       setOverrideError(
-        "Enter a clear audit reason (at least 5 characters) explaining this override."
+        "Enter a clear reason (at least 5 characters) explaining this adjustment."
       );
       return;
     }
@@ -281,7 +289,7 @@ export function PenaltiesClient({
       );
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setOverrideError(json?.message ?? "Override could not be saved.");
+        setOverrideError(json?.message ?? "Adjustment could not be saved.");
         return;
       }
 
@@ -289,20 +297,21 @@ export function PenaltiesClient({
       setFeedback({
         tone: "success",
         title: json.replayed
-          ? "Override Already Recorded (Safe Replay)"
-          : "Penalty Override Saved",
-        message: `Override recorded for ${overrideTarget.milestoneTitle} and logged in immutable penalty audit history.`,
+          ? "Adjustment Already Saved"
+          : "Amount Adjustment Saved",
+        message: `Updated ${overrideTarget.milestoneTitle} and saved your reason in permanent decision history.`,
       });
       await refreshOverview(selectedProjectId || undefined);
       router.refresh();
     } catch {
-      setOverrideError("Network error saving penalty override.");
+      setOverrideError("Network error while saving adjustment. Please try again.");
     } finally {
       setOverrideSubmitting(false);
     }
   }
 
   async function handleRetryNotification(notificationId: string) {
+    if (retryingNotifId) return;
     setRetryingNotifId(notificationId);
     setFeedback(null);
     try {
@@ -314,26 +323,31 @@ export function PenaltiesClient({
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "warning",
-          title: "Retry Blocked or Unconfigured",
+          title: "Email Not Sent",
           message:
-            json?.message ?? "Could not retry email notification delivery.",
+            json?.message ?? "Could not send this email update right now.",
         });
         return;
       }
 
       setFeedback({
-        tone:
-          json.data?.deliveryStatus === "sent" ? "success" : "warning",
+        tone: json.data?.deliveryStatus === "sent" ? "success" : "warning",
         title:
           json.data?.deliveryStatus === "sent"
-            ? "Email Delivered"
-            : "Delivery Still Failing",
+            ? "Email Sent"
+            : "Email Delivery Failed",
         message:
           json.data?.deliveryStatus === "sent"
-            ? "Notification delivered successfully via Resend."
-            : json.data?.error ?? "Email provider rejected the delivery attempt.",
+            ? "The email update was delivered successfully."
+            : json.data?.error ?? "The email provider could not deliver this message.",
       });
       await refreshOverview(selectedProjectId || undefined);
+    } catch {
+      setFeedback({
+        tone: "danger",
+        title: "Network Error",
+        message: "Could not reach the email delivery service. Please try again.",
+      });
     } finally {
       setRetryingNotifId(null);
     }
@@ -346,7 +360,7 @@ export function PenaltiesClient({
 
   return (
     <ManagerShell
-      pageTitle="Weather Exemptions & Penalties"
+      pageTitle="Delays & Weather"
       userName={userName}
       userEmail={userEmail}
       authorizedRoles={authorizedRoles}
@@ -357,6 +371,7 @@ export function PenaltiesClient({
           variant="secondary"
           loading={refreshing}
           onClick={() => void refreshOverview(selectedProjectId || undefined)}
+          className="min-h-[40px]"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">Refresh</span>
@@ -365,47 +380,54 @@ export function PenaltiesClient({
     >
       <div className="flex flex-col gap-6">
         {/* KPI Row */}
-        <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <section
+          aria-label="Delay and weather summary"
+          className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+        >
           <MetricCard
-            label="Evaluated Milestones"
+            label="Checked Milestones"
             value={overview.counts.evaluatedMilestones}
-            subtext={`${overview.counts.disabledUnconfirmed} enforcement disabled`}
+            subtext={`${overview.counts.disabledUnconfirmed} rules off`}
             tone="default"
             icon={<Scale className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
             label="Rain-Exempt Days"
             value={overview.counts.totalRainExemptDays}
-            subtext="Verified via Open-Meteo"
+            subtext="Verified weather data"
             tone="verified"
             icon={<CloudRain className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Manual Review Held"
+            label="Needs Weather Check"
             value={overview.counts.manualReviewRequired}
-            subtext="Recent weather pending or unavailable"
+            subtext="Recent weather pending"
             tone="warning"
             icon={<AlertTriangle className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
           <MetricCard
-            label="Overrides / Email Alerts"
+            label="Adjusted Amounts"
             value={overview.counts.overridden}
-            subtext={`${overview.counts.failedEmails} failed email(s)`}
+            subtext={pluralize(overview.counts.failedEmails, "failed email")}
             tone={overview.counts.failedEmails > 0 ? "danger" : "default"}
             icon={<Mail className="h-4 w-4" />}
+            className="flex flex-col justify-between border-slate-200/90"
           />
         </section>
 
-        {/* Evaluation Toolbar */}
-        <section className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] space-y-3">
+        {/* Action Toolbar */}
+        <section className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-[240px]">
+              <div className="min-w-[220px]">
                 <label
                   htmlFor="penalty-project-select"
-                  className="block text-xs font-semibold text-ink mb-1"
+                  className="mb-1 block text-xs font-semibold text-ink"
                 >
-                  Target Project
+                  Project
                 </label>
                 <select
                   id="penalty-project-select"
@@ -415,17 +437,17 @@ export function PenaltiesClient({
                     setSelectedProjectId(next);
                     void refreshOverview(next || undefined);
                   }}
-                  className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-xs text-ink focus:border-accent"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 >
                   {overview.projects.length === 0 ? (
-                    <option value="">No managed projects yet</option>
+                    <option value="">No projects yet</option>
                   ) : (
                     overview.projects.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
                         {p.policy.penalty_enforcement_enabled
-                          ? " (Enforcement Active)"
-                          : " (Enforcement Off)"}
+                          ? " (Rules On)"
+                          : " (Rules Off)"}
                       </option>
                     ))
                   )}
@@ -439,35 +461,31 @@ export function PenaltiesClient({
                 onClick={() => void handleEvaluateProject()}
               >
                 <CloudRain className="h-4 w-4" aria-hidden="true" />
-                Evaluate Penalties &amp; Sync Open-Meteo
+                Check Delays &amp; Weather
               </Button>
             </div>
 
             {selectedProjectId && (
               <Link
-                href={`/manager/projects/${selectedProjectId}`}
+                href={`/manager/projects/${selectedProjectId}#settings`}
                 className="text-xs font-semibold text-accent hover:underline"
               >
-                Configure Project Rules &rarr;
+                Project Settings &rarr;
               </Link>
             )}
           </div>
 
           {activeProject && !activeProject.policy.penalty_enforcement_enabled && (
-            <Alert
-              tone="warning"
-              title="Penalty Enforcement Currently Disabled for Selected Project"
-            >
-              Assessments remain informational only (Enforcement Off) until you
-              save confirmed delay rules (currency, daily rate, rainfall
-              threshold) and enable enforcement inside{" "}
+            <Alert tone="warning" title="Late-Fee Rules Are Turned Off">
+              Results stay informational until you fill in your currency, daily
+              amount, and rain limit and turn on late-fee rules in{" "}
               <Link
-                href={`/manager/projects/${activeProject.id}`}
+                href={`/manager/projects/${activeProject.id}#settings`}
                 className="font-semibold underline"
               >
-                Project Policy Controls
+                Project Settings
               </Link>
-              . Weather assessments support delay tracking and do not act as
+              . Weather records support delay tracking and do not act as
               automatic deductions.
             </Alert>
           )}
@@ -482,26 +500,26 @@ export function PenaltiesClient({
         {/* Section Tabs */}
         <div
           role="tablist"
-          aria-label="Weather and penalty sections"
-          className="flex flex-wrap gap-2 border-b border-border pb-3"
+          aria-label="Delays and weather sections"
+          className="flex flex-wrap gap-2 border-b border-slate-200/80 pb-3"
         >
           {(
             [
               {
                 id: "assessments",
-                label: `Penalty Assessments (${filteredItems.length})`,
+                label: `Delay Records (${filteredItems.length})`,
               },
               {
                 id: "weather",
-                label: `Site Weather Records (${overview.weatherRecords.length})`,
+                label: `Weather History (${overview.weatherRecords.length})`,
               },
               {
                 id: "history",
-                label: `Audit History (${overview.history.length})`,
+                label: `Decision History (${overview.history.length})`,
               },
               {
                 id: "notifications",
-                label: `Email Delivery & Retries (${overview.notifications.length})`,
+                label: `Email Updates (${overview.notifications.length})`,
               },
             ] as const
           ).map((tab) => (
@@ -515,7 +533,7 @@ export function PenaltiesClient({
                 "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
                 activeTab === tab.id
                   ? "bg-accent text-white"
-                  : "bg-surface border border-border text-ink-secondary hover:bg-subtle hover:text-ink"
+                  : "border border-slate-200 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
               )}
             >
               {tab.label}
@@ -523,13 +541,13 @@ export function PenaltiesClient({
           ))}
         </div>
 
-        {/* TAB 1: Assessments */}
+        {/* TAB 1: Delay Records */}
         {activeTab === "assessments" &&
           (filteredItems.length === 0 ? (
             <EmptyState
               icon={<Scale className="h-5 w-5" />}
-              title="No milestones found"
-              description="Create a site and milestones in your project first, then run Evaluate Penalties & Sync Open-Meteo."
+              title="No milestones to check yet"
+              description="Add a site and milestones to your project first, then click Check Delays & Weather."
             />
           ) : (
             <div className="space-y-3">
@@ -543,7 +561,7 @@ export function PenaltiesClient({
                 return (
                   <article
                     key={item.milestoneId}
-                    className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] space-y-3"
+                    className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
@@ -566,11 +584,11 @@ export function PenaltiesClient({
 
                       <div className="flex flex-wrap items-center gap-2">
                         {effectiveAmount !== null && (
-                          <div className="rounded-lg border border-border bg-canvas px-3 py-1.5 text-right">
-                            <p className="text-[10px] font-semibold uppercase text-ink-muted">
+                          <div className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 text-right">
+                            <p className="text-[10px] font-semibold text-ink-muted uppercase">
                               {a?.status === "overridden"
-                                ? "Overridden Amount"
-                                : "Computed Penalty"}
+                                ? "Adjusted Amount"
+                                : "Calculated Amount"}
                             </p>
                             <p className="telemetry text-sm font-bold text-ink">
                               {a?.currency_snapshot ?? ""} {effectiveAmount}
@@ -585,7 +603,7 @@ export function PenaltiesClient({
                             void handleEvaluateProject(item.milestoneId)
                           }
                         >
-                          Sync / Re-evaluate
+                          Update Check
                         </Button>
                         {a && (
                           <Button
@@ -593,16 +611,16 @@ export function PenaltiesClient({
                             variant="secondary"
                             onClick={() => openOverrideModal(item)}
                           >
-                            Override Amount
+                            Adjust Amount
                           </Button>
                         )}
                       </div>
                     </div>
 
                     {a && (
-                      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-canvas p-3 text-xs sm:grid-cols-4">
+                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3 text-xs sm:grid-cols-4">
                         <div>
-                          <span className="text-ink-muted">Net Late Days</span>
+                          <span className="text-ink-muted">Late Days</span>
                           <p className="telemetry font-semibold text-ink">
                             {a.total_late_days}
                           </p>
@@ -617,16 +635,14 @@ export function PenaltiesClient({
                         </div>
                         <div>
                           <span className="text-ink-muted">
-                            Manual Review Days
+                            Needs Weather Check
                           </span>
                           <p className="telemetry font-semibold text-warning">
                             {a.manual_review_days}
                           </p>
                         </div>
                         <div>
-                          <span className="text-ink-muted">
-                            Chargeable Days
-                          </span>
+                          <span className="text-ink-muted">Counted as Late</span>
                           <p className="telemetry font-semibold text-danger">
                             {a.chargeable_days}
                           </p>
@@ -635,8 +651,8 @@ export function PenaltiesClient({
                     )}
 
                     {a?.status === "overridden" && a.override_reason && (
-                      <Alert tone="info" title="Manager Override Recorded">
-                        Override by <strong>{item.overriddenByName}</strong>:{" "}
+                      <Alert tone="info" title="Amount Adjusted">
+                        Updated by <strong>{item.overriddenByName}</strong>:{" "}
                         {a.override_reason}
                       </Alert>
                     )}
@@ -653,20 +669,20 @@ export function PenaltiesClient({
                           className="text-xs font-semibold text-accent hover:underline cursor-pointer"
                         >
                           {expanded
-                            ? "Hide daily weather breakdown"
-                            : `View daily breakdown (${a.breakdown.length} day(s))`}
+                            ? "Hide daily details"
+                            : `View daily details (${pluralize(a.breakdown.length, "day")})`}
                         </button>
 
                         {expanded && (
-                          <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-                            <table className="w-full border-collapse text-left text-xs">
-                              <thead className="border-b border-border bg-canvas">
+                          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
+                            <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                              <thead className="border-b border-slate-200/80 bg-canvas">
                                 <tr>
                                   <th className="px-3 py-2 font-semibold text-ink-secondary">
-                                    Local Date
+                                    Date
                                   </th>
                                   <th className="px-3 py-2 font-semibold text-ink-secondary">
-                                    Classification
+                                    Day Status
                                   </th>
                                   <th className="px-3 py-2 font-semibold text-ink-secondary">
                                     Rainfall
@@ -675,14 +691,14 @@ export function PenaltiesClient({
                                     Source
                                   </th>
                                   <th className="px-3 py-2 font-semibold text-ink-secondary">
-                                    Audit Reason
+                                    Notes
                                   </th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-border">
+                              <tbody className="divide-y divide-slate-200/80">
                                 {a.breakdown.map((day) => (
                                   <tr key={day.localDate}>
-                                    <td className="px-3 py-2 telemetry font-semibold text-ink">
+                                    <td className="telemetry px-3 py-2 font-semibold text-ink">
                                       {day.localDate}
                                     </td>
                                     <td className="px-3 py-2">
@@ -697,16 +713,16 @@ export function PenaltiesClient({
                                             : "neutral"
                                         }
                                       >
-                                        {day.dayStatus}
+                                        {formatDelayDayStatusLabel(day.dayStatus)}
                                       </Badge>
                                     </td>
-                                    <td className="px-3 py-2 telemetry text-ink">
+                                    <td className="telemetry px-3 py-2 text-ink">
                                       {day.rainfallMm !== null
                                         ? `${day.rainfallMm} mm`
                                         : "Unavailable"}
                                     </td>
-                                    <td className="px-3 py-2 telemetry text-ink-muted">
-                                      {day.dataSource ?? "n/a"}
+                                    <td className="px-3 py-2 text-ink-muted">
+                                      {formatWeatherSourceLabel(day.dataSource)}
                                     </td>
                                     <td className="px-3 py-2 text-ink-secondary">
                                       {day.reason}
@@ -725,66 +741,66 @@ export function PenaltiesClient({
             </div>
           ))}
 
-        {/* TAB 2: Weather Cache */}
+        {/* TAB 2: Weather History */}
         {activeTab === "weather" && (
           <div className="space-y-3">
             <p className="text-xs text-ink-secondary">
-              Weather telemetry sourced from{" "}
+              Weather data by{" "}
               <a
                 href="https://open-meteo.com/"
                 target="_blank"
                 rel="noreferrer"
                 className="font-semibold text-accent underline"
               >
-                Open-Meteo.com
+                Open-Meteo
               </a>{" "}
-              (CC BY 4.0). Recent dates within the ~5-day archive lag are held
-              for review and never assumed to have 0 mm rainfall.
+              (CC BY 4.0). Recent dates still waiting for confirmed weather data
+              are held for manual check and never assumed dry.
             </p>
             {overview.weatherRecords.length === 0 ? (
               <EmptyState
                 icon={<CloudRain className="h-5 w-5" />}
-                title="No cached weather records yet"
-                description="Run Evaluate Penalties & Sync Open-Meteo once enforcement is configured to cache daily site rainfall."
+                title="No weather records yet"
+                description="Click Check Delays & Weather to download daily rainfall records for your sites."
               />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="border-b border-border bg-canvas">
+              <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead className="border-b border-slate-200/80 bg-canvas/80">
                     <tr>
                       <th className="px-4 py-3 font-semibold text-ink-secondary">
-                        Site &amp; Timezone
+                        Site &amp; Time Zone
                       </th>
                       <th className="px-4 py-3 font-semibold text-ink-secondary">
-                        Local Date
+                        Date
                       </th>
                       <th className="px-4 py-3 font-semibold text-ink-secondary">
-                        Variable / Rainfall
+                        Measurement &amp; Rainfall
                       </th>
                       <th className="px-4 py-3 font-semibold text-ink-secondary">
-                        Source / Status
+                        Status
                       </th>
                       <th className="px-4 py-3 font-semibold text-ink-secondary">
-                        Retrieved At
+                        Updated
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-slate-200/80">
                     {overview.weatherRecords.map((w) => (
                       <tr key={w.id}>
                         <td className="px-4 py-3">
                           <p className="font-semibold text-ink">{w.siteName}</p>
                           <p className="telemetry text-ink-muted">{w.timezone}</p>
                         </td>
-                        <td className="px-4 py-3 telemetry font-semibold text-ink">
+                        <td className="telemetry px-4 py-3 font-semibold text-ink">
                           {w.local_date}
                         </td>
-                        <td className="px-4 py-3 telemetry text-ink">
-                          {w.weather_variable ?? "n/a"}:{" "}
-                          <strong>
+                        <td className="px-4 py-3 text-ink">
+                          {formatWeatherVariableLabel(w.weather_variable)}:{" "}
+                          <strong className="telemetry">
                             {w.rainfall_mm !== null
                               ? `${w.rainfall_mm} mm`
-                              : "Awaiting Confirmation (Not Treated as 0 mm)"}
+                              : "Waiting for confirmation"}
                           </strong>
                         </td>
                         <td className="px-4 py-3">
@@ -807,7 +823,7 @@ export function PenaltiesClient({
                         </td>
                         <td
                           suppressHydrationWarning
-                          className="px-4 py-3 telemetry text-ink-muted"
+                          className="telemetry px-4 py-3 text-ink-muted"
                         >
                           {new Date(w.fetched_at).toLocaleString()}
                         </td>
@@ -820,20 +836,20 @@ export function PenaltiesClient({
           </div>
         )}
 
-        {/* TAB 3: Audit History */}
+        {/* TAB 3: Decision History */}
         {activeTab === "history" &&
           (overview.history.length === 0 ? (
             <EmptyState
               icon={<History className="h-5 w-5" />}
-              title="No penalty audit history yet"
-              description="Evaluations and manager overrides append immutable audit records here."
+              title="No decision history yet"
+              description="Delay checks and amount adjustments will appear here permanently."
             />
           ) : (
             <div className="space-y-2.5">
               {overview.history.map((h) => (
                 <div
                   key={h.id}
-                  className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] flex flex-wrap items-start justify-between gap-3 text-xs"
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 text-xs shadow-[var(--shadow-card)]"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -854,10 +870,14 @@ export function PenaltiesClient({
                       <span className="text-ink-muted">by {h.actorName}</span>
                     </div>
                     <p className="text-ink-secondary">
-                      Status: {h.previousStatus ?? "none"} &rarr;{" "}
-                      <strong>{h.newStatus}</strong>
+                      Status:{" "}
+                      {h.previousStatus
+                        ? formatAssessmentStatusLabel(h.previousStatus)
+                        : "None"}{" "}
+                      &rarr;{" "}
+                      <strong>{formatAssessmentStatusLabel(h.newStatus)}</strong>
                       {h.newAmount !== null &&
-                        ` · Amount: ${h.previousAmount ?? "n/a"} -> ${h.newAmount}`}
+                        ` · Amount: ${h.previousAmount ?? "—"} → ${h.newAmount}`}
                     </p>
                     {h.reason && (
                       <p className="rounded bg-canvas px-2.5 py-1.5 text-ink">
@@ -876,49 +896,49 @@ export function PenaltiesClient({
             </div>
           ))}
 
-        {/* TAB 4: Notification Delivery & Retry Queue */}
+        {/* TAB 4: Email Updates */}
         {activeTab === "notifications" &&
           (overview.notifications.length === 0 ? (
             <EmptyState
               icon={<Mail className="h-5 w-5" />}
-              title="No project notifications recorded yet"
-              description="Submissions, review decisions, and delay records generate in-app and email notifications logged here."
+              title="No email updates yet"
+              description="Email updates from submissions, reviews, and delay checks will appear here."
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-border bg-canvas">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
+              <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th className="px-4 py-3 font-semibold text-ink-secondary">
-                      Subject &amp; Event
+                      Message
                     </th>
                     <th className="px-4 py-3 font-semibold text-ink-secondary">
                       Recipient
                     </th>
                     <th className="px-4 py-3 font-semibold text-ink-secondary">
-                      Delivery Status
+                      Status
                     </th>
                     <th className="px-4 py-3 font-semibold text-ink-secondary">
-                      Attempts / Error
+                      Attempts
                     </th>
                     <th className="px-4 py-3 text-right font-semibold text-ink-secondary">
                       Action
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-slate-200/80">
                   {overview.notifications.map((n) => (
                     <tr key={n.id}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-ink">{n.subject}</p>
-                        <p className="telemetry text-[11px] text-ink-muted">
-                          {n.event_type} ·{" "}
-                          <span suppressHydrationWarning>
+                        <p className="text-[11px] text-ink-muted">
+                          {formatNotificationEventLabel(n.event_type)} ·{" "}
+                          <span suppressHydrationWarning className="telemetry">
                             {new Date(n.created_at).toLocaleString()}
                           </span>
                         </p>
                       </td>
-                      <td className="px-4 py-3 telemetry text-ink-secondary">
+                      <td className="telemetry px-4 py-3 text-ink-secondary">
                         {n.recipient_email}
                       </td>
                       <td className="px-4 py-3">
@@ -926,7 +946,7 @@ export function PenaltiesClient({
                       </td>
                       <td className="px-4 py-3 text-ink-secondary">
                         <span className="telemetry">
-                          #{n.attempt_count} attempt(s)
+                          {pluralize(n.attempt_count, "attempt")}
                         </span>
                         {n.last_error && (
                           <p className="mt-0.5 max-w-xs truncate text-[11px] text-danger">
@@ -942,10 +962,10 @@ export function PenaltiesClient({
                             loading={retryingNotifId === n.id}
                             onClick={() => void handleRetryNotification(n.id)}
                           >
-                            Retry Email
+                            Send Again
                           </Button>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-verified font-semibold">
+                          <span className="inline-flex items-center gap-1 font-semibold text-verified">
                             <CheckCircle2
                               className="h-3.5 w-3.5"
                               aria-hidden="true"
@@ -962,11 +982,11 @@ export function PenaltiesClient({
           ))}
       </div>
 
-      {/* Override Modal */}
+      {/* Adjustment Modal */}
       <Modal
         open={Boolean(overrideTarget)}
         onClose={() => !overrideSubmitting && setOverrideTarget(null)}
-        title="Override Milestone Penalty Amount"
+        title="Adjust Delay Amount"
         description={
           overrideTarget
             ? `${overrideTarget.milestoneTitle} (${overrideTarget.projectName})`
@@ -986,7 +1006,7 @@ export function PenaltiesClient({
               form="penalty-override-form"
               loading={overrideSubmitting}
             >
-              Confirm Override
+              Save Adjustment
             </Button>
           </>
         }
@@ -1002,13 +1022,13 @@ export function PenaltiesClient({
               aria-hidden="true"
             />
             <span>
-              Financial overrides require a justification and write permanently
-              to the append-only audit log.
+              Adjusting an amount requires a clear reason and is saved
+              permanently in decision history.
             </span>
           </div>
 
           <Input
-            label={`Override Amount (${
+            label={`Adjusted Amount (${
               overrideTarget?.assessment?.currency_snapshot ?? "Currency"
             })`}
             type="number"
@@ -1021,7 +1041,7 @@ export function PenaltiesClient({
           />
 
           <Textarea
-            label="Mandatory Override Justification"
+            label="Reason for Adjustment"
             required
             rows={3}
             value={overrideReasonInput}
@@ -1030,7 +1050,7 @@ export function PenaltiesClient({
               if (overrideError) setOverrideError(null);
             }}
             error={overrideError ?? undefined}
-            placeholder="e.g., Localized rooftop rain event verified on site logs or client waiver granted..."
+            placeholder="e.g., Heavy local rain confirmed in site log, or waiver approved by client..."
           />
         </form>
       </Modal>

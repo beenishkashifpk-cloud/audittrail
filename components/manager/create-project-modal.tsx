@@ -21,19 +21,24 @@ export function CreateProjectModal({
   const [description, setDescription] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [nameError, setNameError] = React.useState<string | null>(null);
 
   const reset = () => {
     setName("");
     setCode("");
     setDescription("");
     setError(null);
+    setNameError(null);
   };
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (loading) return;
     setError(null);
+    setNameError(null);
+
     if (name.trim().length < 2) {
-      setError("Project name must be at least 2 characters.");
+      setNameError("Project name must be at least 2 characters.");
       return;
     }
 
@@ -48,9 +53,9 @@ export function CreateProjectModal({
           description: description.trim() || null,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setError(json?.message ?? "Failed to create project.");
+        setError(json?.message ?? "Could not create project. Please try again.");
         return;
       }
 
@@ -65,8 +70,8 @@ export function CreateProjectModal({
       } else {
         router.refresh();
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error while creating project.");
+    } catch {
+      setError("Network error while creating project. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -76,15 +81,17 @@ export function CreateProjectModal({
     <Modal
       open={open}
       onClose={() => {
+        if (loading) return;
         reset();
         onClose();
       }}
       title="Create Project"
-      description="You will be assigned as Manager for this project. Delay penalties stay off until confirmed."
+      description="You'll be added as Project Manager. Late-fee rules stay off until you turn them on."
       footer={
         <>
           <Button
             variant="secondary"
+            disabled={loading}
             onClick={() => {
               reset();
               onClose();
@@ -104,7 +111,11 @@ export function CreateProjectModal({
           label="Project Name"
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={nameError ?? undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (nameError) setNameError(null);
+          }}
           placeholder="e.g. SunGrid Rooftop 250kW"
         />
         <Input
@@ -118,7 +129,7 @@ export function CreateProjectModal({
           label="Project Description (Optional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Brief overview of the construction or solar work."
+          placeholder="Short overview of the site work for your team."
         />
       </form>
     </Modal>

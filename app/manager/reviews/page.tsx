@@ -9,20 +9,26 @@ import {
 import { getManagerReviewQueue } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
-  title: "Evidence Review Queue — Manager",
+  title: "Evidence Review — Manager",
 };
 
 function QueueFallback() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
-        <CardSkeleton />
+    <div className="flex min-h-screen bg-canvas">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="h-16 border-b border-slate-200/80 bg-surface" />
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+            <CardSkeleton />
+          </div>
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
       </div>
-      <CardSkeleton />
-      <CardSkeleton />
     </div>
   );
 }
@@ -43,15 +49,15 @@ async function ManagerReviewsLoader() {
       memberships.length === 0
         ? "Go to Account Status"
         : rolesSet.has("worker")
-        ? "Return to Worker Workspace"
-        : "Return to Client Portal";
+        ? "Go to Worker Workspace"
+        : "Go to Client Portal";
     return (
       <UnauthorizedState
-        title="Manager Review Access Required"
+        title="Manager Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Only authorized project managers can view and decide submitted field evidence."
+            ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
+            : "Only Project Managers can review submitted site photos and record decisions."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}
@@ -64,20 +70,20 @@ async function ManagerReviewsLoader() {
     if (queueResult.status === 403) {
       return (
         <UnauthorizedState
-          title="Manager Access Denied"
+          title="You don't have access to this page"
           description={queueResult.message}
           returnHref="/manager"
-          returnLabel="Return to Manager Dashboard"
+          returnLabel="Back to Dashboard"
         />
       );
     }
 
     return (
       <UnauthorizedState
-        title="Unable to Load Review Queue"
+        title="Couldn't Load Review Queue"
         description={queueResult.message}
         returnHref="/manager"
-        returnLabel="Return to Manager Dashboard"
+        returnLabel="Back to Dashboard"
       />
     );
   }

@@ -31,6 +31,11 @@ import {
   Textarea,
 } from "@/components/ui";
 import { formatCoordinates } from "@/lib/domain/geofence";
+import {
+  formatImageFormatLabel,
+  formatMilestoneStatusLabel,
+  pluralize,
+} from "@/lib/domain/manager-labels";
 import type { ManagerSubmissionDetail } from "@/lib/domain/reviews";
 import { cn } from "@/lib/utils/cn";
 
@@ -85,8 +90,8 @@ export function EvidenceInspectorClient({
     showReload?: boolean;
   } | null>(null);
 
-  // Maintain one deterministic idempotency key per (decision, reason) payload so
-  // retrying after a dropped response safely replays instead of triggering 409 conflict.
+  // Reuse one key per decision payload so retries after dropped connections
+  // safely return the already-recorded decision instead of creating duplicates.
   const idempotencyRef = React.useRef<{
     fingerprint: string;
     key: string;
@@ -114,13 +119,13 @@ export function EvidenceInspectorClient({
       const res = await fetch(`/api/manager/reviews/${detail.submissionId}`, {
         cache: "no-store",
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         setFeedback({
           tone: "danger",
-          title: "Refresh failed",
+          title: "Couldn't refresh submission",
           message:
-            json?.message ?? "Could not reload the latest evidence state.",
+            json?.message ?? "Could not load the latest photo and status right now.",
         });
         return;
       }
@@ -129,8 +134,8 @@ export function EvidenceInspectorClient({
     } catch {
       setFeedback({
         tone: "danger",
-        title: "Network error",
-        message: "Unable to reach the server to refresh evidence details.",
+        title: "Connection lost",
+        message: "Unable to reach the server to refresh this submission.",
       });
     } finally {
       setRefreshingDetail(false);
@@ -149,10 +154,11 @@ export function EvidenceInspectorClient({
     decision: "approved" | "rejected",
     rawReason: string
   ) {
+    if (submitting) return;
     const trimmedReason = rawReason.trim();
     if (decision === "rejected" && trimmedReason.length < 3) {
       setRejectReasonError(
-        "Enter a clear rejection reason (at least 3 characters) explaining what the worker must recapture."
+        "Enter a clear reason (at least 3 characters) explaining what the worker needs to retake."
       );
       return;
     }
@@ -177,7 +183,7 @@ export function EvidenceInspectorClient({
         }
       );
 
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
 
       if (!res.ok || !json?.ok) {
         if (res.status === 409) {
@@ -185,10 +191,10 @@ export function EvidenceInspectorClient({
           setRejectModalOpen(false);
           setFeedback({
             tone: "warning",
-            title: "Concurrent Decision Conflict (HTTP 409)",
+            title: "This submission was already updated",
             message:
               json?.message ??
-              "This submission was already decided by another manager or replaced by a newer submission. Reload to inspect the latest status.",
+              "Another manager already recorded a decision or a newer photo was submitted. Refresh to see the latest status.",
             showReload: true,
           });
           return;
@@ -199,10 +205,10 @@ export function EvidenceInspectorClient({
           setRejectModalOpen(false);
           setFeedback({
             tone: "danger",
-            title: "Decision Blocked by Authorization Policy",
+            title: "Action not allowed",
             message:
               json?.message ??
-              "You are not permitted to record a decision on this submission.",
+              "You do not have permission to decide this submission.",
           });
           return;
         }
@@ -210,29 +216,26 @@ export function EvidenceInspectorClient({
         const fieldMessage =
           json?.details?.fields?.reason?.[0] ??
           json?.message ??
-          "Could not record manager decision.";
+          "Could not save your decision. Please try again.";
         if (decision === "rejected" && rejectModalOpen) {
           setRejectReasonError(fieldMessage);
         } else {
           setFeedback({
             tone: "danger",
-            title: "Decision Failed",
+            title: "Couldn't save decision",
             message: fieldMessage,
           });
         }
         return;
       }
 
-      // Close confirmation modals & persist UI note
       setApproveModalOpen(false);
       setRejectModalOpen(false);
       if (decision === "rejected") {
         setManagerNote(trimmedReason);
       }
 
-      const replayedTag = json.replayed
-        ? " (Safe idempotent replay — already recorded)"
-        : "";
+      const replayedTag = json.replayed ? " (Already recorded)" : "";
       setFeedback({
         tone: decision === "approved" ? "success" : "warning",
         title:
@@ -241,8 +244,8 @@ export function EvidenceInspectorClient({
             : `Submission Rejected${replayedTag}`,
         message:
           decision === "approved"
-            ? "Milestone marked Approved and locked. Approved evidence is now eligible for the authorized Client Portal."
-            : `Submission rejected and returned to ${detail.worker.fullName} for resubmission. Reason preserved in immutable audit history.`,
+            ? "This milestone is now approved and visible in the Client Portal."
+            : `Sent back to ${detail.worker.fullName} to upload a new photo. Your reason is saved in the permanent decision history.`,
       });
 
       await refreshSubmissionDetail();
@@ -250,9 +253,9 @@ export function EvidenceInspectorClient({
     } catch {
       setFeedback({
         tone: "danger",
-        title: "Network Interrupted",
+        title: "Connection lost",
         message:
-          "Connection dropped while submitting your decision. You can safely retry — the same idempotency key will prevent duplicate transitions.",
+          "Your connection dropped while saving this decision. Please try again — your previous action will not be duplicated.",
       });
     } finally {
       setSubmitting(false);
@@ -261,7 +264,7 @@ export function EvidenceInspectorClient({
 
   const distanceText =
     detail.telemetry.distanceFromSiteMeters !== null
-      ? `${detail.telemetry.distanceFromSiteMeters}m / ${detail.site.radiusMeters}m configured`
+      ? `${detail.telemetry.distanceFromSiteMeters}m of ${detail.site.radiusMeters}m allowed`
       : "Unavailable (GPS not captured)";
 
   const capturedCoordsText =
@@ -276,30 +279,28 @@ export function EvidenceInspectorClient({
   const siteCoordsText =
     detail.site.latitude !== null && detail.site.longitude !== null
       ? formatCoordinates(detail.site.latitude, detail.site.longitude)
-      : "Configured on site map";
+      : "Set on site map";
 
   return (
     <ManagerShell
-      pageTitle={`Submission #${detail.shortCode}`}
+      pageTitle="Review Submission"
       userName={userName}
       userEmail={userEmail}
       authorizedRoles={authorizedRoles}
       pendingReviewCount={pendingReviewCount}
       headerAction={
-        <div className="flex items-center gap-2">
-          <Link
-            href="/manager/reviews"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Review Queue</span>
-          </Link>
-        </div>
+        <Link
+          href="/manager/reviews"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">Review Queue</span>
+        </Link>
       }
     >
       <div className="flex flex-col gap-6">
-        {/* Top Context Strip: Clear Separation of System Verification vs Manager Review */}
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 shadow-[var(--shadow-card)]">
+        {/* Top Context Strip */}
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-surface px-4 py-4 shadow-[var(--shadow-card)] sm:px-5">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-accent">
               {detail.project.name}
@@ -310,21 +311,21 @@ export function EvidenceInspectorClient({
               {detail.milestone.title}
             </h2>
             <p className="telemetry text-xs text-ink-muted">
-              Submission #{detail.shortCode} · Attempt #{detail.attemptNumber} ·
-              Submitted by {detail.worker.fullName}
+              Attempt #{detail.attemptNumber} · #{detail.shortCode} · Sent by{" "}
+              {detail.worker.fullName}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-col items-start sm:items-end gap-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-                Automated Checks
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col items-start gap-1 sm:items-end">
+              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
+                Location &amp; Photo Checks
               </span>
               <SystemVerificationPill status={detail.systemVerificationStatus} />
             </div>
-            <div className="hidden sm:block h-8 w-px bg-border" aria-hidden="true" />
-            <div className="flex flex-col items-start sm:items-end gap-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+            <div className="hidden h-8 w-px bg-slate-200 sm:block" aria-hidden="true" />
+            <div className="flex flex-col items-start gap-1 sm:items-end">
+              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
                 Manager Review
               </span>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
@@ -332,29 +333,29 @@ export function EvidenceInspectorClient({
           </div>
         </section>
 
-        {/* Primary Split Panel: Left Private Signed Photo Viewer + Right Telemetry & Metadata */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Left: Evidence Image Viewer & Matched Reference Comparison */}
+        {/* Primary Split Panel */}
+        <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Left: Photo Viewer & Comparison */}
           <div className="flex flex-col gap-4 lg:col-span-7">
-            <div className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] flex flex-col gap-3">
-              <div className="relative overflow-hidden rounded-lg border border-border bg-navy/5">
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+              <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-navy/5">
                 {detail.signedImageUrl && !imageBroken ? (
                   <>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={detail.signedImageUrl}
-                      alt={`Submitted evidence for ${detail.milestone.title}`}
+                      alt={`Submitted photo for ${detail.milestone.title}`}
                       onError={() => setImageBroken(true)}
-                      className="max-h-[460px] w-full object-contain bg-canvas"
+                      className="max-h-[460px] w-full bg-canvas object-contain"
                     />
                     <button
                       type="button"
                       onClick={() => setZoomOpen(true)}
-                      aria-label="Inspect full-resolution photo"
-                      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy cursor-pointer"
+                      aria-label="Open full-size photo"
+                      className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy cursor-pointer"
                     >
                       <Expand className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Inspect Full Size</span>
+                      <span>View Full Size</span>
                     </button>
                   </>
                 ) : (
@@ -364,11 +365,11 @@ export function EvidenceInspectorClient({
                     </span>
                     <div className="max-w-sm space-y-1">
                       <p className="text-sm font-semibold text-ink">
-                        Photo Link Expired or Unavailable
+                        Photo link expired or unavailable
                       </p>
                       <p className="text-xs text-ink-secondary">
                         {detail.signedUrlError ??
-                          "Evidence photos are stored privately for security. Click below to load a fresh viewing link."}
+                          "Photos are stored privately for security. Click below to load a fresh viewing link."}
                       </p>
                     </div>
                     <Button
@@ -378,19 +379,19 @@ export function EvidenceInspectorClient({
                       onClick={() => void refreshSubmissionDetail()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Refresh Photo Link
+                      Refresh Photo
                     </Button>
                   </div>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-                <div className="flex flex-wrap items-center gap-2 telemetry">
+                <div className="telemetry flex flex-wrap items-center gap-2">
                   <span>
                     {detail.imageWidth} &times; {detail.imageHeight}px
                   </span>
                   <span>&middot;</span>
-                  <span>{detail.mimeType}</span>
+                  <span>{formatImageFormatLabel(detail.mimeType)}</span>
                   <span>&middot;</span>
                   <span>{formatFileSize(detail.fileSizeBytes)}</span>
                 </div>
@@ -417,19 +418,19 @@ export function EvidenceInspectorClient({
               </div>
 
               {detail.workerNotes && (
-                <div className="rounded-lg border border-border bg-canvas px-3.5 py-2.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    Field Worker Notes
+                <div className="rounded-lg border border-slate-200/80 bg-canvas px-3.5 py-2.5">
+                  <p className="text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
+                    Worker Notes
                   </p>
                   <p className="mt-1 text-sm text-ink">{detail.workerNotes}</p>
                 </div>
               )}
 
-              {/* Submission Attempt Switcher (when resubmissions exist) */}
+              {/* Submission Attempt Switcher */}
               {detail.attempts.length > 1 && (
-                <div className="border-t border-border pt-3 space-y-2">
+                <div className="space-y-2 border-t border-slate-200/80 pt-3">
                   <p className="text-xs font-semibold text-ink">
-                    Milestone Submission Attempts ({detail.attempts.length})
+                    All Attempts ({detail.attempts.length})
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {detail.attempts.map((att) => {
@@ -442,25 +443,13 @@ export function EvidenceInspectorClient({
                             "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
                             current
                               ? "border-accent bg-[var(--status-info-bg)] text-accent"
-                              : "border-border bg-canvas text-ink-secondary hover:border-border-strong hover:text-ink"
+                              : "border-slate-200 bg-canvas text-ink-secondary hover:border-slate-300 hover:text-ink"
                           )}
                         >
                           <span className="telemetry">
                             Attempt #{att.attemptNumber}
                           </span>
-                          <Badge
-                            tone={
-                              att.reviewStatus === "approved"
-                                ? "verified"
-                                : att.reviewStatus === "rejected"
-                                ? "danger"
-                                : att.reviewStatus === "pending_review"
-                                ? "warning"
-                                : "neutral"
-                            }
-                          >
-                            {att.reviewStatus.replace("_", " ")}
-                          </Badge>
+                          <SubmissionReviewStatusPill status={att.reviewStatus} />
                         </Link>
                       );
                     })}
@@ -469,17 +458,17 @@ export function EvidenceInspectorClient({
               )}
             </div>
 
-            {/* Matched Reference Comparison Card (only shown when duplicate/similar flagged) */}
+            {/* Matched Reference Comparison Card */}
             {detail.integrity.matchedEvidence && (
-              <div className="rounded-xl border border-[var(--status-warning-border)] bg-surface p-4 shadow-[var(--shadow-card)] space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-3 rounded-xl border border-[var(--status-warning-border)] bg-surface p-4 shadow-[var(--shadow-card)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-headline text-sm font-semibold text-ink">
-                      Matched Earlier Evidence Comparison
+                      Similar Photo Found Earlier
                     </h3>
                     <p className="text-xs text-ink-secondary">
-                      Compare side-by-side before deciding — visual similarity
-                      alone is not proof of fraud.
+                      Compare both photos carefully before deciding — similar
+                      angles can sometimes trigger this alert.
                     </p>
                   </div>
                   <DuplicateStatusPill
@@ -488,23 +477,23 @@ export function EvidenceInspectorClient({
                 </div>
 
                 {detail.integrity.matchedEvidence.crossProjectRedacted ? (
-                  <Alert tone="info" title="Cross-Project Privacy Redaction">
-                    This image matched an earlier submission in another project
-                    outside your authorized manager scope (
+                  <Alert tone="info" title="Match Found in Another Project">
+                    This photo matched an earlier submission in another project
+                    outside your access (
                     {detail.integrity.matchedEvidence.similarityPercent !== null
                       ? `${detail.integrity.matchedEvidence.similarityPercent}% visual match`
                       : "exact duplicate photo"}
-                    ). Cross-project images and project details are intentionally
-                    withheld.
+                    ). Details and images from that project are hidden for
+                    privacy.
                   </Alert>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 items-center rounded-lg border border-border bg-canvas p-3">
-                    <div className="sm:col-span-5 overflow-hidden rounded border border-border bg-surface">
+                  <div className="grid grid-cols-1 items-center gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3 sm:grid-cols-12">
+                    <div className="overflow-hidden rounded border border-slate-200 bg-surface sm:col-span-5">
                       {detail.integrity.matchedEvidence.signedImageUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={detail.integrity.matchedEvidence.signedImageUrl}
-                          alt="Earlier matched evidence reference"
+                          alt="Earlier matched submission photo"
                           className="h-36 w-full object-cover"
                         />
                       ) : (
@@ -513,7 +502,7 @@ export function EvidenceInspectorClient({
                         </div>
                       )}
                     </div>
-                    <div className="sm:col-span-7 space-y-1.5 text-xs">
+                    <div className="space-y-1.5 text-xs sm:col-span-7">
                       <p className="font-semibold text-ink">
                         {detail.integrity.matchedEvidence.milestoneTitle ??
                           "Earlier Submission"}
@@ -540,7 +529,7 @@ export function EvidenceInspectorClient({
                           href={`/manager/reviews/${detail.integrity.matchedEvidence.matchedSubmissionId}`}
                           className="inline-block pt-1 font-semibold text-accent hover:underline"
                         >
-                          Inspect Matched Submission &rarr;
+                          Open Matched Submission &rarr;
                         </Link>
                       )}
                     </div>
@@ -550,20 +539,19 @@ export function EvidenceInspectorClient({
             )}
           </div>
 
-          {/* Right: Telemetry, Integrity & Policy Metadata */}
+          {/* Right: Photo & Location Details */}
           <div className="flex flex-col gap-4 lg:col-span-5">
-            <div className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
+            <div className="space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
               <div>
                 <h3 className="font-headline text-base font-semibold text-ink">
-                  Automated Check Details
+                  Photo &amp; Location Details
                 </h3>
                 <p className="text-xs text-ink-secondary">
-                  Location boundary distance and photo reuse checks computed on
-                  the server.
+                  Automatic checks verify where the photo was taken and whether
+                  it was used before.
                 </p>
               </div>
 
-              {/* Duplicate / Visual Similarity Notice (strictly non-accusatory!) */}
               <Alert
                 tone={
                   detail.integrity.duplicateNotice.tone === "verified"
@@ -577,20 +565,20 @@ export function EvidenceInspectorClient({
                 {detail.integrity.duplicateNotice.body}
               </Alert>
 
-              {/* Location & Boundary Checks */}
-              <div className="space-y-2.5 border-t border-border pt-3 text-xs">
+              {/* Site Location */}
+              <div className="space-y-2.5 border-t border-slate-200/80 pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  Site Location Checks
+                  Site Location
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Boundary Status</span>
+                  <span className="text-ink-secondary">Location Status</span>
                   <LocationStatusPill status={detail.telemetry.locationStatus} />
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Submitted Location</span>
+                  <span className="text-ink-secondary">Photo Location</span>
                   <span className="telemetry text-right font-medium text-ink">
                     {capturedCoordsText}
                   </span>
@@ -604,16 +592,14 @@ export function EvidenceInspectorClient({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">
-                    Distance vs. Site Radius
-                  </span>
+                  <span className="text-ink-secondary">Distance from Site</span>
                   <span className="telemetry text-right font-semibold text-ink">
                     {distanceText}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Location Accuracy</span>
+                  <span className="text-ink-secondary">GPS Accuracy</span>
                   <span className="telemetry text-right text-ink">
                     {detail.telemetry.gpsAccuracyMeters !== null
                       ? `±${detail.telemetry.gpsAccuracyMeters}m`
@@ -623,16 +609,14 @@ export function EvidenceInspectorClient({
               </div>
 
               {/* Timestamps */}
-              <div className="space-y-2 border-t border-border pt-3 text-xs">
+              <div className="space-y-2 border-t border-slate-200/80 pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <Clock className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                  Evidence Timestamps
+                  Dates &amp; Times
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">
-                    Capture Time (Device)
-                  </span>
+                  <span className="text-ink-secondary">Photo Taken</span>
                   <span
                     suppressHydrationWarning
                     className="telemetry text-right text-ink"
@@ -644,9 +628,7 @@ export function EvidenceInspectorClient({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">
-                    Server Receipt (Confirmed)
-                  </span>
+                  <span className="text-ink-secondary">Received</span>
                   <span
                     suppressHydrationWarning
                     className="telemetry text-right font-semibold text-ink"
@@ -666,18 +648,18 @@ export function EvidenceInspectorClient({
                 </div>
               </div>
 
-              {/* Duplicate & Similarity Check */}
-              <div className="space-y-2 border-t border-border pt-3 text-xs">
+              {/* Photo Reuse Check */}
+              <div className="space-y-2 border-t border-slate-200/80 pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <ShieldCheck
                     className="h-3.5 w-3.5 text-accent"
                     aria-hidden="true"
                   />
-                  Duplicate &amp; Similar Photo Check
+                  Photo Reuse Check
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Check Result</span>
+                  <span className="text-ink-secondary">Result</span>
                   <DuplicateStatusPill
                     status={detail.integrity.duplicateStatus}
                   />
@@ -692,11 +674,11 @@ export function EvidenceInspectorClient({
                   </div>
                 )}
 
-                <details className="rounded-lg border border-border bg-canvas px-3 py-2">
+                <details className="rounded-lg border border-slate-200/80 bg-canvas px-3 py-2">
                   <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">
                     Technical Reference Details
                   </summary>
-                  <div className="mt-2 space-y-1.5 border-t border-border pt-2">
+                  <div className="mt-2 space-y-1.5 border-t border-slate-200/80 pt-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-ink-secondary">File Fingerprint</span>
                       <span
@@ -725,24 +707,27 @@ export function EvidenceInspectorClient({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-ink-secondary">Policy Scope</span>
                       <span className="telemetry text-right text-ink-muted">
-                        {detail.integrity.duplicateCheckScope} ·{" "}
+                        {detail.integrity.duplicateCheckScope === "global"
+                          ? "All projects"
+                          : "This project"}{" "}
+                        ·{" "}
                         {detail.integrity.configuredPhashThreshold !== null
                           ? `≤ ${detail.integrity.configuredPhashThreshold}`
-                          : "threshold unconfirmed"}
+                          : "default"}
                       </span>
                     </div>
                   </div>
                 </details>
               </div>
 
-              {/* Worker Metadata */}
-              <div className="space-y-1.5 border-t border-border pt-3 text-xs">
+              {/* Submitting Worker */}
+              <div className="space-y-1.5 border-t border-slate-200/80 pt-3 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold text-ink">
                   <UserCheck
                     className="h-3.5 w-3.5 text-accent"
                     aria-hidden="true"
                   />
-                  Submitting Worker
+                  Submitted By
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Name</span>
@@ -760,27 +745,26 @@ export function EvidenceInspectorClient({
                 )}
               </div>
 
-              <p className="border-t border-border pt-3 text-[11px] leading-relaxed text-ink-muted">
-                Note: GPS and hash telemetry confirm device location and file
-                uniqueness, not visual workmanship quality. Final approval
-                always requires human Manager judgment.
+              <p className="border-t border-slate-200/80 pt-3 text-[11px] leading-relaxed text-ink-muted">
+                Location and photo checks help verify where and when a photo was
+                taken, not work quality. Final approval always requires your
+                review.
               </p>
             </div>
           </div>
         </section>
 
-        {/* Bottom Decision Bar + Immutable Audit History */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-          {/* Manager Decision Card */}
-          <div className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4 lg:col-span-7">
+        {/* Bottom Decision Card + Decision History */}
+        <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-headline text-base font-semibold text-ink">
-                  Manager Decision
+                  Your Decision
                 </h3>
                 <p className="text-xs text-ink-secondary">
-                  Decisions are locked once recorded so conflicting reviews
-                  cannot overwrite each other.
+                  Once saved, your decision is locked so reviews cannot overwrite
+                  each other.
                 </p>
               </div>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
@@ -797,7 +781,7 @@ export function EvidenceInspectorClient({
                       loading={refreshingDetail}
                       onClick={() => void refreshSubmissionDetail()}
                     >
-                      Reload Latest Status
+                      Refresh Status
                     </Button>
                   )}
                 </div>
@@ -807,12 +791,12 @@ export function EvidenceInspectorClient({
             {detail.policy.selfApprovalBlocked ? (
               <Alert
                 tone="warning"
-                title="Self-Approval Blocked by Project Policy"
+                title="Another Manager Must Review This Photo"
               >
                 {detail.policy.decisionDisabledReason}
               </Alert>
             ) : !detail.policy.canDecide ? (
-              <div className="rounded-lg border border-border bg-canvas p-4 space-y-2 text-sm">
+              <div className="space-y-2 rounded-lg border border-slate-200/80 bg-canvas p-4 text-sm">
                 <p className="font-semibold text-ink">
                   {detail.policy.decisionDisabledReason}
                 </p>
@@ -830,9 +814,9 @@ export function EvidenceInspectorClient({
                   </p>
                 )}
                 {detail.milestone.reviewNotes && (
-                  <div className="rounded border border-border bg-surface px-3 py-2 text-xs">
+                  <div className="rounded border border-slate-200 bg-surface px-3 py-2 text-xs">
                     <span className="font-semibold text-ink-secondary">
-                      Recorded Notes / Reason:{" "}
+                      Notes:{" "}
                     </span>
                     <span className="text-ink">
                       {detail.milestone.reviewNotes}
@@ -843,12 +827,12 @@ export function EvidenceInspectorClient({
             ) : (
               <>
                 <Textarea
-                  label="Manager Notes / Rejection Reason"
+                  label="Review Note or Rejection Reason"
                   rows={3}
                   value={managerNote}
                   onChange={(e) => setManagerNote(e.target.value)}
-                  placeholder="Optional for approvals; required when rejecting (e.g., 'Photo too blurry — recapture mounting bolts clearly in frame')."
-                  hint="Your note is permanently logged in the milestone audit history."
+                  placeholder="Optional when approving. Required when rejecting (for example, 'Photo is blurry — please retake with mounting bolts clearly visible')."
+                  hint="Your note is saved permanently in the decision history."
                 />
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
@@ -859,7 +843,7 @@ export function EvidenceInspectorClient({
                     onClick={openRejectDialog}
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Reject Submission
+                    Reject Photo
                   </Button>
                   <Button
                     type="button"
@@ -868,28 +852,28 @@ export function EvidenceInspectorClient({
                     onClick={() => setApproveModalOpen(true)}
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Approve Evidence
+                    Approve Photo
                   </Button>
                 </div>
               </>
             )}
           </div>
 
-          {/* Immutable Audit History Timeline */}
-          <div className="rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] space-y-4 lg:col-span-5">
+          {/* Decision History Timeline */}
+          <div className="space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-2 font-headline text-base font-semibold text-ink">
                 <History className="h-4 w-4 text-accent" aria-hidden="true" />
-                Audit History
+                Decision History
               </h3>
               <span className="telemetry text-xs text-ink-muted">
-                {detail.auditHistory.length} event(s)
+                {pluralize(detail.auditHistory.length, "update")}
               </span>
             </div>
 
             {detail.auditHistory.length === 0 ? (
               <p className="text-xs text-ink-secondary">
-                No audit events recorded for this milestone yet.
+                No updates recorded for this milestone yet.
               </p>
             ) : (
               <ol className="space-y-3">
@@ -906,11 +890,13 @@ export function EvidenceInspectorClient({
                   return (
                     <li
                       key={entry.id}
-                      className="rounded-lg border border-border bg-canvas p-3 space-y-1.5"
+                      className="space-y-1.5 rounded-lg border border-slate-200/80 bg-canvas p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Badge tone={tone}>{entry.newStatus}</Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone={tone}>
+                            {formatMilestoneStatusLabel(entry.newStatus)}
+                          </Badge>
                           <span className="text-xs font-semibold text-ink">
                             {entry.actorName}
                           </span>
@@ -925,15 +911,15 @@ export function EvidenceInspectorClient({
 
                       <p className="text-xs text-ink-secondary">
                         {entry.oldStatus
-                          ? `Transitioned from "${entry.oldStatus}" to "${entry.newStatus}"`
-                          : `Initialized as "${entry.newStatus}"`}
+                          ? `Changed from ${formatMilestoneStatusLabel(entry.oldStatus)} to ${formatMilestoneStatusLabel(entry.newStatus)}`
+                          : `Started as ${formatMilestoneStatusLabel(entry.newStatus)}`}
                         {typeof entry.metadata.attempt_number === "number"
                           ? ` · Attempt #${entry.metadata.attempt_number}`
                           : ""}
                       </p>
 
                       {entry.reason && (
-                        <p className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs text-ink">
+                        <p className="rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-xs text-ink">
                           <span className="font-semibold text-ink-secondary">
                             Reason:{" "}
                           </span>
@@ -953,8 +939,8 @@ export function EvidenceInspectorClient({
       <Modal
         open={approveModalOpen}
         onClose={() => !submitting && setApproveModalOpen(false)}
-        title="Confirm Evidence Approval"
-        description={`Submission #${detail.shortCode} · ${detail.milestone.title}`}
+        title="Approve This Submission?"
+        description={`${detail.milestone.title} · #${detail.shortCode}`}
         footer={
           <>
             <Button
@@ -969,17 +955,17 @@ export function EvidenceInspectorClient({
               loading={submitting}
               onClick={() => void submitDecision("approved", managerNote)}
             >
-              Confirm Approval
+              Approve Photo
             </Button>
           </>
         }
       >
         <div className="space-y-3 text-sm text-ink-secondary">
           <p>
-            Approving this submission marks{" "}
+            Approving marks{" "}
             <strong className="text-ink">{detail.milestone.title}</strong> as{" "}
-            <strong className="text-verified">Approved</strong> and locks the
-            milestone against further worker submissions.
+            <strong className="text-verified">Approved</strong>, stops new
+            submissions, and makes this photo visible in the Client Portal.
           </p>
 
           {detail.systemVerificationStatus !== "passed" && (
@@ -989,7 +975,7 @@ export function EvidenceInspectorClient({
                   ? "danger"
                   : "warning"
               }
-              title="Automated Verification Did Not Pass Cleanly"
+              title="One or More Checks Need Your Attention"
             >
               <div className="flex items-start gap-2">
                 {detail.systemVerificationStatus === "failed" ? (
@@ -1007,53 +993,52 @@ export function EvidenceInspectorClient({
                   Automatic checks flagged{" "}
                   <strong>
                     {detail.systemVerificationStatus === "failed"
-                      ? "a verification issue"
+                      ? "an issue"
                       : detail.systemVerificationStatus === "needs_review"
-                      ? "items needing manual review"
+                      ? "something to double-check"
                       : detail.systemVerificationStatus === "pending"
-                      ? "checks still pending"
+                      ? "checks still running"
                       : "passed"}
                   </strong>{" "}
-                  (GPS:{" "}
+                  (Location:{" "}
                   {detail.telemetry.locationStatus === "inside"
                     ? "Inside site area"
                     : detail.telemetry.locationStatus === "borderline"
-                    ? "Near site boundary"
+                    ? "Near site edge"
                     : detail.telemetry.locationStatus === "outside"
                     ? "Outside site area"
                     : detail.telemetry.locationStatus === "poor_accuracy"
                     ? "Weak GPS signal"
                     : detail.telemetry.locationStatus === "unavailable"
                     ? "GPS unavailable"
-                    : "Manual GPS review needed"}
-                  , photo check:{" "}
+                    : "Manual location check needed"}
+                  , Photo:{" "}
                   {detail.integrity.duplicateStatus === "exact_match"
                     ? "Exact duplicate match"
                     : detail.integrity.duplicateStatus === "similar_match"
                     ? "Similar photo match"
-                    : "No duplicate detected"}
-                  ). Confirm that you have manually checked this photo before
-                  approving.
+                    : "No duplicate found"}
+                  ). Please confirm you reviewed this photo before approving.
                 </span>
               </div>
             </Alert>
           )}
 
           {managerNote.trim() && (
-            <div className="rounded-lg border border-border bg-canvas p-3 text-xs">
-              <span className="font-semibold text-ink">Approval note: </span>
+            <div className="rounded-lg border border-slate-200 bg-canvas p-3 text-xs">
+              <span className="font-semibold text-ink">Note: </span>
               <span className="text-ink-secondary">{managerNote.trim()}</span>
             </div>
           )}
         </div>
       </Modal>
 
-      {/* Confirmation Modal: Reject Submission (Mandatory Reason) */}
+      {/* Confirmation Modal: Reject Submission */}
       <Modal
         open={rejectModalOpen}
         onClose={() => !submitting && setRejectModalOpen(false)}
-        title="Confirm Evidence Rejection"
-        description={`Submission #${detail.shortCode} · ${detail.milestone.title} (${detail.worker.fullName})`}
+        title="Reject This Submission?"
+        description={`${detail.milestone.title} · ${detail.worker.fullName}`}
         footer={
           <>
             <Button
@@ -1070,21 +1055,21 @@ export function EvidenceInspectorClient({
                 void submitDecision("rejected", rejectModalReason)
               }
             >
-              Confirm Rejection
+              Reject &amp; Request Retake
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <p className="text-xs text-ink-secondary">
-            Rejecting returns the milestone to{" "}
-            <strong className="text-ink">{detail.worker.fullName}</strong> for
-            resubmission while permanently preserving this attempt and your
-            rejection reason in the audit trail.
+            This asks{" "}
+            <strong className="text-ink">{detail.worker.fullName}</strong> to
+            upload a new photo while keeping this attempt and your reason saved
+            permanently.
           </p>
 
           <Textarea
-            label="Required Rejection Reason"
+            label="Reason for Rejection"
             required
             rows={4}
             value={rejectModalReason}
@@ -1093,16 +1078,16 @@ export function EvidenceInspectorClient({
               if (rejectReasonError) setRejectReasonError(null);
             }}
             error={rejectReasonError ?? undefined}
-            placeholder="Explain clearly why this photo is rejected and what the worker must capture when resubmitting..."
+            placeholder="Explain clearly what needs to be fixed or photographed again..."
           />
         </div>
       </Modal>
 
-      {/* Full-Size Evidence Photo Lightbox */}
+      {/* Full-Size Photo Lightbox */}
       <Modal
         open={zoomOpen}
         onClose={() => setZoomOpen(false)}
-        title={`Full Evidence Preview — #${detail.shortCode}`}
+        title={`Full Photo — #${detail.shortCode}`}
         description={`${detail.milestone.title} · ${detail.imageWidth} × ${detail.imageHeight}px`}
         maxWidthClass="max-w-4xl"
       >
@@ -1110,11 +1095,11 @@ export function EvidenceInspectorClient({
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={detail.signedImageUrl}
-            alt={`Full-resolution evidence for ${detail.milestone.title}`}
+            alt={`Full-size submitted photo for ${detail.milestone.title}`}
             className="mx-auto max-h-[70vh] w-auto rounded-lg object-contain"
           />
         ) : (
-          <p className="text-sm text-ink-secondary">Image unavailable.</p>
+          <p className="text-sm text-ink-secondary">Photo unavailable.</p>
         )}
       </Modal>
     </ManagerShell>

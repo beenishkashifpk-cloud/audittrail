@@ -29,11 +29,14 @@ export interface ManagerShellProps {
   children: React.ReactNode;
 }
 
-const navItems = [
+const workspaceNavItems = [
   { href: "/manager", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/manager/projects", label: "Projects & Sites", icon: FolderKanban },
   { href: "/manager/reviews", label: "Evidence Review", icon: CheckSquare },
-  { href: "/manager/penalties", label: "Weather & Penalties", icon: CloudRain },
+  { href: "/manager/penalties", label: "Delays & Weather", icon: CloudRain },
+];
+
+const accountNavItems = [
   { href: "/settings", label: "Account & Settings", icon: Settings },
 ];
 
@@ -126,35 +129,67 @@ export function ManagerShell({
           </button>
         </div>
 
-        <nav aria-label="Manager Navigation" className="flex flex-col gap-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-120",
-                  active
-                    ? "bg-accent font-semibold text-white"
-                    : "font-medium text-on-navy-surface hover:bg-navy-surface hover:text-on-navy"
-                )}
-              >
-                <span className="flex items-center gap-3">
+        <nav aria-label="Manager Navigation" className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-on-navy-surface/55 uppercase">
+              Workspace
+            </p>
+            {workspaceNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href, item.exact);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-120",
+                    active
+                      ? "bg-accent font-semibold text-white"
+                      : "font-medium text-on-navy-surface hover:bg-navy-surface hover:text-on-navy"
+                  )}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.href === "/manager/reviews" && pendingReviewCount > 0 && (
+                    <span className="telemetry inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--status-warning-ink)]">
+                      {pendingReviewCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-1 border-t border-white/10 pt-4">
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-on-navy-surface/55 uppercase">
+              Account
+            </p>
+            {accountNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-120",
+                    active
+                      ? "bg-accent font-semibold text-white"
+                      : "font-medium text-on-navy-surface hover:bg-navy-surface hover:text-on-navy"
+                  )}
+                >
                   <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
-                </span>
-                {item.href === "/manager/reviews" && pendingReviewCount > 0 && (
-                  <span className="telemetry inline-flex min-w-[20px] items-center justify-center rounded-full bg-[var(--status-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--status-warning-ink)]">
-                    {pendingReviewCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+                </Link>
+              );
+            })}
+          </div>
         </nav>
       </div>
 
@@ -208,7 +243,7 @@ export function ManagerShell({
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="truncate font-headline text-lg font-semibold tracking-tight text-ink sm:text-[22px]">
+            <h1 className="truncate font-headline text-base font-semibold tracking-tight text-ink sm:text-[22px]">
               {pageTitle}
             </h1>
           </div>

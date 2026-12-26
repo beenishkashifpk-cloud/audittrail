@@ -23,6 +23,29 @@ export const metadata: Metadata = {
 
 const uuidSchema = z.string().uuid();
 
+function WorkspaceFallback() {
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="h-16 border-b border-slate-200/80 bg-surface" />
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
+          <CardSkeleton />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <CardSkeleton />
+            </div>
+            <div className="lg:col-span-5">
+              <CardSkeleton />
+            </div>
+          </div>
+          <CardSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 async function ProjectWorkspaceLoader({
   params,
 }: {
@@ -35,9 +58,9 @@ async function ProjectWorkspaceLoader({
     return (
       <UnauthorizedState
         title="Project Not Found"
-        description="The requested project identifier is invalid."
+        description="That project link is not valid."
         returnHref="/manager/projects"
-        returnLabel="Return to Projects"
+        returnLabel="Back to Projects"
       />
     );
   }
@@ -46,10 +69,10 @@ async function ProjectWorkspaceLoader({
   if (!role) {
     return (
       <UnauthorizedState
-        title="Unauthorized Project Access"
-        description="Only authorized Managers of this project can configure its sites, geofences, milestones, and team members."
+        title="You don't have access to this project"
+        description="Only Managers assigned to this project can edit its sites, milestones, team members, and settings."
         returnHref="/manager/projects"
-        returnLabel="Return to Your Projects"
+        returnLabel="Back to Your Projects"
       />
     );
   }
@@ -92,9 +115,26 @@ async function ProjectWorkspaceLoader({
         title="Project Unavailable"
         description="This project could not be loaded or no longer exists."
         returnHref="/manager/projects"
-        returnLabel="Return to Projects"
+        returnLabel="Back to Projects"
       />
     );
+  }
+
+  const loadError = Boolean(
+    policyRes.error ||
+      sitesRes.error ||
+      milestonesRes.error ||
+      membersRes.error ||
+      assignmentsRes.error
+  );
+  if (loadError) {
+    console.error("[manager-project-workspace:LOAD_FAILED]", {
+      policy: Boolean(policyRes.error),
+      sites: Boolean(sitesRes.error),
+      milestones: Boolean(milestonesRes.error),
+      members: Boolean(membersRes.error),
+      assignments: Boolean(assignmentsRes.error),
+    });
   }
 
   const memberIds = (membersRes.data ?? []).map((m) => m.user_id as string);
@@ -130,18 +170,25 @@ async function ProjectWorkspaceLoader({
     workerId: a.worker_id as string,
   }));
 
+  const milestonesData = (milestonesRes.data as Milestone[]) ?? [];
+  const pendingReviewCount = milestonesData.filter(
+    (m) => m.status === "submitted"
+  ).length;
+
   return (
     <ProjectWorkspaceClient
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       currentUserId={ctx.userId}
       authorizedRoles={authorizedRoles}
+      pendingReviewCount={pendingReviewCount}
       project={projectRes.data as Project}
       policy={(policyRes.data as ProjectPolicy | null) ?? null}
       sites={(sitesRes.data as Site[]) ?? []}
-      milestones={(milestonesRes.data as Milestone[]) ?? []}
+      milestones={milestonesData}
       members={formattedMembers}
       assignments={formattedAssignments}
+      loadError={loadError}
     />
   );
 }
@@ -150,14 +197,7 @@ export default function ProjectWorkspacePage(props: {
   params: Promise<{ projectId: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-7xl space-y-6 p-6">
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      }
-    >
+    <Suspense fallback={<WorkspaceFallback />}>
       <ProjectWorkspaceLoader params={props.params} />
     </Suspense>
   );

@@ -66,8 +66,8 @@ async function ManagerDashboardLoader() {
         title="Manager Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Your account is scoped to non-manager project roles and cannot access internal Manager review queues."
+            ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
+            : "Your account does not have Manager access. Return to your assigned workspace to continue."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}

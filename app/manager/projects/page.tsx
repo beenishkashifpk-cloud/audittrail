@@ -12,6 +12,22 @@ export const metadata: Metadata = {
   title: "Projects & Sites",
 };
 
+function ProjectsFallback() {
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="h-16 border-b border-slate-200/80 bg-surface" />
+        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 p-4 sm:p-6 md:grid-cols-2 lg:grid-cols-3">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 async function ProjectsListLoader() {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
@@ -33,8 +49,8 @@ async function ProjectsListLoader() {
         title="Manager Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Only project managers can create and configure projects, sites, and milestones."
+            ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
+            : "Only Project Managers can create and manage projects, sites, and milestones."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}
@@ -61,16 +77,36 @@ async function ProjectsListLoader() {
             .in("project_id", managerProjectIds),
           supabase
             .from("milestones")
-            .select("id, project_id, status")
-            .in("project_id", managerProjectIds),
+            .select("id, project_id, status, due_at")
+            .in("project_id", managerProjectIds)
+            .order("due_at", { ascending: true }),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+      : [
+          { data: [], error: null },
+          { data: [], error: null },
+          { data: [], error: null },
+        ];
+
+  const loadError = Boolean(
+    projectsRes.error || sitesRes.error || milestonesRes.error
+  );
+  if (loadError) {
+    console.error("[manager-projects:LOAD_FAILED]", {
+      projects: Boolean(projectsRes.error),
+      sites: Boolean(sitesRes.error),
+      milestones: Boolean(milestonesRes.error),
+    });
+  }
 
   const sites = sitesRes.data ?? [];
   const milestones = milestonesRes.data ?? [];
+  const pendingReviewCount = milestones.filter(
+    (m) => m.status === "submitted"
+  ).length;
 
   const summaries = (projectsRes.data ?? []).map((p) => {
     const pm = milestones.filter((m) => m.project_id === p.id);
+    const nextOpen = pm.find((m) => m.status !== "approved");
     return {
       id: p.id as string,
       name: p.name as string,
@@ -80,6 +116,8 @@ async function ProjectsListLoader() {
       siteCount: sites.filter((s) => s.project_id === p.id).length,
       milestoneCount: pm.length,
       approvedCount: pm.filter((m) => m.status === "approved").length,
+      pendingCount: pm.filter((m) => m.status === "submitted").length,
+      nextDueAt: (nextOpen?.due_at as string | undefined) ?? null,
       createdAt: p.created_at as string,
     };
   });
@@ -94,22 +132,16 @@ async function ProjectsListLoader() {
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
+      pendingReviewCount={pendingReviewCount}
       projects={summaries}
+      loadError={loadError}
     />
   );
 }
 
 export default function ManagerProjectsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 p-6 md:grid-cols-3">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      }
-    >
+    <Suspense fallback={<ProjectsFallback />}>
       <ProjectsListLoader />
     </Suspense>
   );
