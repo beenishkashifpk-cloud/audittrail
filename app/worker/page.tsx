@@ -19,8 +19,26 @@ import {
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "My Milestones — Worker",
+  title: "My Tasks — Worker",
 };
+
+function WorkerDashboardFallback() {
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="h-14 border-b border-navy-border bg-navy md:h-16" />
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-5 sm:px-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    </div>
+  );
+}
 
 async function WorkerDashboardLoader() {
   const ctx = await requireAuthenticatedPage();
@@ -36,11 +54,11 @@ async function WorkerDashboardLoader() {
         : "/welcome";
     return (
       <UnauthorizedState
-        title="Field Worker Access Required"
+        title="Worker Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Your account is not assigned the Field Worker role on any project."
+            ? "Your account has not been assigned to a project yet. Ask your Project Manager to invite you."
+            : "Your account does not have a Worker role on any project."
         }
         returnHref={returnHref}
         returnLabel={
@@ -65,6 +83,14 @@ async function WorkerDashboardLoader() {
       .limit(20),
   ]);
 
+  const loadError = Boolean(assignedRes.error || subsRes.error);
+  if (loadError) {
+    console.error("[worker-dashboard:LOAD_FAILED]", {
+      milestones: Boolean(assignedRes.error),
+      submissions: Boolean(subsRes.error),
+    });
+  }
+
   const milestones = ((assignedRes.data as WorkerAssignedMilestone[] | null) ?? []).map(
     (m) => ({
       ...m,
@@ -88,7 +114,7 @@ async function WorkerDashboardLoader() {
     return {
       id: s.id as string,
       milestoneId: s.milestone_id as string,
-      milestoneTitle: m?.title ?? "Assigned Milestone",
+      milestoneTitle: m?.title ?? "Assigned Task",
       siteName: m?.site_name ?? "Site",
       attemptNumber: Number(s.attempt_number),
       receivedAt: s.received_at as string,
@@ -117,20 +143,14 @@ async function WorkerDashboardLoader() {
       authorizedRoles={authorizedRoles}
       milestones={milestones}
       history={history}
+      loadError={loadError}
     />
   );
 }
 
 export default function WorkerDashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-2xl space-y-4 p-4">
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      }
-    >
+    <Suspense fallback={<WorkerDashboardFallback />}>
       <WorkerDashboardLoader />
     </Suspense>
   );

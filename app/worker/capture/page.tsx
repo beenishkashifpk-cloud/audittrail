@@ -10,8 +10,21 @@ import {
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Submit Live Evidence",
+  title: "Take Photo — Worker",
 };
+
+function WorkerCaptureFallback() {
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <div className="h-14 border-b border-navy-border bg-navy md:h-16" />
+      <div className="mx-auto w-full max-w-md space-y-4 px-4 py-5">
+        <CardSkeleton />
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+    </div>
+  );
+}
 
 async function WorkerCaptureLoader({
   searchParams,
@@ -31,11 +44,11 @@ async function WorkerCaptureLoader({
         : "/welcome";
     return (
       <UnauthorizedState
-        title="Field Worker Access Required"
+        title="Worker Access Required"
         description={
           memberships.length === 0
-            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
-            : "Only assigned Field Workers can capture and submit site evidence."
+            ? "Your account has not been assigned to a project yet. Ask your Project Manager to invite you."
+            : "Only assigned Workers can take and send site photos."
         }
         returnHref={returnHref}
         returnLabel={
@@ -49,7 +62,10 @@ async function WorkerCaptureLoader({
 
   const params = await searchParams;
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase.rpc("get_worker_assigned_milestones");
+  const { data, error } = await supabase.rpc("get_worker_assigned_milestones");
+  if (error) {
+    console.error("[worker-capture:LOAD_FAILED]", { hasError: true });
+  }
 
   const milestones = ((data as WorkerAssignedMilestone[] | null) ?? []).map((m) => ({
     ...m,
@@ -75,6 +91,7 @@ async function WorkerCaptureLoader({
       authorizedRoles={authorizedRoles}
       milestones={milestones}
       initialMilestoneId={params.milestoneId}
+      loadError={Boolean(error)}
     />
   );
 }
@@ -83,14 +100,7 @@ export default function WorkerCapturePage(props: {
   searchParams: Promise<{ milestoneId?: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-md space-y-4 p-4">
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      }
-    >
+    <Suspense fallback={<WorkerCaptureFallback />}>
       <WorkerCaptureLoader searchParams={props.searchParams} />
     </Suspense>
   );
