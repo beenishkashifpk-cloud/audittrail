@@ -32,13 +32,26 @@ async function ClientDashboardLoader() {
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
 
-  if (memberships.length > 0 && !rolesSet.has("client") && !rolesSet.has("manager")) {
+  if (!rolesSet.has("client") && !rolesSet.has("manager")) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : ctx.profile?.account_role === "admin"
+      ? "/manager"
+      : "/welcome";
     return (
       <UnauthorizedState
         title="Client Portal Access Required"
-        description="Your account is assigned exclusively as a Field Worker and cannot access executive Client progress portals."
-        returnHref="/worker"
-        returnLabel="Return to Worker Workspace"
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Your account is assigned exclusively as a Field Worker and cannot access executive Client progress portals."
+        }
+        returnHref={returnHref}
+        returnLabel={
+          memberships.length === 0
+            ? "Go to Account Status"
+            : "Return to Your Workspace"
+        }
       />
     );
   }
@@ -55,10 +68,9 @@ async function ClientDashboardLoader() {
     );
   }
 
-  const authorizedRoles =
-    rolesSet.size > 0
-      ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Client"];
+  const authorizedRoles = Array.from(rolesSet).map(
+    (r) => r[0].toUpperCase() + r.slice(1)
+  );
 
   return (
     <ClientDashboardClient

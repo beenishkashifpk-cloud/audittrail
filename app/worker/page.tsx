@@ -27,13 +27,27 @@ async function WorkerDashboardLoader() {
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
 
-  if (memberships.length > 0 && !rolesSet.has("worker")) {
+  if (!rolesSet.has("worker")) {
+    const returnHref =
+      rolesSet.has("manager") || ctx.profile?.account_role === "admin"
+        ? "/manager"
+        : rolesSet.has("client")
+        ? "/client"
+        : "/welcome";
     return (
       <UnauthorizedState
         title="Field Worker Access Required"
-        description="Your account is not assigned the Field Worker role on any project."
-        returnHref={rolesSet.has("manager") ? "/manager" : "/client"}
-        returnLabel="Return to Your Workspace"
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Your account is not assigned the Field Worker role on any project."
+        }
+        returnHref={returnHref}
+        returnLabel={
+          memberships.length === 0
+            ? "Go to Account Status"
+            : "Return to Your Workspace"
+        }
       />
     );
   }
@@ -92,10 +106,9 @@ async function WorkerDashboardLoader() {
     };
   });
 
-  const authorizedRoles =
-    rolesSet.size > 0
-      ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Worker"];
+  const authorizedRoles = Array.from(rolesSet).map(
+    (r) => r[0].toUpperCase() + r.slice(1)
+  );
 
   return (
     <WorkerDashboardClient

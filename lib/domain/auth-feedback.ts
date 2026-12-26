@@ -197,6 +197,6 @@ export function buildSignUpConfirmationFeedback(email: string): {
     title: "Verify Your Email to Activate Sign-In",
     message: `Your registration request for ${email} was received. Email verification is required before you can sign in.`,
     detail:
-      "If this email is new and email delivery is configured for this environment, a verification link will arrive shortly. Check your inbox and spam folder, then open the link to continue. New accounts stay private until you create a project or are invited by a Manager.",
+      "If this email is new and email delivery is configured for this environment, a verification link will arrive shortly. Check your inbox and spam folder, then open the link to continue. New accounts stay private until a Project Manager or workspace administrator assigns your email to a project.",
   };
 }

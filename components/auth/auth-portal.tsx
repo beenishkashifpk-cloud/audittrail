@@ -256,7 +256,7 @@ export function AuthPortal({
       }
 
       // Resolve workspace route strictly from server-verified project memberships
-      let destination = sanitizeRedirectPath(nextParam, "/manager");
+      let destination = sanitizeRedirectPath(nextParam, "/welcome");
       if (!nextParam) {
         const meRes = await fetch("/api/auth/me");
         if (meRes.ok) {
@@ -264,7 +264,7 @@ export function AuthPortal({
           if (meJson?.ok && meJson.data?.defaultWorkspace) {
             destination = sanitizeRedirectPath(
               meJson.data.defaultWorkspace,
-              "/manager"
+              "/welcome"
             );
           }
         }
@@ -336,7 +336,7 @@ export function AuthPortal({
     setLoading(true);
     try {
       const supabase = createBrowserSupabaseClient();
-      const redirectTo = `${window.location.origin}/auth/callback?next=/manager`;
+      const redirectTo = `${window.location.origin}/auth/callback`;
       // SECURITY: Never send a role claim from public signup; DB trigger enforces 'member'
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: parsed.data.email,
@@ -358,7 +358,7 @@ export function AuthPortal({
       }
 
       if (data.session) {
-        router.push("/manager");
+        router.push("/welcome");
         router.refresh();
         return;
       }
@@ -582,7 +582,7 @@ export function AuthPortal({
         type: "signup",
         email: targetEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/manager`,
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
 
@@ -1266,8 +1266,8 @@ export function AuthPortal({
                         aria-hidden="true"
                       />
                       <p>
-                        New accounts cannot view existing projects until a
-                        Manager adds your email or you create your own project.
+                        New accounts stay private until a Project Manager or
+                        workspace administrator assigns your email to a project.
                       </p>
                     </div>
 

@@ -25,7 +25,10 @@ async function SettingsLoader({
     searchParams,
   ]);
   const memberships = await getUserProjectMemberships(ctx.userId);
-  const defaultWorkspace = resolveWorkspaceForMemberships(memberships);
+  const defaultWorkspace = resolveWorkspaceForMemberships(
+    memberships,
+    ctx.profile?.account_role
+  );
   const supabaseConfigured = isSupabasePublicEnvConfigured();
 
   const projectIds = memberships.map((m) => m.project_id);

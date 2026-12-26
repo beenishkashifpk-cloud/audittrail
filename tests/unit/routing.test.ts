@@ -6,10 +6,10 @@ import {
 
 describe("Safe redirect & role workspace routing", () => {
   it("blocks external URLs and protocol-relative open redirects", () => {
-    expect(sanitizeRedirectPath("https://evil.example/phish")).toBe("/manager");
-    expect(sanitizeRedirectPath("//evil.example/phish")).toBe("/manager");
-    expect(sanitizeRedirectPath("/\\evil.example")).toBe("/manager");
-    expect(sanitizeRedirectPath("javascript:alert(1)")).toBe("/manager");
+    expect(sanitizeRedirectPath("https://evil.example/phish")).toBe("/welcome");
+    expect(sanitizeRedirectPath("//evil.example/phish")).toBe("/welcome");
+    expect(sanitizeRedirectPath("/\\evil.example")).toBe("/welcome");
+    expect(sanitizeRedirectPath("javascript:alert(1)")).toBe("/welcome");
     expect(sanitizeRedirectPath(null, "/worker")).toBe("/worker");
   });
 
@@ -40,6 +40,8 @@ describe("Safe redirect & role workspace routing", () => {
       ])
     ).toBe("/manager");
 
-    expect(resolveWorkspaceForMemberships([])).toBe("/manager");
+    expect(resolveWorkspaceForMemberships([])).toBe("/welcome");
+    expect(resolveWorkspaceForMemberships([], "member")).toBe("/welcome");
+    expect(resolveWorkspaceForMemberships([], "admin")).toBe("/manager");
   });
 });

@@ -162,7 +162,7 @@ describe("Auth feedback mapping, callback hardening, and portal accessibility in
     );
     const openRedirectRes = await authCallbackRoute(openRedirectReq);
     expect(openRedirectRes.headers.get("location")).toBe(
-      "https://audittrail-git-b-docs-and-demo-prep-beenishkashifpk-6573.vercel.app/manager"
+      "https://audittrail-git-b-docs-and-demo-prep-beenishkashifpk-6573.vercel.app/welcome"
     );
   });
 

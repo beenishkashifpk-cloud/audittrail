@@ -32,21 +32,35 @@ async function ManagerPenaltiesLoader() {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
+  const isAdmin = ctx.profile?.account_role === "admin";
 
-  if (memberships.length > 0 && !rolesSet.has("manager")) {
+  if (!rolesSet.has("manager") && !isAdmin) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : rolesSet.has("client")
+      ? "/client"
+      : "/welcome";
+    const returnLabel =
+      memberships.length === 0
+        ? "Go to Account Status"
+        : "Return to Your Workspace";
     return (
       <UnauthorizedState
         title="Manager Access Required"
-        description="Only authorized project managers can manage Open-Meteo weather exemptions, financial penalty rules, and email delivery retries."
-        returnHref={rolesSet.has("worker") ? "/worker" : "/client"}
-        returnLabel="Return to Your Workspace"
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Only authorized project managers can manage Open-Meteo weather exemptions, financial penalty rules, and email delivery retries."
+        }
+        returnHref={returnHref}
+        returnLabel={returnLabel}
       />
     );
   }
 
   const [overviewRes, queueRes] = await Promise.all([
-    getManagerPenaltiesOverview(ctx.userId),
-    getManagerReviewQueue(ctx.userId),
+    getManagerPenaltiesOverview(ctx.userId, undefined, { allowAdminEmpty: isAdmin }),
+    getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin }),
   ]);
 
   if (!overviewRes.ok) {
@@ -64,7 +78,7 @@ async function ManagerPenaltiesLoader() {
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Manager"];
+      : ["Admin"];
 
   return (
     <PenaltiesClient

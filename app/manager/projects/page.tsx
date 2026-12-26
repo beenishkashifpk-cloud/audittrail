@@ -16,14 +16,28 @@ async function ProjectsListLoader() {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
+  const isAdmin = ctx.profile?.account_role === "admin";
 
-  if (memberships.length > 0 && !rolesSet.has("manager")) {
+  if (!rolesSet.has("manager") && !isAdmin) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : rolesSet.has("client")
+      ? "/client"
+      : "/welcome";
+    const returnLabel =
+      memberships.length === 0
+        ? "Go to Account Status"
+        : "Return to Your Workspace";
     return (
       <UnauthorizedState
         title="Manager Access Required"
-        description="Only project managers can create and configure projects, sites, and milestones."
-        returnHref={rolesSet.has("worker") ? "/worker" : "/client"}
-        returnLabel="Return to Your Workspace"
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Only project managers can create and configure projects, sites, and milestones."
+        }
+        returnHref={returnHref}
+        returnLabel={returnLabel}
       />
     );
   }
@@ -73,7 +87,7 @@ async function ProjectsListLoader() {
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Manager (New Workspace)"];
+      : ["Admin"];
 
   return (
     <ProjectsListClient

@@ -379,9 +379,9 @@ export function SettingsClient({
           <CardContent>
             {memberships.length === 0 ? (
               <p className="text-sm text-ink-secondary">
-                You are not assigned to any projects yet. Create your own
-                project in the Manager workspace or wait for a Manager to add
-                your email.
+                Your account is active and awaiting project assignment. Ask a
+                Project Manager or workspace administrator to add your email to
+                a project.
               </p>
             ) : (
               <ul className="divide-y divide-border">

@@ -5,7 +5,11 @@ import {
   apiValidationError,
 } from "@/lib/api/response";
 import { createProjectSchema } from "@/lib/domain/schemas";
-import { getAuthenticatedContext } from "@/lib/server/auth";
+import {
+  canCreateProjects,
+  getAuthenticatedContext,
+  getUserProjectMemberships,
+} from "@/lib/server/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -151,6 +155,15 @@ export async function POST(request: Request) {
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
     return apiError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  const memberships = await getUserProjectMemberships(ctx.userId);
+  if (!canCreateProjects(ctx, memberships)) {
+    return apiError(
+      "FORBIDDEN",
+      "Only authorized Project Managers or workspace administrators can create projects.",
+      403
+    );
   }
 
   let body: unknown;

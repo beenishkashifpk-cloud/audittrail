@@ -21,7 +21,9 @@ export async function GET(request: Request) {
     return apiError("INVALID_ID", "Invalid project ID.", 400);
   }
 
-  const res = await getManagerPenaltiesOverview(ctx.userId, projectId);
+  const res = await getManagerPenaltiesOverview(ctx.userId, projectId, {
+    allowAdminEmpty: ctx.profile?.account_role === "admin",
+  });
   if (!res.ok) {
     return apiError(res.code, res.message, res.status);
   }

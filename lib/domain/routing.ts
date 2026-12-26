@@ -11,7 +11,7 @@ export interface RoleMembership {
  */
 export function sanitizeRedirectPath(
   raw: string | null | undefined,
-  fallback = "/manager"
+  fallback = "/welcome"
 ): string {
   if (!raw) return fallback;
   const trimmed = raw.trim();
@@ -22,11 +22,13 @@ export function sanitizeRedirectPath(
 }
 
 export function resolveWorkspaceForMemberships(
-  memberships: RoleMembership[]
-): "/manager" | "/worker" | "/client" {
+  memberships: RoleMembership[],
+  accountRole?: "member" | "admin" | null
+): "/manager" | "/worker" | "/client" | "/welcome" {
   const roles = new Set(memberships.map((m) => m.role));
   if (roles.has("manager")) return "/manager";
   if (roles.has("worker")) return "/worker";
   if (roles.has("client")) return "/client";
-  return "/manager";
+  if (accountRole === "admin") return "/manager";
+  return "/welcome";
 }

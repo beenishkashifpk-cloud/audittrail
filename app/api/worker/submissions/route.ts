@@ -15,7 +15,10 @@ import type {
   LocationStatus,
   MilestoneStatus,
 } from "@/lib/domain/types";
-import { getAuthenticatedContext } from "@/lib/server/auth";
+import {
+  getAuthenticatedContext,
+  getUserProjectMemberships,
+} from "@/lib/server/auth";
 import {
   ImageValidationError,
   validateUploadedImageBytes,
@@ -38,6 +41,15 @@ export async function GET() {
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
     return apiError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  const memberships = await getUserProjectMemberships(ctx.userId);
+  if (!memberships.some((m) => m.role === "worker")) {
+    return apiError(
+      "FORBIDDEN",
+      "Only assigned Field Workers can view worker submission history.",
+      403
+    );
   }
 
   const supabase = await createServerSupabaseClient();

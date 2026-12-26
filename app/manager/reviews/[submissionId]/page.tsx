@@ -40,16 +40,28 @@ async function EvidenceInspectorLoader({
   const { submissionId } = await params;
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
+  const isAdmin = ctx.profile?.account_role === "admin";
 
-  if (memberships.length > 0 && !rolesSet.has("manager")) {
-    const returnHref = rolesSet.has("worker") ? "/worker" : "/client";
-    const returnLabel = rolesSet.has("worker")
-      ? "Return to Worker Workspace"
-      : "Return to Client Portal";
+  if (!rolesSet.has("manager") && !isAdmin) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : rolesSet.has("client")
+      ? "/client"
+      : "/welcome";
+    const returnLabel =
+      memberships.length === 0
+        ? "Go to Account Status"
+        : rolesSet.has("worker")
+        ? "Return to Worker Workspace"
+        : "Return to Client Portal";
     return (
       <UnauthorizedState
         title="Manager Review Access Required"
-        description="Only authorized project managers can inspect evidence telemetry and record approval or rejection decisions."
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Only authorized project managers can inspect evidence telemetry and record approval or rejection decisions."
+        }
         returnHref={returnHref}
         returnLabel={returnLabel}
       />
@@ -58,7 +70,7 @@ async function EvidenceInspectorLoader({
 
   const [detailRes, queueRes] = await Promise.all([
     getManagerSubmissionDetail(ctx.userId, submissionId),
-    getManagerReviewQueue(ctx.userId),
+    getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin }),
   ]);
 
   if (!detailRes.ok) {
@@ -91,7 +103,7 @@ async function EvidenceInspectorLoader({
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Manager"];
+      : ["Admin"];
 
   return (
     <EvidenceInspectorClient

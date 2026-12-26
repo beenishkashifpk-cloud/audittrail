@@ -111,8 +111,8 @@ export async function getClientPortalOverview(
     )
   );
 
-  // Worker-only user attempting to access Client portal => 403
-  if (memberships.length > 0 && clientOrManagerProjectIds.length === 0) {
+  // Require actual Client or Manager membership (blocks workers and unassigned users with 403)
+  if (clientOrManagerProjectIds.length === 0) {
     return {
       ok: false,
       status: 403,
@@ -447,7 +447,7 @@ export async function getClientApprovedEvidenceDetail(
     .filter((m) => m.role === "client" || m.role === "manager")
     .map((m) => m.project_id);
 
-  if (memberships.length > 0 && clientOrManagerProjectIds.length === 0) {
+  if (clientOrManagerProjectIds.length === 0) {
     return {
       ok: false,
       status: 403,

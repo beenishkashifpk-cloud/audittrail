@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile, ProjectRole } from "@/lib/domain/types";
 
@@ -87,18 +88,24 @@ export async function verifyProjectRole(
   return allowedRoles.includes(role) ? role : null;
 }
 
+export function canCreateProjects(
+  ctx: AuthenticatedContext,
+  memberships: ProjectMembershipSummary[]
+): boolean {
+  return (
+    ctx.profile?.account_role === "admin" ||
+    memberships.some((m) => m.role === "manager")
+  );
+}
+
 /**
  * Resolves the best default workspace path for a signed-in user based on
  * their actual project memberships (never client-supplied role claims).
+ * Unassigned member accounts land on the neutral /welcome Pending Access page.
  */
 export function resolveDefaultWorkspacePath(
-  memberships: ProjectMembershipSummary[]
-): "/manager" | "/worker" | "/client" {
-  const roles = new Set(memberships.map((m) => m.role));
-  if (roles.has("manager")) return "/manager";
-  if (roles.has("worker")) return "/worker";
-  if (roles.has("client")) return "/client";
-  // Authenticated users with zero project memberships yet land on /manager
-  // where they can create their own isolated project (never seeing others' projects).
-  return "/manager";
+  memberships: ProjectMembershipSummary[],
+  accountRole?: "member" | "admin" | null
+): "/manager" | "/worker" | "/client" | "/welcome" {
+  return resolveWorkspaceForMemberships(memberships, accountRole);
 }

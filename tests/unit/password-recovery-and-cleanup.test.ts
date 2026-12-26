@@ -287,7 +287,7 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     );
     const openRedirectRes = await authCallbackRoute(openRedirectReq);
     expect(openRedirectRes.headers.get("location")).toBe(
-      "https://audittrail-one.vercel.app/manager"
+      "https://audittrail-one.vercel.app/welcome"
     );
   });
 

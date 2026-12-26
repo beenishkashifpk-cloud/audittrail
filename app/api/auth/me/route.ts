@@ -1,5 +1,6 @@
 import { apiError, apiSuccess } from "@/lib/api/response";
 import {
+  canCreateProjects,
   getAuthenticatedContext,
   getUserProjectMemberships,
 } from "@/lib/server/auth";
@@ -12,7 +13,10 @@ export async function GET() {
   }
 
   const memberships = await getUserProjectMemberships(ctx.userId);
-  const defaultWorkspace = resolveWorkspaceForMemberships(memberships);
+  const defaultWorkspace = resolveWorkspaceForMemberships(
+    memberships,
+    ctx.profile?.account_role
+  );
 
   return apiSuccess({
     user: {
@@ -23,5 +27,6 @@ export async function GET() {
     },
     memberships,
     defaultWorkspace,
+    canCreateProjects: canCreateProjects(ctx, memberships),
   });
 }

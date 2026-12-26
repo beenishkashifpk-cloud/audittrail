@@ -39,17 +39,29 @@ async function ManagerDashboardLoader() {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
+  const isAdmin = ctx.profile?.account_role === "admin";
 
-  // If user belongs ONLY to projects as Worker or Client (never Manager), block Manager Dashboard
-  if (memberships.length > 0 && !rolesSet.has("manager")) {
-    const returnHref = rolesSet.has("worker") ? "/worker" : "/client";
-    const returnLabel = rolesSet.has("worker")
-      ? "Go to Worker Workspace"
-      : "Go to Client Portal";
+  // Require actual Manager membership (or explicit admin account_role)
+  if (!rolesSet.has("manager") && !isAdmin) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : rolesSet.has("client")
+      ? "/client"
+      : "/welcome";
+    const returnLabel =
+      memberships.length === 0
+        ? "Go to Account Status"
+        : rolesSet.has("worker")
+        ? "Go to Worker Workspace"
+        : "Go to Client Portal";
     return (
       <UnauthorizedState
         title="Manager Access Required"
-        description="Your account is scoped to non-manager project roles and cannot access internal Manager review queues."
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Your account is scoped to non-manager project roles and cannot access internal Manager review queues."
+        }
         returnHref={returnHref}
         returnLabel={returnLabel}
       />
@@ -216,7 +228,7 @@ async function ManagerDashboardLoader() {
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Manager (New Workspace)"];
+      : ["Admin"];
 
   return (
     <ManagerDashboardClient

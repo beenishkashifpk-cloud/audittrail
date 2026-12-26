@@ -24,7 +24,9 @@ export async function GET(request: Request) {
     return apiValidationError(parsed.error);
   }
 
-  const result = await getManagerReviewQueue(ctx.userId, parsed.data);
+  const result = await getManagerReviewQueue(ctx.userId, parsed.data, {
+    allowAdminEmpty: ctx.profile?.account_role === "admin",
+  });
   if (!result.ok) {
     return apiError(result.code, result.message, result.status);
   }

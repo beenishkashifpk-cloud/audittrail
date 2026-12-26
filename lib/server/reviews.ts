@@ -91,15 +91,16 @@ function safePhashToHex(raw: string | number | null | undefined): string | null 
  */
 export async function getManagerReviewQueue(
   userId: string,
-  filters: ReviewQueueFilters = {}
+  filters: ReviewQueueFilters = {},
+  options?: { allowAdminEmpty?: boolean }
 ): Promise<ManagerQueueAccessResult> {
   const memberships = await getUserProjectMemberships(userId);
   const managerProjectIds = memberships
     .filter((m) => m.role === "manager")
     .map((m) => m.project_id);
 
-  // If the user belongs only to non-manager roles, deny manager queue access
-  if (memberships.length > 0 && managerProjectIds.length === 0) {
+  // Require actual manager membership (or explicit admin empty-workspace allowance)
+  if (managerProjectIds.length === 0 && !options?.allowAdminEmpty) {
     return {
       ok: false,
       status: 403,

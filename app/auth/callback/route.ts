@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const upstreamErrorCode = searchParams.get("error_code");
 
   const fallbackNext =
-    type === "recovery" ? "/reset-password?recovery=1" : "/manager";
+    type === "recovery" ? "/reset-password?recovery=1" : "/welcome";
   let nextPath = sanitizeRedirectPath(searchParams.get("next"), fallbackNext);
   if (type === "recovery" && nextPath === "/settings") {
     nextPath = "/settings?recovery=1";

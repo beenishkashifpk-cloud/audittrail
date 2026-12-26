@@ -76,7 +76,8 @@ export interface ManagerPenaltiesOverview {
 
 export async function getManagerPenaltiesOverview(
   userId: string,
-  filterProjectId?: string
+  filterProjectId?: string,
+  options?: { allowAdminEmpty?: boolean }
 ): Promise<
   | { ok: true; data: ManagerPenaltiesOverview }
   | { ok: false; status: 403 | 500; code: string; message: string }
@@ -86,7 +87,7 @@ export async function getManagerPenaltiesOverview(
     .filter((m) => m.role === "manager")
     .map((m) => m.project_id);
 
-  if (memberships.length > 0 && managerProjectIds.length === 0) {
+  if (managerProjectIds.length === 0 && !options?.allowAdminEmpty) {
     return {
       ok: false,
       status: 403,

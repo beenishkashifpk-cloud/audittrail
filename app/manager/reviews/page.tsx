@@ -31,23 +31,35 @@ async function ManagerReviewsLoader() {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
+  const isAdmin = ctx.profile?.account_role === "admin";
 
-  if (memberships.length > 0 && !rolesSet.has("manager")) {
-    const returnHref = rolesSet.has("worker") ? "/worker" : "/client";
-    const returnLabel = rolesSet.has("worker")
-      ? "Return to Worker Workspace"
-      : "Return to Client Portal";
+  if (!rolesSet.has("manager") && !isAdmin) {
+    const returnHref = rolesSet.has("worker")
+      ? "/worker"
+      : rolesSet.has("client")
+      ? "/client"
+      : "/welcome";
+    const returnLabel =
+      memberships.length === 0
+        ? "Go to Account Status"
+        : rolesSet.has("worker")
+        ? "Return to Worker Workspace"
+        : "Return to Client Portal";
     return (
       <UnauthorizedState
         title="Manager Review Access Required"
-        description="Only authorized project managers can view and decide submitted field evidence."
+        description={
+          memberships.length === 0
+            ? "Your account has not been assigned a project role yet. Ask a Project Manager or workspace administrator to grant access."
+            : "Only authorized project managers can view and decide submitted field evidence."
+        }
         returnHref={returnHref}
         returnLabel={returnLabel}
       />
     );
   }
 
-  const queueResult = await getManagerReviewQueue(ctx.userId);
+  const queueResult = await getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin });
   if (!queueResult.ok) {
     if (queueResult.status === 403) {
       return (
@@ -73,7 +85,7 @@ async function ManagerReviewsLoader() {
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Manager (New Workspace)"];
+      : ["Admin"];
 
   return (
     <ReviewQueueClient
