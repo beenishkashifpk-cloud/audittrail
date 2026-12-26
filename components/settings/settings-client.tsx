@@ -16,6 +16,8 @@ import {
   CardTitle,
   Input,
 } from "@/components/ui";
+import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
+import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
@@ -320,27 +322,40 @@ export function SettingsClient({
                 </Alert>
               )}
 
-              <PasswordField
-                id="settings-new-password"
-                label="New Password"
-                value={newPassword}
-                show={showNewPassword}
-                onToggleShow={() => setShowNewPassword((v) => !v)}
-                onChange={setNewPassword}
-                disabled={!supabaseConfigured}
-                placeholder="Minimum 8 characters"
-              />
+              <div className="space-y-1.5">
+                <PasswordField
+                  id="settings-new-password"
+                  label="New Password"
+                  value={newPassword}
+                  show={showNewPassword}
+                  onToggleShow={() => setShowNewPassword((v) => !v)}
+                  onChange={setNewPassword}
+                  disabled={!supabaseConfigured}
+                  placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
+                />
+                <PasswordPolicyChecklist
+                  id="settings-password-policy"
+                  password={newPassword}
+                  showErrors={passwordStatus?.tone === "danger"}
+                />
+              </div>
 
-              <PasswordField
-                id="settings-confirm-password"
-                label="Confirm New Password"
-                value={confirmPassword}
-                show={showConfirmPassword}
-                onToggleShow={() => setShowConfirmPassword((v) => !v)}
-                onChange={setConfirmPassword}
-                disabled={!supabaseConfigured}
-                placeholder="Re-enter your new password"
-              />
+              <div className="space-y-1.5">
+                <PasswordField
+                  id="settings-confirm-password"
+                  label="Confirm New Password"
+                  value={confirmPassword}
+                  show={showConfirmPassword}
+                  onToggleShow={() => setShowConfirmPassword((v) => !v)}
+                  onChange={setConfirmPassword}
+                  disabled={!supabaseConfigured}
+                  placeholder="Re-enter your new password"
+                />
+                {confirmPassword.length > 0 &&
+                  confirmPassword !== newPassword && (
+                    <p className="text-xs text-danger">Passwords do not match.</p>
+                  )}
+              </div>
 
               <Button
                 type="submit"

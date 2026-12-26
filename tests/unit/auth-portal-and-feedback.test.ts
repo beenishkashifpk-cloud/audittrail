@@ -17,6 +17,14 @@ import {
   mapAuthError,
   mapCallbackError,
 } from "@/lib/domain/auth-feedback";
+import { evaluatePasswordPolicy } from "@/lib/domain/password-policy";
+import {
+  loginSchema,
+  resetRequestSchema,
+  signUpSchema,
+  signUpWithConfirmSchema,
+  updatePasswordSchema,
+} from "@/lib/domain/schemas";
 
 function readRepoFile(relPath: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
@@ -129,7 +137,7 @@ describe("Auth feedback mapping, callback hardening, and portal accessibility in
       type: "recovery",
     });
     expect(otpRes.headers.get("location")).toBe(
-      "https://audittrail-git-b-docs-and-demo-prep-beenishkashifpk-6573.vercel.app/settings?recovery=1"
+      "https://audittrail-git-b-docs-and-demo-prep-beenishkashifpk-6573.vercel.app/reset-password?recovery=1"
     );
 
     const expiredRecoveryReq = new NextRequest(
@@ -182,5 +190,130 @@ describe("Auth feedback mapping, callback hardening, and portal accessibility in
 
     expect(settings).toContain('href="/reset-password"');
     expect(settings).toContain("Request a new reset link");
+    expect(settings).toContain("PasswordPolicyChecklist");
+    expect(portal).toContain("PasswordPolicyChecklist");
+    expect(portal).toContain("confirmPassword");
+    expect(portal).toContain("e.g. Alex Rivera");
+    expect(portal).toContain("PASSWORD_EXAMPLE_PLACEHOLDER");
+    expect(portal).toContain("/reset-password?recovery=1");
+    expect(portal).toContain('fetch("/api/auth/password"');
+  });
+
+  it("enforces password complexity across evaluatePasswordPolicy, signup, and reset schemas while leaving login legacy-compatible", () => {
+    const invalidPasswords = [
+      { value: "Ab1!", expectedMsg: "at least 8 characters" },
+      { value: "Abcd12!", expectedMsg: "at least 8 characters" },
+      { value: "        ", expectedMsg: "whitespace" },
+      { value: "12345678!", expectedMsg: "letter" },
+      { value: "AuditTrail!", expectedMsg: "number" },
+      { value: "AuditTrail26", expectedMsg: "special character" },
+      { value: `Aa1!${"x".repeat(125)}`, expectedMsg: "128 characters" },
+    ];
+
+    for (const { value, expectedMsg } of invalidPasswords) {
+      const evaluated = evaluatePasswordPolicy(value);
+      expect(evaluated.valid, `expected invalid: ${value}`).toBe(false);
+      expect(evaluated.firstFailureMessage?.toLowerCase()).toContain(expectedMsg);
+      expect(
+        updatePasswordSchema.safeParse({
+          newPassword: value,
+          confirmPassword: value,
+        }).success
+      ).toBe(false);
+      expect(
+        signUpWithConfirmSchema.safeParse({
+          fullName: "Alex Rivera",
+          email: "alex@example.com",
+          password: value,
+          confirmPassword: value,
+        }).success
+      ).toBe(false);
+    }
+
+    const validPasswords = [
+      "AuditTrail@26",
+      "lowercase1!",
+      "UPPERCASE9#",
+      "Mix3d$Pass",
+    ];
+
+    for (const value of validPasswords) {
+      expect(evaluatePasswordPolicy(value).valid, `expected valid: ${value}`).toBe(
+        true
+      );
+      expect(
+        signUpWithConfirmSchema.safeParse({
+          fullName: "  Alex Rivera  ",
+          email: "  alex@example.com  ",
+          password: value,
+          confirmPassword: value,
+        }).success
+      ).toBe(true);
+      expect(
+        updatePasswordSchema.safeParse({
+          newPassword: value,
+          confirmPassword: value,
+        }).success
+      ).toBe(true);
+    }
+
+    // Confirm password mismatch rejected
+    expect(
+      signUpWithConfirmSchema.safeParse({
+        fullName: "Alex Rivera",
+        email: "alex@example.com",
+        password: "AuditTrail@26",
+        confirmPassword: "AuditTrail@27",
+      }).success
+    ).toBe(false);
+
+    // Login keeps legacy password compatibility and trims email whitespace
+    const legacyLogin = loginSchema.safeParse({
+      email: "  legacy.user@example.com  ",
+      password: "legacypassword",
+    });
+    expect(legacyLogin.success).toBe(true);
+    if (legacyLogin.success) {
+      expect(legacyLogin.data.email).toBe("legacy.user@example.com");
+    }
+    expect(
+      loginSchema.safeParse({
+        email: "not-an-email",
+        password: "old123",
+      }).success
+    ).toBe(false);
+
+    // Reset email trims whitespace and rejects malformed emails
+    const validReset = resetRequestSchema.safeParse({
+      email: "  member@example.com  ",
+    });
+    expect(validReset.success).toBe(true);
+    if (validReset.success) {
+      expect(validReset.data.email).toBe("member@example.com");
+    }
+    expect(resetRequestSchema.safeParse({ email: "bad-email" }).success).toBe(
+      false
+    );
+
+    // Name rejects empty/whitespace only, accepts single-char & international names
+    expect(
+      signUpSchema.safeParse({
+        fullName: "   ",
+        email: "alex@example.com",
+        password: "AuditTrail@26",
+      }).success
+    ).toBe(false);
+    for (const name of ["Li", "O'Connor", "  Alex Rivera  "]) {
+      const parsed = signUpSchema.safeParse({
+        fullName: name,
+        email: "  alex@example.com  ",
+        password: "AuditTrail@26",
+      });
+      expect(parsed.success, `expected valid name: ${name}`).toBe(true);
+      if (parsed.success) {
+        expect(parsed.data.fullName).toBe(name.trim());
+        expect(parsed.data.email).toBe("alex@example.com");
+      }
+    }
   });
 });

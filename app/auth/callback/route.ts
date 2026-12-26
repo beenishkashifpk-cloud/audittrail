@@ -23,10 +23,14 @@ export async function GET(request: NextRequest) {
   const upstreamError = searchParams.get("error");
   const upstreamErrorCode = searchParams.get("error_code");
 
-  const fallbackNext = type === "recovery" ? "/settings?recovery=1" : "/manager";
+  const fallbackNext =
+    type === "recovery" ? "/reset-password?recovery=1" : "/manager";
   let nextPath = sanitizeRedirectPath(searchParams.get("next"), fallbackNext);
   if (type === "recovery" && nextPath === "/settings") {
     nextPath = "/settings?recovery=1";
+  }
+  if (type === "recovery" && nextPath === "/reset-password") {
+    nextPath = "/reset-password?recovery=1";
   }
 
   const isRecovery = type === "recovery" || nextPath.includes("recovery=1");

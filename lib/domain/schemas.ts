@@ -1,32 +1,60 @@
 import { z } from "zod";
+import {
+  evaluatePasswordPolicy,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from "./password-policy";
+
+export const strongPasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, "Password must be at least 8 characters.")
+  .max(PASSWORD_MAX_LENGTH, "Password must be 128 characters or fewer.")
+  .superRefine((val, ctx) => {
+    const result = evaluatePasswordPolicy(val);
+    if (!result.valid && result.firstFailureMessage) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: result.firstFailureMessage,
+      });
+    }
+  });
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
-  password: z.string().min(8, "Password must be at least 8 characters."),
+  password: z.string().min(1, "Enter your password."),
+});
+
+export const resetRequestSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
 });
 
 export const signUpSchema = z.object({
   fullName: z
     .string()
     .trim()
-    .min(2, "Full name must be at least 2 characters.")
+    .min(1, "Enter your full name.")
     .max(100, "Full name is too long."),
   email: z.string().trim().email("Enter a valid email address."),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(128, "Password is too long."),
+  password: strongPasswordSchema,
 });
+
+export const signUpWithConfirmSchema = signUpSchema
+  .extend({
+    confirmPassword: z.string().min(1, "Please confirm your password."),
+  })
+  .superRefine((val, ctx) => {
+    if (val.password !== val.confirmPassword) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["confirmPassword"],
+        message: "Passwords do not match.",
+      });
+    }
+  });
 
 export const updatePasswordSchema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, "Password must be at least 8 characters.")
-      .max(128, "Password must be 128 characters or fewer.")
-      .refine((val) => val.trim().length >= 8, {
-        message: "Password cannot consist only of whitespace.",
-      }),
+    newPassword: strongPasswordSchema,
     confirmPassword: z.string().min(1, "Please confirm your new password."),
   })
   .superRefine((val, ctx) => {

@@ -146,13 +146,28 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     expect(mismatchRes.status).toBe(400);
     expect(updateUser).not.toHaveBeenCalled();
 
+    for (const weak of ["AuditTrail!", "AuditTrail26", "12345678!"]) {
+      const weakRes = await updatePasswordRoute(
+        new Request("http://localhost:3000/api/auth/password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            newPassword: weak,
+            confirmPassword: weak,
+          }),
+        })
+      );
+      expect(weakRes.status).toBe(400);
+    }
+    expect(updateUser).not.toHaveBeenCalled();
+
     const okRes = await updatePasswordRoute(
       new Request("http://localhost:3000/api/auth/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          newPassword: "ValidPassword123!",
-          confirmPassword: "ValidPassword123!",
+          newPassword: "AuditTrail@26",
+          confirmPassword: "AuditTrail@26",
         }),
       })
     );
@@ -161,7 +176,7 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     expect(okJson.ok).toBe(true);
     expect(okJson.data.updated).toBe(true);
     expect(updateUser).toHaveBeenCalledWith({
-      password: "ValidPassword123!",
+      password: "AuditTrail@26",
     });
   });
 
@@ -264,7 +279,7 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     );
     const recoveryRes = await authCallbackRoute(recoveryReq);
     expect(recoveryRes.headers.get("location")).toBe(
-      "https://audittrail-one.vercel.app/settings?recovery=1"
+      "https://audittrail-one.vercel.app/reset-password?recovery=1"
     );
 
     const openRedirectReq = new NextRequest(

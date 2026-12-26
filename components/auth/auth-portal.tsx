@@ -17,23 +17,42 @@ import {
   Users,
 } from "lucide-react";
 import { Alert, BrandLogo, Button } from "@/components/ui";
+import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
 import {
   buildSignUpConfirmationFeedback,
   mapAuthError,
   mapCallbackError,
   type AuthMode,
 } from "@/lib/domain/auth-feedback";
+import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { sanitizeRedirectPath } from "@/lib/domain/routing";
-import { loginSchema, signUpSchema } from "@/lib/domain/schemas";
+import {
+  loginSchema,
+  resetRequestSchema,
+  signUpWithConfirmSchema,
+  updatePasswordSchema,
+} from "@/lib/domain/schemas";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
 
 export interface AuthPortalProps {
   initialMode?: AuthMode;
   supabaseConfigured: boolean;
+  hasRecoverySession?: boolean;
+  recoveryEmail?: string | null;
 }
 
-type FieldErrors = Partial<Record<"fullName" | "email" | "password", string>>;
+type FieldErrors = Partial<
+  Record<
+    | "fullName"
+    | "email"
+    | "password"
+    | "confirmPassword"
+    | "newPassword"
+    | "confirmNewPassword",
+    string
+  >
+>;
 
 type FeedbackState = {
   tone: "info" | "success" | "warning" | "danger";
@@ -68,25 +87,45 @@ const trustHighlights = [
 export function AuthPortal({
   initialMode = "login",
   supabaseConfigured,
+  hasRecoverySession = false,
+  recoveryEmail = null,
 }: AuthPortalProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialCallbackError = React.useMemo(
-    () => mapCallbackError(searchParams.get("error")),
-    [searchParams]
-  );
+  const wantsRecovery = searchParams.get("recovery") === "1";
+
+  const initialCallbackError = React.useMemo(() => {
+    const mapped = mapCallbackError(searchParams.get("error"));
+    if (mapped) return mapped;
+    if (wantsRecovery && !hasRecoverySession) {
+      return mapCallbackError("recovery_link_expired");
+    }
+    return null;
+  }, [searchParams, wantsRecovery, hasRecoverySession]);
 
   const [mode, setMode] = React.useState<AuthMode>(() => {
     const modeParam = searchParams.get("mode");
     if (isAuthMode(modeParam)) return modeParam;
+    if (wantsRecovery) return "reset";
     if (initialCallbackError) return initialCallbackError.suggestedMode;
     return initialMode;
   });
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
+  const [showNewPassword, setShowNewPassword] = React.useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] =
+    React.useState(false);
+  const [recoverySessionActive, setRecoverySessionActive] = React.useState(
+    () => Boolean(wantsRecovery && hasRecoverySession)
+  );
+  const [recoveryCompleted, setRecoveryCompleted] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [resendCooldown, setResendCooldown] = React.useState(0);
@@ -121,6 +160,23 @@ export function AuthPortal({
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
 
+  React.useEffect(() => {
+    if (!supabaseConfigured) return;
+    const supabase = createBrowserSupabaseClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("reset");
+        setFeedback(null);
+        setFieldErrors({});
+        setRecoveryCompleted(false);
+        setRecoverySessionActive(true);
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [supabaseConfigured]);
+
   const clearFieldError = (field: keyof FieldErrors) => {
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
@@ -137,6 +193,9 @@ export function AuthPortal({
     setResendFeedback(null);
     setShowResendVerification(false);
     setSignUpPendingEmail(null);
+    if (nextMode !== "reset") {
+      setRecoveryCompleted(false);
+    }
   };
 
   async function handleLogin(event: React.FormEvent) {
@@ -234,13 +293,21 @@ export function AuthPortal({
     setShowResendVerification(false);
     setFieldErrors({});
 
-    const parsed = signUpSchema.safeParse({ fullName, email, password });
+    const parsed = signUpWithConfirmSchema.safeParse({
+      fullName,
+      email,
+      password,
+      confirmPassword,
+    });
     if (!parsed.success) {
       const nextErrors: FieldErrors = {};
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
         if (
-          (key === "fullName" || key === "email" || key === "password") &&
+          (key === "fullName" ||
+            key === "email" ||
+            key === "password" ||
+            key === "confirmPassword") &&
           !nextErrors[key]
         ) {
           nextErrors[key] = issue.message;
@@ -298,6 +365,7 @@ export function AuthPortal({
 
       setEmail(parsed.data.email);
       setPassword("");
+      setConfirmPassword("");
       setSignUpPendingEmail(parsed.data.email);
       setShowResendVerification(true);
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
@@ -321,13 +389,15 @@ export function AuthPortal({
     setResendFeedback(null);
     setFieldErrors({});
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setFieldErrors({ email: "Enter a valid registered email address." });
+    const parsed = resetRequestSchema.safeParse({ email });
+    if (!parsed.success) {
+      const message =
+        parsed.error.issues[0]?.message ?? "Enter a valid email address.";
+      setFieldErrors({ email: message });
       setFeedback({
         tone: "danger",
         title: "Check Your Email",
-        message: "Enter your registered work email address.",
+        message,
       });
       return;
     }
@@ -346,10 +416,10 @@ export function AuthPortal({
     try {
       const supabase = createBrowserSupabaseClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        trimmedEmail,
+        parsed.data.email,
         {
           redirectTo: `${window.location.origin}/auth/callback?type=recovery&next=${encodeURIComponent(
-            "/settings?recovery=1"
+            "/reset-password?recovery=1"
           )}`,
         }
       );
@@ -364,10 +434,11 @@ export function AuthPortal({
         return;
       }
 
+      setEmail(parsed.data.email);
       setFeedback({
         tone: "success",
         title: "Reset Request Received",
-        message: `If an account exists for ${trimmedEmail} and email delivery is configured for this environment, a password reset link will arrive shortly. Check your inbox and spam folder.`,
+        message: `If an account exists for ${parsed.data.email} and email delivery is configured for this environment, a password reset link will arrive shortly. Check your inbox and spam folder.`,
       });
     } catch {
       const mapped = mapAuthError({ message: "failed to fetch" }, "reset");
@@ -375,6 +446,103 @@ export function AuthPortal({
         tone: "danger",
         title: mapped.title,
         message: mapped.message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleRecoveryPasswordUpdate(event: React.FormEvent) {
+    event.preventDefault();
+    if (loading || resending) return;
+
+    setFeedback(null);
+    setFieldErrors({});
+
+    const parsed = updatePasswordSchema.safeParse({
+      newPassword,
+      confirmPassword: confirmNewPassword,
+    });
+    if (!parsed.success) {
+      const nextErrors: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === "newPassword" && !nextErrors.newPassword) {
+          nextErrors.newPassword = issue.message;
+        }
+        if (key === "confirmPassword" && !nextErrors.confirmNewPassword) {
+          nextErrors.confirmNewPassword = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      setFeedback({
+        tone: "danger",
+        title: "Check Your New Password",
+        message:
+          parsed.error.issues[0]?.message ??
+          "Check your new password and confirmation.",
+      });
+      return;
+    }
+
+    if (!supabaseConfigured) {
+      setFeedback({
+        tone: "warning",
+        title: "Password Reset Unavailable",
+        message:
+          "Password reset is temporarily unavailable while project services are being configured.",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok || !json?.ok) {
+        if (res.status === 401) {
+          setRecoverySessionActive(false);
+          const expired = mapCallbackError("recovery_link_expired");
+          setFeedback({
+            tone: "danger",
+            title: expired?.title ?? "Reset Link Expired or Invalid",
+            message:
+              expired?.message ??
+              "This password reset link has expired. Enter your email to request a new link.",
+          });
+          return;
+        }
+
+        setFeedback({
+          tone: "danger",
+          title: "Unable to Update Password",
+          message:
+            typeof json?.message === "string"
+              ? json.message
+              : "Unable to update your password right now. Please try again.",
+        });
+        return;
+      }
+
+      await fetch("/api/auth/signout", { method: "POST" }).catch(() => null);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      if (recoveryEmail) {
+        setEmail(recoveryEmail);
+      }
+      setRecoverySessionActive(false);
+      setRecoveryCompleted(true);
+      setFeedback(null);
+    } catch {
+      setFeedback({
+        tone: "danger",
+        title: "Connection Issue",
+        message: "Unable to update your password right now. Please try again.",
       });
     } finally {
       setLoading(false);
@@ -871,7 +1039,7 @@ export function AuthPortal({
                             setFullName(e.target.value);
                             clearFieldError("fullName");
                           }}
-                          placeholder="Alex Rivera"
+                          placeholder="e.g. Alex Rivera"
                           className={cn(
                             inputBaseClass,
                             "pr-3.5 pl-10",
@@ -952,19 +1120,23 @@ export function AuthPortal({
                           autoComplete="new-password"
                           required
                           minLength={8}
+                          maxLength={128}
                           disabled={loading}
                           value={password}
                           aria-invalid={Boolean(fieldErrors.password)}
                           aria-describedby={
                             fieldErrors.password
-                              ? "signup-password-error"
-                              : "signup-password-hint"
+                              ? "signup-password-error signup-password-policy"
+                              : "signup-password-policy"
                           }
                           onChange={(e) => {
                             setPassword(e.target.value);
                             clearFieldError("password");
+                            if (confirmPassword === e.target.value) {
+                              clearFieldError("confirmPassword");
+                            }
                           }}
-                          placeholder="Create a strong password"
+                          placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
                           className={cn(
                             inputBaseClass,
                             "pr-11 pl-10",
@@ -989,6 +1161,11 @@ export function AuthPortal({
                           )}
                         </button>
                       </div>
+                      <PasswordPolicyChecklist
+                        id="signup-password-policy"
+                        password={password}
+                        showErrors={Boolean(fieldErrors.password)}
+                      />
                       {fieldErrors.password ? (
                         <p
                           id="signup-password-error"
@@ -997,12 +1174,88 @@ export function AuthPortal({
                           {fieldErrors.password}
                         </p>
                       ) : (
-                        <p
-                          id="signup-password-hint"
-                          className="text-xs text-ink-secondary"
+                        <p className="text-xs text-ink-secondary">
+                          Email verification is required before first sign-in.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="signup-confirm-password"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Confirm Password
+                      </label>
+                      <div className="relative flex items-center">
+                        <Lock
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="signup-confirm-password"
+                          name="confirmPassword"
+                          type={showConfirmPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          required
+                          disabled={loading}
+                          value={confirmPassword}
+                          aria-invalid={Boolean(
+                            fieldErrors.confirmPassword ||
+                              (confirmPassword.length > 0 &&
+                                confirmPassword !== password)
+                          )}
+                          aria-describedby={
+                            fieldErrors.confirmPassword ||
+                            (confirmPassword.length > 0 &&
+                              confirmPassword !== password)
+                              ? "signup-confirm-password-error"
+                              : undefined
+                          }
+                          onChange={(e) => {
+                            setConfirmPassword(e.target.value);
+                            clearFieldError("confirmPassword");
+                          }}
+                          placeholder="Re-enter your password"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-11 pl-10",
+                            fieldErrors.confirmPassword ||
+                              (confirmPassword.length > 0 &&
+                                confirmPassword !== password)
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowConfirmPassword((prev) => !prev)
+                          }
+                          aria-label={
+                            showConfirmPassword
+                              ? "Hide confirm password"
+                              : "Show confirm password"
+                          }
+                          aria-pressed={showConfirmPassword}
+                          className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
                         >
-                          Use at least 8 characters. Email verification is
-                          required before first sign-in.
+                          {showConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {(fieldErrors.confirmPassword ||
+                        (confirmPassword.length > 0 &&
+                          confirmPassword !== password)) && (
+                        <p
+                          id="signup-confirm-password-error"
+                          className="text-xs text-danger"
+                        >
+                          {fieldErrors.confirmPassword ??
+                            "Passwords do not match."}
                         </p>
                       )}
                     </div>
@@ -1053,83 +1306,309 @@ export function AuthPortal({
               aria-labelledby="auth-tab-reset"
               className="flex flex-col gap-5"
             >
-              <div className="space-y-1">
-                <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
-                  Reset your password
-                </h1>
-                <p className="text-sm text-ink-secondary">
-                  Enter your registered email to request a password reset link.
-                </p>
-              </div>
-
-              <form onSubmit={handleReset} className="flex flex-col gap-4" noValidate>
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="reset-email"
-                    className="block text-xs font-semibold text-ink"
-                  >
-                    Registered Email
-                  </label>
-                  <div className="relative flex items-center">
-                    <Mail
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+              {recoveryCompleted ? (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 rounded-xl border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] p-4">
+                    <CheckCircle2
+                      className="mt-0.5 h-5 w-5 shrink-0 text-verified"
                       aria-hidden="true"
                     />
-                    <input
-                      id="reset-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      disabled={loading}
-                      value={email}
-                      aria-invalid={Boolean(fieldErrors.email)}
-                      aria-describedby={
-                        fieldErrors.email ? "reset-email-error" : undefined
-                      }
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        clearFieldError("email");
-                      }}
-                      placeholder="name@company.com"
-                      className={cn(
-                        inputBaseClass,
-                        "pr-3.5 pl-10",
-                        fieldErrors.email
-                          ? "border-danger"
-                          : "border-border-strong"
-                      )}
-                    />
+                    <div className="space-y-1">
+                      <h1 className="font-headline text-lg font-bold text-ink">
+                        Password Updated
+                      </h1>
+                      <p className="text-sm leading-relaxed text-ink">
+                        Your password has been updated. Sign in with your new
+                        password to open your workspace.
+                      </p>
+                    </div>
                   </div>
-                  {fieldErrors.email && (
-                    <p id="reset-email-error" className="text-xs text-danger">
-                      {fieldErrors.email}
-                    </p>
-                  )}
+                  <Button
+                    type="button"
+                    fullWidth
+                    size="lg"
+                    className="min-h-[44px]"
+                    onClick={() => {
+                      switchMode("login");
+                      router.push("/login");
+                    }}
+                  >
+                    Sign In with New Password
+                  </Button>
                 </div>
+              ) : recoverySessionActive ? (
+                <>
+                  <div className="space-y-1">
+                    <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+                      Set a new password
+                    </h1>
+                    <p className="text-sm text-ink-secondary">
+                      {recoveryEmail
+                        ? `Setting a new password for ${recoveryEmail}.`
+                        : "Choose a strong new password for your account."}
+                    </p>
+                  </div>
 
-                <Button
-                  type="submit"
-                  loading={loading}
-                  disabled={loading || resending}
-                  fullWidth
-                  size="lg"
-                  className="min-h-[44px]"
-                >
-                  {loading ? "Sending reset link..." : "Send Reset Link"}
-                </Button>
-              </form>
+                  <form
+                    onSubmit={handleRecoveryPasswordUpdate}
+                    className="flex flex-col gap-4"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="recovery-new-password"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        New Password
+                      </label>
+                      <div className="relative flex items-center">
+                        <Lock
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="recovery-new-password"
+                          name="newPassword"
+                          type={showNewPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          required
+                          minLength={8}
+                          maxLength={128}
+                          disabled={loading}
+                          value={newPassword}
+                          aria-invalid={Boolean(fieldErrors.newPassword)}
+                          aria-describedby={
+                            fieldErrors.newPassword
+                              ? "recovery-new-password-error recovery-password-policy"
+                              : "recovery-password-policy"
+                          }
+                          onChange={(e) => {
+                            setNewPassword(e.target.value);
+                            clearFieldError("newPassword");
+                            if (confirmNewPassword === e.target.value) {
+                              clearFieldError("confirmNewPassword");
+                            }
+                          }}
+                          placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
+                          className={cn(
+                            inputBaseClass,
+                            "pr-11 pl-10",
+                            fieldErrors.newPassword
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((prev) => !prev)}
+                          aria-label={
+                            showNewPassword
+                              ? "Hide new password"
+                              : "Show new password"
+                          }
+                          aria-pressed={showNewPassword}
+                          className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
+                        >
+                          {showNewPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      <PasswordPolicyChecklist
+                        id="recovery-password-policy"
+                        password={newPassword}
+                        showErrors={Boolean(fieldErrors.newPassword)}
+                      />
+                      {fieldErrors.newPassword && (
+                        <p
+                          id="recovery-new-password-error"
+                          className="text-xs text-danger"
+                        >
+                          {fieldErrors.newPassword}
+                        </p>
+                      )}
+                    </div>
 
-              <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
-                Remembered your password?{" "}
-                <button
-                  type="button"
-                  onClick={() => switchMode("login")}
-                  className="font-semibold text-accent hover:underline cursor-pointer"
-                >
-                  Back to Sign In
-                </button>
-              </p>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="recovery-confirm-password"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Confirm New Password
+                      </label>
+                      <div className="relative flex items-center">
+                        <Lock
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="recovery-confirm-password"
+                          name="confirmNewPassword"
+                          type={showConfirmNewPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          required
+                          disabled={loading}
+                          value={confirmNewPassword}
+                          aria-invalid={Boolean(
+                            fieldErrors.confirmNewPassword ||
+                              (confirmNewPassword.length > 0 &&
+                                confirmNewPassword !== newPassword)
+                          )}
+                          aria-describedby={
+                            fieldErrors.confirmNewPassword ||
+                            (confirmNewPassword.length > 0 &&
+                              confirmNewPassword !== newPassword)
+                              ? "recovery-confirm-password-error"
+                              : undefined
+                          }
+                          onChange={(e) => {
+                            setConfirmNewPassword(e.target.value);
+                            clearFieldError("confirmNewPassword");
+                          }}
+                          placeholder="Re-enter your new password"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-11 pl-10",
+                            fieldErrors.confirmNewPassword ||
+                              (confirmNewPassword.length > 0 &&
+                                confirmNewPassword !== newPassword)
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowConfirmNewPassword((prev) => !prev)
+                          }
+                          aria-label={
+                            showConfirmNewPassword
+                              ? "Hide confirm new password"
+                              : "Show confirm new password"
+                          }
+                          aria-pressed={showConfirmNewPassword}
+                          className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
+                        >
+                          {showConfirmNewPassword ? (
+                            <EyeOff className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {(fieldErrors.confirmNewPassword ||
+                        (confirmNewPassword.length > 0 &&
+                          confirmNewPassword !== newPassword)) && (
+                        <p
+                          id="recovery-confirm-password-error"
+                          className="text-xs text-danger"
+                        >
+                          {fieldErrors.confirmNewPassword ??
+                            "Passwords do not match."}
+                        </p>
+                      )}
+                    </div>
+
+                    <Button
+                      type="submit"
+                      loading={loading}
+                      disabled={loading || resending}
+                      fullWidth
+                      size="lg"
+                      className="min-h-[44px]"
+                    >
+                      {loading ? "Updating password..." : "Update Password"}
+                    </Button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+                      Reset your password
+                    </h1>
+                    <p className="text-sm text-ink-secondary">
+                      Enter your registered email to request a password reset
+                      link.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={handleReset}
+                    className="flex flex-col gap-4"
+                    noValidate
+                  >
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="reset-email"
+                        className="block text-xs font-semibold text-ink"
+                      >
+                        Registered Email
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail
+                          className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="reset-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          required
+                          disabled={loading}
+                          value={email}
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          aria-describedby={
+                            fieldErrors.email ? "reset-email-error" : undefined
+                          }
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            clearFieldError("email");
+                          }}
+                          placeholder="name@company.com"
+                          className={cn(
+                            inputBaseClass,
+                            "pr-3.5 pl-10",
+                            fieldErrors.email
+                              ? "border-danger"
+                              : "border-border-strong"
+                          )}
+                        />
+                      </div>
+                      {fieldErrors.email && (
+                        <p id="reset-email-error" className="text-xs text-danger">
+                          {fieldErrors.email}
+                        </p>
+                      )}
+                    </div>
+
+                    <Button
+                      type="submit"
+                      loading={loading}
+                      disabled={loading || resending}
+                      fullWidth
+                      size="lg"
+                      className="min-h-[44px]"
+                    >
+                      {loading ? "Sending reset link..." : "Send Reset Link"}
+                    </Button>
+                  </form>
+
+                  <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                    Remembered your password?{" "}
+                    <button
+                      type="button"
+                      onClick={() => switchMode("login")}
+                      className="font-semibold text-accent hover:underline cursor-pointer"
+                    >
+                      Back to Sign In
+                    </button>
+                  </p>
+                </>
+              )}
             </section>
           )}
         </div>
