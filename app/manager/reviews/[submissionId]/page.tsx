@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { EvidenceInspectorClient } from "@/components/manager/evidence-inspector-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
 import {
-  getManagerReviewQueue,
+  getManagerPendingReviewCount,
   getManagerSubmissionDetail,
 } from "@/lib/server/reviews";
 
@@ -16,25 +17,7 @@ export const metadata: Metadata = {
 };
 
 function InspectorFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
-          <CardSkeleton />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <CardSkeleton />
-            </div>
-            <div className="lg:col-span-5">
-              <CardSkeleton />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="inspector" />;
 }
 
 async function EvidenceInspectorLoader({
@@ -74,9 +57,9 @@ async function EvidenceInspectorLoader({
     );
   }
 
-  const [detailRes, queueRes] = await Promise.all([
+  const [detailRes, pendingCount] = await Promise.all([
     getManagerSubmissionDetail(ctx.userId, submissionId),
-    getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin }),
+    getManagerPendingReviewCount(ctx.userId),
   ]);
 
   if (!detailRes.ok) {
@@ -105,7 +88,6 @@ async function EvidenceInspectorLoader({
     );
   }
 
-  const pendingCount = queueRes.ok ? queueRes.data.counts.pendingReview : 0;
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))

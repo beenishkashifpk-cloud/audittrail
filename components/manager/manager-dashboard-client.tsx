@@ -92,6 +92,10 @@ export interface ManagerDashboardClientProps {
   loadError?: boolean;
 }
 
+const subscribeNow = () => () => {};
+const getClientMinuteMs = () => Math.floor(Date.now() / 60_000) * 60_000;
+const getServerMinuteMs = () => null;
+
 export function ManagerDashboardClient({
   userName,
   userEmail,
@@ -108,6 +112,11 @@ export function ManagerDashboardClient({
   const [search, setSearch] = React.useState("");
   const [verFilter, setVerFilter] = React.useState<string>("all");
   const [revFilter, setRevFilter] = React.useState<string>("all");
+  const nowMs = React.useSyncExternalStore(
+    subscribeNow,
+    getClientMinuteMs,
+    getServerMinuteMs
+  );
   const hasFilters =
     search.trim().length > 0 || verFilter !== "all" || revFilter !== "all";
 
@@ -139,7 +148,7 @@ export function ManagerDashboardClient({
           size="sm"
           onClick={() => setCreateOpen(true)}
           aria-label="New Project"
-          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3"
+          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
@@ -167,77 +176,96 @@ export function ManagerDashboardClient({
           </Alert>
         )}
 
-        {/* Calm intro & quick navigation */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-secondary">
-            Here is what needs your attention across your projects.
-          </p>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Link
-              href="/manager/reviews"
-              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
-            >
-              Review Queue
-              {metrics.pendingReviews > 0 ? ` (${metrics.pendingReviews})` : ""}
-            </Link>
-            <Link
-              href="/manager/projects"
-              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
-            >
-              Projects
-            </Link>
-            <Link
-              href="/manager/penalties"
-              className="rounded-lg border border-slate-200 bg-surface px-3 py-1.5 font-semibold text-ink transition-colors hover:border-slate-300 hover:bg-subtle"
-            >
-              Delays &amp; Weather
-            </Link>
+        {/* Navy Overview Summary Banner & Quick Actions */}
+        <section className="rounded-xl bg-[#102A43] px-5 py-4 text-white shadow-[var(--shadow-card)] sm:px-6 sm:py-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold tracking-wider text-[#F4B740] uppercase">
+                Command Overview
+              </p>
+              <p className="text-sm text-[#D9E2EC]">
+                {metrics.pendingReviews > 0
+                  ? `${pluralize(metrics.pendingReviews, "submission")} waiting for your review across ${pluralize(metrics.activeProjects, "active project")}.`
+                  : projects.length > 0
+                  ? `All caught up across ${pluralize(metrics.activeProjects, "active project")} and ${pluralize(metrics.totalSites, "site")}.`
+                  : "Create your first project to organize sites, milestones, and photo reviews."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Link
+                href="/manager/reviews"
+                className="inline-flex min-h-[36px] items-center rounded-lg bg-[#F4B740] px-3.5 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#E5A72E]"
+              >
+                Review Queue
+                {metrics.pendingReviews > 0 ? ` (${metrics.pendingReviews})` : ""}
+              </Link>
+              <Link
+                href="/manager/projects"
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-white/20 bg-[#1B3A57] px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-white/15"
+              >
+                Projects
+              </Link>
+              <Link
+                href="/manager/penalties"
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-white/20 bg-[#1B3A57] px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-white/15"
+              >
+                Delays &amp; Weather
+              </Link>
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* KPI Row — clickable summary cards with aligned baselines */}
+        {/* KPI Row — clickable summary cards with subtle top status bar */}
         <section
           aria-label="Key project metrics"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
-          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+          <Link href="/manager/reviews" className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]">
             <MetricCard
               label="Pending Reviews"
               value={metrics.pendingReviews}
               subtext="Awaiting your decision"
               tone="warning"
               icon={<Clock className="h-4 w-4" />}
-              className="flex h-full flex-col justify-between border-slate-200/90"
+              className="manager-card-interactive flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]"
             />
           </Link>
-          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+          <Link href="/manager/reviews" className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]">
             <MetricCard
               label="Flagged Checks"
               value={metrics.verificationFailures}
               subtext="Location or duplicate issues"
-              tone="danger"
+              tone={metrics.verificationFailures > 0 ? "danger" : "default"}
               icon={<ShieldAlert className="h-4 w-4" />}
-              className="flex h-full flex-col justify-between border-slate-200/90"
+              className={`manager-card-interactive flex h-full flex-col justify-between border-t-2 ${
+                metrics.verificationFailures > 0
+                  ? "border-t-[#B42318]"
+                  : "border-t-[#D9E2EC]"
+              }`}
             />
           </Link>
-          <Link href="/manager/reviews" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+          <Link href="/manager/reviews" className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]">
             <MetricCard
               label="Similar Photos"
               value={metrics.similarityFlags}
               subtext="Look closely before approving"
-              tone="warning"
+              tone={metrics.similarityFlags > 0 ? "warning" : "default"}
               icon={<AlertTriangle className="h-4 w-4" />}
-              className="flex h-full flex-col justify-between border-slate-200/90"
+              className={`manager-card-interactive flex h-full flex-col justify-between border-t-2 ${
+                metrics.similarityFlags > 0
+                  ? "border-t-[#A16207]"
+                  : "border-t-[#D9E2EC]"
+              }`}
             />
           </Link>
-          <Link href="/manager/projects" className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xl">
+          <Link href="/manager/projects" className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]">
             <MetricCard
               label="Approved"
               value={metrics.approvedEvidence}
               subtext={`${pluralize(metrics.activeProjects, "active project")} · ${pluralize(metrics.totalSites, "site")}`}
               tone="verified"
               icon={<CheckCircle2 className="h-4 w-4" />}
-              className="flex h-full flex-col justify-between border-slate-200/90"
+              className="manager-card-interactive flex h-full flex-col justify-between border-t-2 border-t-[#0F766E]"
             />
           </Link>
         </section>
@@ -303,7 +331,9 @@ export function ManagerDashboardClient({
                       >
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            pct === 100 ? "bg-verified" : "bg-accent"
+                            pct === 100 && project.totalMilestones > 0
+                              ? "bg-[#0F766E]"
+                              : "bg-[#102A43]"
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -355,40 +385,44 @@ export function ManagerDashboardClient({
                 className="py-8"
               />
             ) : (
-              <div className="divide-y divide-slate-200/80">
-                {upcomingDeadlines.map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                  >
-                    <div className="min-w-0">
-                      <Link
-                        href={`/manager/projects/${m.projectId}`}
-                        className="block truncate text-sm font-semibold text-ink transition-colors hover:text-accent"
-                      >
-                        {m.title}
-                      </Link>
-                      <p
-                        title={`${m.projectName} · ${m.siteName}`}
-                        className="truncate text-xs text-ink-muted"
-                      >
-                        {m.siteName}
-                      </p>
+              <div className="divide-y divide-border">
+                {upcomingDeadlines.map((m) => {
+                  const isPastDue =
+                    nowMs !== null &&
+                    m.status !== "approved" &&
+                    new Date(m.dueAt).getTime() < nowMs;
+                  return (
+                    <div
+                      key={m.id}
+                      className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          href={`/manager/projects/${m.projectId}`}
+                          className="block truncate text-sm font-semibold text-ink transition-colors hover:text-[#0F766E]"
+                        >
+                          {m.title}
+                        </Link>
+                        <p className="truncate text-xs text-ink-muted">
+                          {m.projectName} · {m.siteName}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {isPastDue && <Badge tone="danger">Past Due</Badge>}
+                        <MilestoneStatusPill status={m.status} />
+                        <span
+                          suppressHydrationWarning
+                          className="telemetry min-w-[46px] text-right text-xs text-ink-secondary"
+                        >
+                          {new Date(m.dueAt).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "2-digit",
+                          })}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <MilestoneStatusPill status={m.status} />
-                      <span
-                        suppressHydrationWarning
-                        className="telemetry min-w-[46px] text-right text-xs text-ink-secondary"
-                      >
-                        {new Date(m.dueAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

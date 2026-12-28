@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { sanitizeDatabaseError } from "@/lib/api/response";
@@ -82,6 +83,36 @@ function safePhashToHex(raw: string | number | null | undefined): string | null 
     return null;
   }
 }
+
+/**
+ * Lightweight per-request pending review badge count for Manager pages.
+ * Runs a single HEAD count query instead of loading the full review queue.
+ */
+export const getManagerPendingReviewCount = cache(
+  async (userId: string): Promise<number> => {
+    const memberships = await getUserProjectMemberships(userId);
+    const managerProjectIds = memberships
+      .filter((m) => m.role === "manager")
+      .map((m) => m.project_id);
+
+    if (managerProjectIds.length === 0) {
+      return 0;
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const { count, error } = await supabase
+      .from("milestones")
+      .select("id", { count: "exact", head: true })
+      .in("project_id", managerProjectIds)
+      .eq("status", "submitted");
+
+    if (error || typeof count !== "number") {
+      return 0;
+    }
+
+    return count;
+  }
+);
 
 /**
  * Loads the manager's authorized review queue using RLS-scoped queries.

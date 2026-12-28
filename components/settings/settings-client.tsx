@@ -40,6 +40,7 @@ export interface SettingsClientProps {
   defaultWorkspace: string;
   recoveryMode?: boolean;
   supabaseConfigured?: boolean;
+  inManagerShell?: boolean;
 }
 
 interface PasswordFieldProps {
@@ -110,6 +111,7 @@ export function SettingsClient({
   defaultWorkspace,
   recoveryMode = false,
   supabaseConfigured = true,
+  inManagerShell = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
@@ -248,34 +250,15 @@ export function SettingsClient({
     }
   }
 
-  return (
-    <div className="min-h-screen bg-canvas">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href={defaultWorkspace}>
-            <BrandLogo size="sm" />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Link
-              href={defaultWorkspace}
-              className="text-xs font-semibold text-accent hover:underline"
-            >
-              Return to Workspace
-            </Link>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={signingOut}
-              onClick={handleSignOut}
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sign Out
-            </Button>
-          </div>
+  const settingsBody = (
+    <div className={inManagerShell ? "space-y-6" : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"}>
+      {inManagerShell ? (
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-ink-secondary">
+            Manage your display name, password, and assigned project access.
+          </p>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+      ) : (
         <div>
           <h1 className="font-headline text-2xl font-semibold text-ink">
             Profile &amp; Account
@@ -284,20 +267,28 @@ export function SettingsClient({
             Manage your display name, password, and assigned project access.
           </p>
         </div>
+      )}
 
-        {recoveryMode && (
-          <Alert tone="info" title="Complete Password Reset">
-            Password recovery verified. Enter and confirm your new password in{" "}
-            <a href="#password" className="font-semibold text-accent hover:underline">
-              Password &amp; Account
-            </a>{" "}
-            below to finish securing your account.
-          </Alert>
-        )}
+      {recoveryMode && (
+        <Alert tone="info" title="Complete Password Reset">
+          Password recovery verified. Enter and confirm your new password in{" "}
+          <a href="#password" className="font-semibold text-accent hover:underline">
+            Password &amp; Account
+          </a>{" "}
+          below to finish securing your account.
+        </Alert>
+      )}
 
-        {status && <Alert tone={status.tone}>{status.message}</Alert>}
+      {status && <Alert tone={status.tone}>{status.message}</Alert>}
 
-        <Card>
+      <div
+        className={
+          inManagerShell
+            ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2"
+            : "space-y-6"
+        }
+      >
+        <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
           <CardHeader>
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>
@@ -318,14 +309,20 @@ export function SettingsClient({
                 disabled
                 hint="Your sign-in email is verified and locked for account security."
               />
-              <Button type="submit" loading={saving}>
+              <Button
+                type="submit"
+                loading={saving}
+                className={
+                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
+                }
+              >
                 Save Changes
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        <Card id="password">
+        <Card id="password" className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -390,62 +387,100 @@ export function SettingsClient({
                 type="submit"
                 loading={updatingPassword}
                 disabled={!supabaseConfigured}
+                className={
+                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
+                }
               >
                 Update Password
               </Button>
             </form>
           </CardContent>
         </Card>
+      </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Project Access</CardTitle>
-            <CardDescription>
-              Access roles apply per project and are assigned by project
-              managers.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {projectLoadWarning && (
-              <Alert tone="warning" title="Project Names Unavailable">
-                We could not load project names right now. Your assigned roles
-                are still active — refresh the page in a moment to try again.
-              </Alert>
-            )}
-            {memberships.length === 0 ? (
-              <p className="text-sm text-ink-secondary">
-                Your account is active and awaiting project assignment. Ask a
-                Project Manager or workspace administrator to add your email to
-                a project.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {memberships.map((m) => (
-                  <li
-                    key={`${m.projectId}-${m.role}`}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+      <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+        <CardHeader>
+          <CardTitle>Your Project Access</CardTitle>
+          <CardDescription>
+            Access roles apply per project and are assigned by project
+            managers.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {projectLoadWarning && (
+            <Alert tone="warning" title="Project Names Unavailable">
+              We could not load project names right now. Your assigned roles
+              are still active — refresh the page in a moment to try again.
+            </Alert>
+          )}
+          {memberships.length === 0 ? (
+            <p className="text-sm text-ink-secondary">
+              Your account is active and awaiting project assignment. Ask a
+              Project Manager or workspace administrator to add your email to
+              a project.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {memberships.map((m) => (
+                <li
+                  key={`${m.projectId}-${m.role}`}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <span className="text-sm font-semibold text-ink">
+                    {m.projectName}
+                  </span>
+                  <Badge
+                    tone={
+                      m.role === "manager"
+                        ? "info"
+                        : m.role === "worker"
+                        ? "warning"
+                        : "verified"
+                    }
                   >
-                    <span className="text-sm font-semibold text-ink">
-                      {m.projectName}
-                    </span>
-                    <Badge
-                      tone={
-                        m.role === "manager"
-                          ? "info"
-                          : m.role === "worker"
-                          ? "warning"
-                          : "verified"
-                      }
-                    >
-                      {PROJECT_ROLE_LABELS[m.role] ?? m.role}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </main>
+                    {PROJECT_ROLE_LABELS[m.role] ?? m.role}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+
+  if (inManagerShell) {
+    return settingsBody;
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+          <Link href={defaultWorkspace}>
+            <BrandLogo size="sm" />
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href={defaultWorkspace}
+              className="text-xs font-semibold text-accent hover:underline"
+            >
+              Return to Workspace
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={signingOut}
+              onClick={handleSignOut}
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main>{settingsBody}</main>
     </div>
   );
 }

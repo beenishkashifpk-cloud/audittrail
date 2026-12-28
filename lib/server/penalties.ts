@@ -194,16 +194,6 @@ export async function getManagerPenaltiesOverview(
 
   const sites = sitesRes.data ?? [];
   const siteIds = sites.map((s) => s.id as string);
-  const { data: weatherRows } =
-    siteIds.length > 0
-      ? await supabase
-          .from("weather_records")
-          .select("*")
-          .in("site_id", siteIds)
-          .order("local_date", { ascending: false })
-          .limit(60)
-      : { data: [] };
-
   const actorIds = Array.from(
     new Set(
       [
@@ -212,10 +202,21 @@ export async function getManagerPenaltiesOverview(
       ].filter((id): id is string => Boolean(id))
     )
   );
-  const { data: profileRows } =
+
+  // Fetch weather history and actor display names in parallel to remove a serial round-trip
+  const [{ data: weatherRows }, { data: profileRows }] = await Promise.all([
+    siteIds.length > 0
+      ? supabase
+          .from("weather_records")
+          .select("*")
+          .in("site_id", siteIds)
+          .order("local_date", { ascending: false })
+          .limit(60)
+      : Promise.resolve({ data: [] }),
     actorIds.length > 0
-      ? await supabase.from("profiles").select("id, full_name").in("id", actorIds)
-      : { data: [] };
+      ? supabase.from("profiles").select("id, full_name").in("id", actorIds)
+      : Promise.resolve({ data: [] }),
+  ]);
 
   const profileMap = new Map(
     (profileRows ?? []).map((p) => [p.id as string, p.full_name as string])

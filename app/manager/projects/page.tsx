@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ProjectsListClient } from "@/components/manager/projects-list-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
@@ -13,19 +14,7 @@ export const metadata: Metadata = {
 };
 
 function ProjectsFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-4 p-4 sm:p-6 md:grid-cols-2 lg:grid-cols-3">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="projects" />;
 }
 
 async function ProjectsListLoader() {

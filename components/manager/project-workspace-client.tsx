@@ -680,7 +680,7 @@ export function ProjectWorkspaceClient({
         <Button
           size="sm"
           aria-label="New Milestone"
-          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3"
+          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
           disabled={sites.length === 0}
           onClick={() => {
             setMSiteId(sites[0]?.id ?? "");
@@ -771,8 +771,8 @@ export function ProjectWorkspaceClient({
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       completionPct === 100 && milestones.length > 0
-                        ? "bg-verified"
-                        : "bg-accent"
+                        ? "bg-[#0F766E]"
+                        : "bg-[#102A43]"
                     }`}
                     style={{ width: `${completionPct}%` }}
                   />
@@ -783,26 +783,26 @@ export function ProjectWorkspaceClient({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <a
                 href="#sites"
-                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
               >
                 Sites ({sites.length})
               </a>
               <a
                 href="#milestones"
-                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
               >
                 Milestones ({milestones.length})
               </a>
               <a
                 href="#workers"
-                className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
               >
                 Team ({members.length})
               </a>
               {policy && (
                 <a
                   href="#settings"
-                  className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-subtle"
+                  className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
                 >
                   Settings
                 </a>
@@ -814,7 +814,7 @@ export function ProjectWorkspaceClient({
         {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
 
         {/* Section 1: Project Sites */}
-        <section id="sites" className="grid grid-cols-1 gap-6 scroll-mt-20 lg:grid-cols-12">
+        <section id="sites" className="grid grid-cols-1 gap-6 scroll-mt-24 lg:grid-cols-12">
           <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
             <div>
               <h2 className="font-headline text-lg font-semibold text-ink">
@@ -973,7 +973,7 @@ export function ProjectWorkspaceClient({
         </section>
 
         {/* Section 2: Milestones & Project Team */}
-        <section id="milestones" className="grid grid-cols-1 gap-6 scroll-mt-20 lg:grid-cols-12">
+        <section id="milestones" className="grid grid-cols-1 gap-6 scroll-mt-24 lg:grid-cols-12">
           <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -1106,7 +1106,7 @@ export function ProjectWorkspaceClient({
 
           <div
             id="workers"
-            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] scroll-mt-20 lg:col-span-5"
+            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] scroll-mt-24 lg:col-span-5"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -1151,17 +1151,45 @@ export function ProjectWorkspaceClient({
               </Button>
             </form>
 
+            <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-canvas/60 p-3 text-xs sm:grid-cols-3">
+              <div>
+                <p className="font-semibold text-[#102A43]">Worker</p>
+                <p className="text-ink-muted">Uploads site photos</p>
+              </div>
+              <div>
+                <p className="font-semibold text-[#0F766E]">Client</p>
+                <p className="text-ink-muted">Views approved photos</p>
+              </div>
+              <div>
+                <p className="font-semibold text-[#102A43]">Manager</p>
+                <p className="text-ink-muted">Manages &amp; reviews</p>
+              </div>
+            </div>
+
             <div className="space-y-2.5">
-              {members.map((m) => (
+              {members.map((m) => {
+                const memberInitials = (m.fullName || "PM")
+                  .trim()
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
+                return (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-canvas/70 px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-canvas/70 px-3 py-2.5"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {m.fullName}
-                    </p>
-                    <p className="truncate text-xs text-ink-muted">{m.email}</p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#102A43] text-xs font-semibold text-[#F4B740]">
+                      {memberInitials}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {m.fullName}
+                      </p>
+                      <p className="truncate text-xs text-ink-muted">{m.email}</p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Badge
@@ -1189,7 +1217,8 @@ export function ProjectWorkspaceClient({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -1198,7 +1227,7 @@ export function ProjectWorkspaceClient({
         {policy && (
           <section
             id="settings"
-            className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] scroll-mt-20 space-y-5"
+            className="rounded-xl border border-border bg-white p-5 shadow-[var(--shadow-card)] scroll-mt-24 space-y-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1206,12 +1235,11 @@ export function ProjectWorkspaceClient({
                   Project Settings
                 </h2>
                 <p className="text-xs text-ink-secondary">
-                  Late-fee rules stay off until your team fills in the details
-                  below and turns them on.
+                  Control client visibility, photo reuse checks, and optional delay rules.
                 </p>
               </div>
               <Badge
-                tone={policy.penalty_enforcement_enabled ? "verified" : "warning"}
+                tone={policy.penalty_enforcement_enabled ? "verified" : "neutral"}
               >
                 {policy.penalty_enforcement_enabled
                   ? "Late-Fee Rules Active"
@@ -1220,8 +1248,8 @@ export function ProjectWorkspaceClient({
             </div>
 
             {missingPenaltyFields.length > 0 && (
-              <Alert tone="warning" title="Setup Needed Before Turning On Late Fees">
-                Fill in these details first:{" "}
+              <Alert tone="info" title="Optional Setup for Late-Fee Rules">
+                Complete these fields before turning on late-fee calculations:{" "}
                 <span className="font-semibold">
                   {missingPenaltyFields
                     .map(formatPenaltyRuleFieldLabel)
@@ -1231,7 +1259,7 @@ export function ProjectWorkspaceClient({
               </Alert>
             )}
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               <h3 className="text-sm font-semibold text-ink">
                 Access &amp; Client Privacy
               </h3>
@@ -1266,27 +1294,40 @@ export function ProjectWorkspaceClient({
                 ).map((item) => (
                   <div
                     key={item.field}
-                    className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3.5"
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-canvas p-3.5"
                   >
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-ink">{item.label}</p>
-                      <p className="text-[11px] leading-snug text-ink-muted">
+                      <p className="text-sm font-semibold text-ink">{item.label}</p>
+                      <p className="text-xs leading-relaxed text-ink-secondary">
                         {item.note}
                       </p>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <Badge tone={item.value ? "info" : "neutral"}>
-                        {item.value ? "On" : "Off"}
-                      </Badge>
+                    <div className="flex items-center justify-between border-t border-border/70 pt-2.5">
+                      <span
+                        className={`text-xs font-semibold ${
+                          item.value ? "text-[#0F766E]" : "text-ink-muted"
+                        }`}
+                      >
+                        {item.value ? "Enabled" : "Off"}
+                      </span>
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={item.value}
+                        aria-label={`${item.label}: ${item.value ? "On" : "Off"}`}
                         disabled={policySaving}
                         onClick={() =>
                           void handleTogglePolicyField(item.field, !item.value)
                         }
-                        className="text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50"
+                        className={`manager-switch cursor-pointer disabled:opacity-50 ${
+                          item.value ? "bg-[#0F766E]" : "bg-[#BCCCDC]"
+                        }`}
                       >
-                        {item.value ? "Turn Off" : "Turn On"}
+                        <span
+                          className={`manager-switch-thumb ${
+                            item.value ? "translate-x-[22px]" : "translate-x-[2px]"
+                          }`}
+                        />
                       </button>
                     </div>
                   </div>

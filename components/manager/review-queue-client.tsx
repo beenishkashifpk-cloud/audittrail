@@ -71,6 +71,7 @@ export function ReviewQueueClient({
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [showMoreFilters, setShowMoreFilters] = React.useState(false);
 
   const availableSites = React.useMemo(() => {
     if (!projectId) return queue.filters.sites;
@@ -194,6 +195,10 @@ export function ReviewQueueClient({
     });
   }, [queue.items, search, reviewStatus, verificationStatus, duplicateStatus]);
 
+  const advancedFilterCount =
+    (verificationStatus !== "all" ? 1 : 0) +
+    (duplicateStatus !== "all" ? 1 : 0);
+
   const hasActiveFilters = Boolean(
     search.trim() ||
       projectId ||
@@ -306,19 +311,19 @@ export function ReviewQueueClient({
                     aria-selected={active}
                     onClick={() => setReviewStatus(tab.value)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                      "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                       active
-                        ? "bg-accent text-white"
-                        : "bg-canvas text-ink-secondary hover:bg-subtle hover:text-ink"
+                        ? "bg-[#102A43] text-white"
+                        : "bg-[#F5F7FA] text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
                     )}
                   >
                     <span>{tab.label}</span>
                     <span
                       className={cn(
-                        "telemetry rounded-full px-1.5 py-0.5 text-[10px]",
+                        "telemetry rounded-full px-1.5 py-0.5 text-xs",
                         active
-                          ? "bg-white/20 text-white"
-                          : "bg-surface text-ink-muted"
+                          ? "bg-[#F4B740] text-[#102A43]"
+                          : "bg-white text-ink-muted"
                       )}
                     >
                       {tab.count}
@@ -417,63 +422,82 @@ export function ReviewQueueClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="filter-verification"
-                  className="mb-1 block text-xs font-semibold text-ink-secondary"
-                >
-                  Check Result
-                </label>
-                <select
-                  id="filter-verification"
-                  value={verificationStatus}
-                  onChange={(e) =>
-                    setVerificationStatus(
-                      e.target.value as "all" | SystemVerificationStatus
-                    )
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
-                >
-                  <option value="all">All Results</option>
-                  <option value="passed">Passed</option>
-                  <option value="needs_review">Needs Review</option>
-                  <option value="failed">Failed</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="filter-duplicate"
-                  className="mb-1 block text-xs font-semibold text-ink-secondary"
-                >
-                  Photo Reuse
-                </label>
-                <select
-                  id="filter-duplicate"
-                  value={duplicateStatus}
-                  onChange={(e) =>
-                    setDuplicateStatus(
-                      e.target.value as "all" | DuplicateStatus
-                    )
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
-                >
-                  <option value="all">All Checks</option>
-                  <option value="exact_match">Exact Duplicate Photo</option>
-                  <option value="similar_match">Similar Photo Alert</option>
-                  <option value="none">No Reuse Detected</option>
-                </select>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-expanded={showMoreFilters || advancedFilterCount > 0}
+                onClick={() => setShowMoreFilters((prev) => !prev)}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle hover:text-ink cursor-pointer"
+              >
+                <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {showMoreFilters || advancedFilterCount > 0
+                    ? "Hide Check Filters"
+                    : "More Filters"}
+                </span>
+                {advancedFilterCount > 0 && (
+                  <span className="telemetry rounded-full bg-[#102A43] px-1.5 py-0.5 text-xs text-[#F4B740]">
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </button>
+              <p className="text-xs text-ink-muted">
+                Location and photo checks assist review — you make the final decision.
+              </p>
             </div>
-          </div>
 
-          <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Location and photo checks help review. You make the final decision.
-            </span>
-          </p>
+            {(showMoreFilters || advancedFilterCount > 0) && (
+              <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="filter-verification"
+                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                  >
+                    Check Result
+                  </label>
+                  <select
+                    id="filter-verification"
+                    value={verificationStatus}
+                    onChange={(e) =>
+                      setVerificationStatus(
+                        e.target.value as "all" | SystemVerificationStatus
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                  >
+                    <option value="all">All Results</option>
+                    <option value="passed">Passed</option>
+                    <option value="needs_review">Needs Review</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="filter-duplicate"
+                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                  >
+                    Photo Reuse
+                  </label>
+                  <select
+                    id="filter-duplicate"
+                    value={duplicateStatus}
+                    onChange={(e) =>
+                      setDuplicateStatus(
+                        e.target.value as "all" | DuplicateStatus
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                  >
+                    <option value="all">All Checks</option>
+                    <option value="exact_match">Exact Duplicate Photo</option>
+                    <option value="similar_match">Similar Photo Alert</option>
+                    <option value="none">No Reuse Detected</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
         </section>
 
         {error && (
@@ -600,7 +624,7 @@ export function ReviewQueueClient({
                           >
                             {item.milestoneTitle}
                           </Link>
-                          <p className="mt-0.5 telemetry whitespace-nowrap text-[11px] text-ink-muted">
+                          <p className="mt-0.5 telemetry whitespace-nowrap text-xs text-ink-muted">
                             #{item.attemptNumber} · #{item.shortCode}
                           </p>
                         </td>
@@ -624,7 +648,7 @@ export function ReviewQueueClient({
                           </p>
                           <p
                             suppressHydrationWarning
-                            className="telemetry whitespace-nowrap text-[11px] text-ink-muted"
+                            className="telemetry whitespace-nowrap text-xs text-ink-muted"
                           >
                             {new Date(item.receivedAt).toLocaleDateString("en-US", {
                               month: "short",
@@ -655,7 +679,12 @@ export function ReviewQueueClient({
                         <td className="px-3 py-3 text-right align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
-                            className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-[var(--status-info-bg)]"
+                            className={cn(
+                              "inline-flex min-h-[34px] whitespace-nowrap items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                              item.reviewStatus === "pending_review"
+                                ? "manager-btn-amber"
+                                : "border border-border bg-white text-ink hover:bg-subtle"
+                            )}
                           >
                             <span>
                               {item.reviewStatus === "pending_review"
@@ -696,7 +725,7 @@ export function ReviewQueueClient({
                         <h2 className="mt-0.5 text-sm font-semibold text-ink">
                           {item.milestoneTitle}
                         </h2>
-                        <p className="telemetry text-[11px] text-ink-muted">
+                        <p className="telemetry text-xs text-ink-muted">
                           Attempt #{item.attemptNumber} · #{item.shortCode} ·{" "}
                           {item.workerName}
                         </p>
@@ -715,13 +744,18 @@ export function ReviewQueueClient({
                     <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
                       <span
                         suppressHydrationWarning
-                        className="telemetry text-[11px] text-ink-muted"
+                        className="telemetry text-xs text-ink-muted"
                       >
                         {new Date(item.receivedAt).toLocaleString()}
                       </span>
                       <Link
                         href={`/manager/reviews/${item.submissionId}`}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                        className={cn(
+                          "inline-flex min-h-[38px] items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold",
+                          item.reviewStatus === "pending_review"
+                            ? "manager-btn-amber"
+                            : "manager-btn-navy"
+                        )}
                       >
                         <span>
                           {item.reviewStatus === "pending_review"

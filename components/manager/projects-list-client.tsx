@@ -179,7 +179,7 @@ export function ProjectsListClient({
           size="sm"
           onClick={() => setCreateOpen(true)}
           aria-label="New Project"
-          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3"
+          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
@@ -243,16 +243,16 @@ export function ProjectsListClient({
                   onClick={() => setStatusFilter(tab)}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                     statusFilter === tab
-                      ? "bg-accent text-white"
-                      : "border border-slate-200 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                      ? "bg-[#102A43] text-white"
+                      : "border border-[#D9E2EC] bg-white text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
                   }`}
                 >
                   <span>{tab === "all" ? "All" : formatProjectStatusLabel(tab)}</span>
                   <span
-                    className={`telemetry rounded-full px-1.5 py-0.5 text-[10px] ${
+                    className={`telemetry rounded-full px-1.5 py-0.5 text-xs ${
                       statusFilter === tab
-                        ? "bg-white/20 text-white"
-                        : "bg-canvas text-ink-muted"
+                        ? "bg-[#F4B740] text-[#102A43]"
+                        : "bg-[#F5F7FA] text-ink-muted"
                     }`}
                   >
                     {counts[tab]}
@@ -308,7 +308,13 @@ export function ProjectsListClient({
               return (
                 <article
                   key={p.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-elevated)]"
+                  className={`manager-card-interactive flex flex-col justify-between gap-4 border-t-2 p-5 ${
+                    p.status === "active"
+                      ? "border-t-[#0F766E]"
+                      : p.status === "completed"
+                      ? "border-t-[#102A43]"
+                      : "border-t-[#BCCCDC]"
+                  }`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -324,7 +330,7 @@ export function ProjectsListClient({
                         {formatProjectStatusLabel(p.status)}
                       </Badge>
                       {p.code && (
-                        <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+                        <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
                           {p.code}
                         </span>
                       )}
@@ -333,13 +339,17 @@ export function ProjectsListClient({
                     <div>
                       <Link
                         href={`/manager/projects/${p.id}`}
-                        className="font-headline text-base font-semibold text-ink transition-colors hover:text-accent"
+                        className="font-headline text-base font-semibold text-ink transition-colors hover:text-[#0F766E]"
                       >
                         {p.name}
                       </Link>
-                      {p.description && (
+                      {p.description ? (
                         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
                           {p.description}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-ink-muted">
+                          No description added yet.
                         </p>
                       )}
                     </div>
@@ -359,13 +369,13 @@ export function ProjectsListClient({
                         aria-valuenow={pct}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        className="h-2 w-full overflow-hidden rounded-full bg-subtle"
+                        className="manager-progress-track h-2 w-full"
                       >
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
                             pct === 100 && p.milestoneCount > 0
-                              ? "bg-verified"
-                              : "bg-accent"
+                              ? "bg-[#0F766E]"
+                              : "bg-[#102A43]"
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -395,12 +405,12 @@ export function ProjectsListClient({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-xs">
+                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                     <div className="flex items-center gap-3">
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="font-semibold text-ink-secondary transition-colors hover:text-accent cursor-pointer"
+                        className="font-semibold text-ink-secondary transition-colors hover:text-[#102A43] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -419,7 +429,7 @@ export function ProjectsListClient({
                     </div>
                     <Link
                       href={`/manager/projects/${p.id}`}
-                      className="rounded-lg bg-subtle px-3 py-1.5 font-semibold text-ink transition-colors hover:bg-accent hover:text-white"
+                      className="manager-btn-navy inline-flex min-h-[34px] items-center rounded-lg px-3.5 py-1.5"
                     >
                       Manage Project &rarr;
                     </Link>

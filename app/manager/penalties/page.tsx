@@ -1,37 +1,21 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PenaltiesClient } from "@/components/manager/penalties-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
 import { getManagerPenaltiesOverview } from "@/lib/server/penalties";
-import { getManagerReviewQueue } from "@/lib/server/reviews";
+import { getManagerPendingReviewCount } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
   title: "Delays & Weather — Manager",
 };
 
 function PenaltiesFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="penalties" />;
 }
 
 async function ManagerPenaltiesLoader() {
@@ -64,9 +48,9 @@ async function ManagerPenaltiesLoader() {
     );
   }
 
-  const [overviewRes, queueRes] = await Promise.all([
+  const [overviewRes, pendingReviewCount] = await Promise.all([
     getManagerPenaltiesOverview(ctx.userId, undefined, { allowAdminEmpty: isAdmin }),
-    getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin }),
+    getManagerPendingReviewCount(ctx.userId),
   ]);
 
   if (!overviewRes.ok) {
@@ -80,7 +64,6 @@ async function ManagerPenaltiesLoader() {
     );
   }
 
-  const pendingReviewCount = queueRes.ok ? queueRes.data.counts.pendingReview : 0;
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))

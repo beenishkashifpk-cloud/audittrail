@@ -390,7 +390,7 @@ export function PenaltiesClient({
             subtext={`${overview.counts.disabledUnconfirmed} rules off`}
             tone="default"
             icon={<Scale className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
+            className="flex flex-col justify-between border-t-2 border-t-[#102A43]"
           />
           <MetricCard
             label="Rain-Exempt"
@@ -398,15 +398,19 @@ export function PenaltiesClient({
             subtext="Verified weather data"
             tone="verified"
             icon={<CloudRain className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
+            className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
           />
           <MetricCard
             label="Needs Check"
             value={overview.counts.manualReviewRequired}
             subtext="Recent weather pending"
-            tone="warning"
+            tone={overview.counts.manualReviewRequired > 0 ? "warning" : "default"}
             icon={<AlertTriangle className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
+            className={`flex flex-col justify-between border-t-2 ${
+              overview.counts.manualReviewRequired > 0
+                ? "border-t-[#F4B740]"
+                : "border-t-[#D9E2EC]"
+            }`}
           />
           <MetricCard
             label="Adjusted"
@@ -414,7 +418,11 @@ export function PenaltiesClient({
             subtext={pluralize(overview.counts.failedEmails, "failed email")}
             tone={overview.counts.failedEmails > 0 ? "danger" : "default"}
             icon={<Mail className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
+            className={`flex flex-col justify-between border-t-2 ${
+              overview.counts.failedEmails > 0
+                ? "border-t-[#B42318]"
+                : "border-t-[#D9E2EC]"
+            }`}
           />
         </section>
 
@@ -476,17 +484,16 @@ export function PenaltiesClient({
           </div>
 
           {activeProject && !activeProject.policy.penalty_enforcement_enabled && (
-            <Alert tone="warning" title="Late-Fee Rules Are Turned Off">
-              Results stay informational until you fill in your currency, daily
-              amount, and rain limit and turn on late-fee rules in{" "}
+            <Alert tone="info" title="Informational Mode — Late-Fee Rules Off">
+              Weather and delay records are tracked safely for review without
+              automatic deductions. You can enable late-fee rules anytime in{" "}
               <Link
                 href={`/manager/projects/${activeProject.id}#settings`}
-                className="font-semibold underline"
+                className="font-semibold text-[#0F766E] underline hover:no-underline"
               >
                 Project Settings
               </Link>
-              . Weather records support delay tracking and do not act as
-              automatic deductions.
+              .
             </Alert>
           )}
         </section>
@@ -530,10 +537,10 @@ export function PenaltiesClient({
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
+                "min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
                 activeTab === tab.id
-                  ? "bg-accent text-white"
-                  : "border border-slate-200 bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                  ? "bg-[#102A43] text-white"
+                  : "border border-border bg-white text-ink-secondary hover:bg-subtle hover:text-ink"
               )}
             >
               {tab.label}
@@ -585,7 +592,7 @@ export function PenaltiesClient({
                       <div className="flex flex-wrap items-center gap-2">
                         {effectiveAmount !== null && (
                           <div className="rounded-lg border border-slate-200 bg-canvas px-3 py-1.5 text-right">
-                            <p className="text-[10px] font-semibold text-ink-muted uppercase">
+                            <p className="text-xs font-semibold text-ink-muted uppercase">
                               {a?.status === "overridden"
                                 ? "Adjusted Amount"
                                 : "Calculated Amount"}
@@ -849,7 +856,14 @@ export function PenaltiesClient({
               {overview.history.map((h) => (
                 <div
                   key={h.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 text-xs shadow-[var(--shadow-card)]"
+                  className={cn(
+                    "flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border border-l-[3px] bg-white p-4 text-xs shadow-[var(--shadow-card)]",
+                    h.eventType === "overridden"
+                      ? "border-l-[#0F766E]"
+                      : h.eventType === "disabled_unconfirmed"
+                      ? "border-l-[#BCCCDC]"
+                      : "border-l-[#102A43]"
+                  )}
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -931,7 +945,7 @@ export function PenaltiesClient({
                     <tr key={n.id}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-ink">{n.subject}</p>
-                        <p className="text-[11px] text-ink-muted">
+                        <p className="text-xs text-ink-muted">
                           {formatNotificationEventLabel(n.event_type)} ·{" "}
                           <span suppressHydrationWarning className="telemetry">
                             {new Date(n.created_at).toLocaleString()}

@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ManagerDashboardClient } from "@/components/manager/manager-dashboard-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
 import type {
   DuplicateStatus,
@@ -19,27 +20,7 @@ export const metadata: Metadata = {
 };
 
 function DashboardFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <CardSkeleton />
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="dashboard" />;
 }
 
 async function ManagerDashboardLoader() {

@@ -318,14 +318,14 @@ export function EvidenceInspectorClient({
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                 Location &amp; Photo Checks
               </span>
               <SystemVerificationPill status={detail.systemVerificationStatus} />
             </div>
-            <div className="hidden h-8 w-px bg-slate-200 sm:block" aria-hidden="true" />
+            <div className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                 Manager Review
               </span>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
@@ -745,7 +745,7 @@ export function EvidenceInspectorClient({
                 )}
               </div>
 
-              <p className="border-t border-slate-200/80 pt-3 text-[11px] leading-relaxed text-ink-muted">
+              <p className="border-t border-border pt-3 text-xs leading-relaxed text-ink-muted">
                 Location and photo checks help verify where and when a photo was
                 taken, not work quality. Final approval always requires your
                 review.
@@ -850,6 +850,7 @@ export function EvidenceInspectorClient({
                     variant="primary"
                     disabled={submitting}
                     onClick={() => setApproveModalOpen(true)}
+                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     Approve Photo
@@ -890,7 +891,16 @@ export function EvidenceInspectorClient({
                   return (
                     <li
                       key={entry.id}
-                      className="space-y-1.5 rounded-lg border border-slate-200/80 bg-canvas p-3"
+                      className={cn(
+                        "space-y-1.5 rounded-lg border border-border border-l-[3px] bg-canvas p-3",
+                        entry.newStatus === "approved"
+                          ? "border-l-[#0F766E]"
+                          : entry.newStatus === "rejected"
+                          ? "border-l-[#B42318]"
+                          : entry.newStatus === "submitted"
+                          ? "border-l-[#F4B740]"
+                          : "border-l-[#BCCCDC]"
+                      )}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
