@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Eye,
   EyeOff,
+  FolderKanban,
   Lock,
   Mail,
   RefreshCw,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { Alert, BrandLogo, Button } from "@/components/ui";
 import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
+import "./auth-theme.css";
 import {
   buildSignUpConfirmationFeedback,
   mapAuthError,
@@ -68,19 +70,19 @@ function isAuthMode(value: string | null): value is AuthMode {
 
 const trustHighlights = [
   {
-    icon: Lock,
-    title: "Private evidence storage",
-    desc: "Photos stay private and open only through authorized links.",
+    icon: FolderKanban,
+    title: "Project Updates in One Place",
+    desc: "Keep site photos, milestone updates, and progress organized by project.",
   },
   {
     icon: Users,
-    title: "Role-based project access",
-    desc: "Manager, Worker, and Client views match assigned projects.",
+    title: "Stay Connected With Your Team",
+    desc: "Give Managers, Workers, and Clients access to the information they need.",
   },
   {
     icon: ClipboardCheck,
-    title: "Auditable review history",
-    desc: "Approvals and rework reasons stay preserved per milestone.",
+    title: "Clear Progress. Better Decisions.",
+    desc: "Review submitted work, track approvals, and keep project records organized.",
   },
 ];
 
@@ -613,76 +615,72 @@ export function AuthPortal({
   }
 
   const inputBaseClass =
-    "h-11 w-full rounded-lg border bg-surface text-sm text-ink placeholder:text-ink-muted transition-colors hover:border-slate-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted";
+    "h-11 w-full rounded-lg border bg-white text-sm text-[#102A43] placeholder:text-[#52606D] transition-colors hover:border-[#9FB3C8] disabled:cursor-not-allowed disabled:bg-[#F5F7FA] disabled:text-[#52606D]";
 
   const signUpConfirmation = signUpPendingEmail
     ? buildSignUpConfirmationFeedback(signUpPendingEmail)
     : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas lg:grid lg:grid-cols-12">
-      {/* Compact mobile brand bar */}
-      <header className="flex items-center justify-between border-b border-white/10 bg-navy px-4 py-3 text-on-navy sm:px-6 lg:hidden">
+    <div className="auth-theme flex min-h-screen flex-col md:grid md:grid-cols-12">
+      {/* Compact mobile brand bar (below tablet md breakpoint) */}
+      <header className="flex items-center justify-between border-b border-white/10 bg-[#102A43] px-4 py-3 text-white sm:px-6 md:hidden">
         <Link href="/" aria-label="AuditTrail Home">
           <BrandLogo size="sm" tone="dark" />
         </Link>
         <Link
           href="/"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-on-navy-surface transition-colors hover:bg-navy-surface hover:text-on-navy"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-white transition-colors hover:bg-white/10"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to Home</span>
         </Link>
       </header>
 
-      {/* Desktop Left Brand & Security Panel */}
-      <aside className="relative hidden overflow-hidden bg-navy p-10 text-on-navy lg:col-span-5 lg:flex lg:flex-col lg:justify-between xl:p-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(30,64,175,0.28),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(15,118,110,0.20),transparent_55%)]"
-        />
-        <div className="relative z-10 flex items-center justify-between">
+      {/* Tablet & Desktop Left Brand & Information Panel */}
+      <aside className="auth-navy-panel relative hidden overflow-hidden p-7 md:col-span-5 md:flex md:flex-col md:justify-between lg:p-10 xl:p-12">
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <Link href="/" aria-label="AuditTrail Home">
             <BrandLogo size="md" tone="dark" />
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-on-navy-surface transition-colors hover:bg-white/10 hover:text-on-navy"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium whitespace-nowrap text-white transition-colors hover:bg-white/12"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Home</span>
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-md space-y-6">
-          <p className="inline-flex items-center gap-2 rounded-full border border-[#5EEAD4]/25 bg-[#0f766e]/20 px-3 py-1 text-xs font-semibold text-[#99F6E4]">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Construction &amp; solar verification</span>
+        <div className="relative z-10 my-8 max-w-md space-y-6">
+          <p className="text-xs font-bold tracking-wider text-[#F4B740] uppercase">
+            Project Management for Construction &amp; Solar Teams
           </p>
 
           <div className="space-y-3">
-            <h2 className="font-headline text-3xl leading-[1.14] font-bold tracking-tight text-on-navy">
-              Clear evidence for every project milestone.
+            <h2 className="font-headline text-2xl leading-[1.14] font-bold tracking-tight text-white lg:text-4xl lg:leading-[1.1]">
+              Keep Every Project{" "}
+              <span className="text-[#F4B740]">on Track.</span>
             </h2>
-            <p className="text-[15px] leading-relaxed text-on-navy-surface/90">
-              Manage sites, capture field photos, review verification signals,
-              and share approved progress with clients.
+            <p className="text-sm leading-relaxed text-white/90 lg:text-[15px]">
+              Manage project milestones, share site updates, review completed
+              work, and keep everyone informed — all in one place.
             </p>
           </div>
 
-          <ul className="space-y-4 border-t border-white/10 pt-6">
+          <ul className="space-y-4 border-t border-white/15 pt-6">
             {trustHighlights.map((item) => {
               const Icon = item.icon;
               return (
                 <li key={item.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#5EEAD4]">
+                  <span className="auth-feature-icon mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-on-navy">
+                    <p className="text-sm font-bold text-[#F4B740]">
                       {item.title}
                     </p>
-                    <p className="text-xs leading-relaxed text-on-navy-surface/80">
+                    <p className="text-xs leading-relaxed text-white/90 lg:text-[13px]">
                       {item.desc}
                     </p>
                   </div>
@@ -692,19 +690,19 @@ export function AuthPortal({
           </ul>
         </div>
 
-        <p className="relative z-10 max-w-md text-xs leading-relaxed text-on-navy-surface/70">
-          Evidence checks assist review; Managers make final decisions.
+        <p className="relative z-10 max-w-md border-t border-white/15 pt-4 text-xs font-medium text-white/90">
+          Your projects. Your progress. One clear view.
         </p>
       </aside>
 
       {/* Right Authentication Form Column */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:col-span-7 lg:px-12 lg:py-12">
-        <div className="w-full max-w-[448px] rounded-2xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-elevated)] ring-1 ring-slate-900/[0.03] sm:p-8">
+      <main className="auth-form-stage flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 md:col-span-7 md:px-8 md:py-10 lg:px-12 lg:py-12">
+        <div className="auth-card w-full max-w-[460px] rounded-2xl p-5 sm:p-8">
           {/* Equal-width 3-column mode tablist */}
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-subtle p-1"
+            className="mb-6 grid grid-cols-3 gap-1 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-1"
           >
             {(
               [
@@ -724,10 +722,10 @@ export function AuthPortal({
                   aria-controls={`auth-panel-${tab.id}`}
                   onClick={() => switchMode(tab.id)}
                   className={cn(
-                    "flex min-h-[40px] items-center justify-center rounded-lg px-1.5 py-2 text-center text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer sm:px-2 sm:text-[13px]",
+                    "flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 py-2 text-center text-xs leading-tight font-semibold transition-colors sm:min-h-[40px] sm:px-2 sm:text-[13px] sm:whitespace-nowrap",
                     active
-                      ? "bg-surface text-ink shadow-xs ring-1 ring-slate-900/5"
-                      : "text-ink-secondary hover:text-ink"
+                      ? "bg-[#102A43] text-white shadow-xs"
+                      : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
                   )}
                 >
                   {tab.label}
@@ -791,12 +789,13 @@ export function AuthPortal({
               aria-labelledby="auth-tab-login"
               className="flex flex-col gap-5"
             >
-              <div className="space-y-1">
-                <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
-                  Sign in to AuditTrail
+              <div className="space-y-1.5">
+                <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43] sm:text-[26px]">
+                  Welcome Back
                 </h1>
-                <p className="text-sm text-ink-secondary">
-                  Access your assigned Manager, Worker, or Client workspace.
+                <p className="text-sm leading-relaxed text-[#334E68]">
+                  Sign in to access your AuditTrail workspace and stay up to
+                  date with your projects.
                 </p>
               </div>
 
@@ -804,13 +803,13 @@ export function AuthPortal({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="login-email"
-                    className="block text-xs font-semibold text-ink"
+                    className="block text-xs font-semibold text-[#102A43]"
                   >
                     Work Email
                   </label>
                   <div className="relative flex items-center">
                     <Mail
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                      className="pointer-events-none absolute left-3 h-4 w-4 text-[#52606D]"
                       aria-hidden="true"
                     />
                     <input
@@ -829,11 +828,11 @@ export function AuthPortal({
                         setEmail(e.target.value);
                         clearFieldError("email");
                       }}
-                      placeholder="name@company.com"
+                      placeholder="Enter your work email"
                       className={cn(
                         inputBaseClass,
                         "pr-3.5 pl-10",
-                        fieldErrors.email ? "border-danger" : "border-slate-300"
+                        fieldErrors.email ? "border-danger" : "border-[#CBD5E1]"
                       )}
                     />
                   </div>
@@ -848,21 +847,21 @@ export function AuthPortal({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="login-password"
-                      className="block text-xs font-semibold text-ink"
+                      className="block text-xs font-semibold text-[#102A43]"
                     >
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => switchMode("reset")}
-                      className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                      className="auth-link-teal cursor-pointer text-xs font-semibold hover:underline"
                     >
                       Forgot password?
                     </button>
                   </div>
                   <div className="relative flex items-center">
                     <Lock
-                      className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted"
+                      className="pointer-events-none absolute left-3 h-4 w-4 text-[#52606D]"
                       aria-hidden="true"
                     />
                     <input
@@ -887,7 +886,7 @@ export function AuthPortal({
                         "pr-11 pl-10",
                         fieldErrors.password
                           ? "border-danger"
-                          : "border-slate-300"
+                          : "border-[#CBD5E1]"
                       )}
                     />
                     <button
@@ -895,7 +894,7 @@ export function AuthPortal({
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       aria-pressed={showPassword}
-                      className="absolute right-1 inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer"
+                      className="absolute right-0.5 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-md text-[#334E68] transition-colors hover:bg-[#F5F7FA] hover:text-[#102A43]"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -917,22 +916,31 @@ export function AuthPortal({
                   disabled={loading || resending}
                   fullWidth
                   size="lg"
-                  className="mt-1 min-h-[44px]"
+                  className="auth-btn-primary mt-1 min-h-[46px]"
                 >
                   {loading ? "Signing in..." : "Sign In"}
                 </Button>
               </form>
 
-              <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
-                New to AuditTrail?{" "}
-                <button
-                  type="button"
-                  onClick={() => switchMode("signup")}
-                  className="font-semibold text-accent hover:underline cursor-pointer"
-                >
-                  Create an account
-                </button>
-              </p>
+              <div className="space-y-3 border-t border-[#E6EDF4] pt-4 text-center">
+                <p className="text-xs text-[#334E68]">
+                  New to AuditTrail?{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                    className="auth-link-teal cursor-pointer font-semibold hover:underline"
+                  >
+                    Create an account
+                  </button>
+                </p>
+                <p className="inline-flex items-center justify-center gap-1.5 text-xs text-[#52606D]">
+                  <ShieldCheck
+                    className="h-3.5 w-3.5 shrink-0 text-[#0F766E]"
+                    aria-hidden="true"
+                  />
+                  <span>Secure access to your assigned projects and workspace.</span>
+                </p>
+              </div>
             </section>
           )}
 
@@ -992,7 +1000,7 @@ export function AuthPortal({
                       fullWidth
                       size="lg"
                       onClick={() => switchMode("login")}
-                      className="min-h-[44px]"
+                      className="auth-btn-primary min-h-[46px]"
                     >
                       Go to Sign In
                     </Button>
@@ -1276,18 +1284,18 @@ export function AuthPortal({
                       disabled={loading || resending}
                       fullWidth
                       size="lg"
-                      className="min-h-[44px]"
+                      className="auth-btn-primary min-h-[46px]"
                     >
                       {loading ? "Creating account..." : "Create Account"}
                     </Button>
                   </form>
 
-                  <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                  <p className="border-t border-[#E6EDF4] pt-4 text-center text-xs text-[#334E68]">
                     Already have an account?{" "}
                     <button
                       type="button"
                       onClick={() => switchMode("login")}
-                      className="font-semibold text-accent hover:underline cursor-pointer"
+                      className="auth-link-teal cursor-pointer font-semibold hover:underline"
                     >
                       Sign in
                     </button>
@@ -1326,7 +1334,7 @@ export function AuthPortal({
                     type="button"
                     fullWidth
                     size="lg"
-                    className="min-h-[44px]"
+                    className="auth-btn-primary min-h-[46px]"
                     onClick={() => {
                       switchMode("login");
                       router.push("/login");
@@ -1338,7 +1346,7 @@ export function AuthPortal({
               ) : recoverySessionActive ? (
                 <>
                   <div className="space-y-2">
-                    <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--status-verified-ink)]">
+                    <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--status-verified-ink)]">
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Verified recovery session</span>
                     </p>
@@ -1528,7 +1536,7 @@ export function AuthPortal({
                       disabled={loading || resending}
                       fullWidth
                       size="lg"
-                      className="min-h-[44px]"
+                      className="auth-btn-primary min-h-[46px]"
                     >
                       {loading ? "Updating password..." : "Update Password"}
                     </Button>
@@ -1602,18 +1610,18 @@ export function AuthPortal({
                       disabled={loading || resending}
                       fullWidth
                       size="lg"
-                      className="min-h-[44px]"
+                      className="auth-btn-primary min-h-[46px]"
                     >
                       {loading ? "Sending reset link..." : "Send Reset Link"}
                     </Button>
                   </form>
 
-                  <p className="border-t border-border pt-4 text-center text-xs text-ink-secondary">
+                  <p className="border-t border-[#E6EDF4] pt-4 text-center text-xs text-[#334E68]">
                     Remembered your password?{" "}
                     <button
                       type="button"
                       onClick={() => switchMode("login")}
-                      className="font-semibold text-accent hover:underline cursor-pointer"
+                      className="auth-link-teal cursor-pointer font-semibold hover:underline"
                     >
                       Back to Sign In
                     </button>
@@ -1624,10 +1632,48 @@ export function AuthPortal({
           )}
         </div>
 
-        {/* Compact mobile-only footer note */}
-        <p className="mt-5 max-w-[448px] text-center text-xs leading-relaxed text-ink-muted lg:hidden">
-          Evidence checks assist review; Managers make final decisions.
-        </p>
+        {/* Compact mobile brand & feature summary (keeps Sign In prominent at top) */}
+        <section
+          aria-label="About AuditTrail"
+          className="auth-navy-panel mt-6 w-full max-w-[460px] rounded-2xl p-5 md:hidden"
+        >
+          <p className="text-xs font-bold tracking-wider text-[#F4B740] uppercase">
+            Project Management for Construction &amp; Solar Teams
+          </p>
+          <h2 className="mt-2 font-headline text-xl leading-snug font-bold tracking-tight text-white">
+            Keep Every Project{" "}
+            <span className="text-[#F4B740]">on Track.</span>
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-white/90">
+            Manage project milestones, share site updates, review completed
+            work, and keep everyone informed — all in one place.
+          </p>
+
+          <ul className="mt-4 space-y-3 border-t border-white/15 pt-4">
+            {trustHighlights.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.title} className="flex items-start gap-2.5">
+                  <span className="auth-feature-icon mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-bold text-[#F4B740]">
+                      {item.title}
+                    </p>
+                    <p className="text-xs leading-relaxed text-white/90">
+                      {item.desc}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <p className="mt-4 border-t border-white/15 pt-3 text-xs font-medium text-white/90">
+            Your projects. Your progress. One clear view.
+          </p>
+        </section>
       </main>
     </div>
   );
