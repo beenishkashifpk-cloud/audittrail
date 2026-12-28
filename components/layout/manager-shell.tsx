@@ -86,6 +86,7 @@ function getDefaultTitleForPath(pathname: string): string {
 interface ManagerShellFrameProps extends ManagerShellMeta {
   headerAction?: React.ReactNode;
   actionSlotRef?: (node: HTMLDivElement | null) => void;
+  showNotifications?: boolean;
   onSignOut?: () => void | Promise<void>;
   children: React.ReactNode;
 }
@@ -212,6 +213,7 @@ function ManagerShellFrame({
   pendingReviewCount,
   headerAction,
   actionSlotRef,
+  showNotifications = true,
   onSignOut,
   children,
 }: ManagerShellFrameProps) {
@@ -384,7 +386,7 @@ function ManagerShellFrame({
             ) : (
               headerAction
             )}
-            <NotificationBell tone="light" />
+            {showNotifications && <NotificationBell tone="light" />}
 
             <div ref={accountRef} className="relative">
               <button
@@ -528,6 +530,7 @@ export function ManagerLayoutProvider({
         authorizedRoles={meta.authorizedRoles}
         pendingReviewCount={meta.pendingReviewCount}
         actionSlotRef={setActionSlot}
+        showNotifications={Boolean(meta.userEmail)}
         onSignOut={handleLayoutSignOut}
       >
         {children}
