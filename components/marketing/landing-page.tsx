@@ -551,19 +551,19 @@ export function LandingPage() {
                     className="flex w-full"
                   >
                     <TiltCard maxTilt={3.2} className="flex w-full rounded-xl">
-                      <div className="lt-card flex h-full w-full flex-col gap-3.5 rounded-xl p-5 sm:p-6">
+                      <div className="lt-stage-card flex h-full w-full flex-col gap-3.5 rounded-xl p-5 sm:p-6">
                         <div className="flex items-center justify-between">
-                          <span className="lt-card-icon relative z-10 flex h-11 w-11 items-center justify-center rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] text-[#102A43]">
+                          <span className="lt-stage-icon relative z-10 flex h-11 w-11 items-center justify-center rounded-xl">
                             <Icon className="h-5 w-5" aria-hidden="true" />
                           </span>
-                          <span className="telemetry rounded-full border border-[#D9E2EC] bg-[#F5F7FA] px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
+                          <span className="lt-stage-label telemetry rounded-full px-2.5 py-0.5 text-xs font-semibold">
                             Stage {stage.step}
                           </span>
                         </div>
-                        <h3 className="font-headline text-base font-bold text-[#102A43]">
+                        <h3 className="font-headline text-base font-bold text-[#F4B740]">
                           {stage.title}
                         </h3>
-                        <p className="text-sm leading-6 text-[#334E68]">
+                        <p className="text-sm leading-6 text-[#F4B740]">
                           {stage.desc}
                         </p>
                       </div>
