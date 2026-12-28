@@ -53,7 +53,7 @@ describe("Public SaaS Landing Page Redesign — Structure, Assets, Copy & Honest
     expect(landingSource).toContain("Review");
     expect(landingSource).toContain("Share");
     expect(landingSource).toContain(
-      "Evidence with context. Decisions with accountability."
+      "Every Update. Clear Records. Trusted Access."
     );
     expect(landingSource).toContain(
       "Bring clear accountability to every project."
@@ -74,9 +74,9 @@ describe("Public SaaS Landing Page Redesign — Structure, Assets, Copy & Honest
     );
     expect(landingSource).toContain("Illustrative Preview");
     expect(landingSource).toContain("grid-cols-3");
-    expect(landingSource).toContain("Manager decision log");
+    expect(landingSource).toContain("Clear Review History");
     expect(landingSource).toContain(
-      "Automated location and photo checks support review. They do not"
+      "Photo and location checks help identify possible issues"
     );
     expect(publicShellSource).toContain("Open-Meteo.com");
     expect(publicShellSource).toContain("CC BY 4.0");

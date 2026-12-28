@@ -183,38 +183,38 @@ const workflowStages = [
 const capabilityItems = [
   {
     icon: MapPin,
-    title: "Site-aware photo capture",
-    desc: "Keep milestone photos tied directly to each project site and its configured boundary instead of scattered chats.",
+    title: "Project-Based Photo Updates",
+    desc: "Workers upload photos directly to the correct project and work location.",
     supporting: {
       icon: MapPin,
-      text: "Assigned to project site boundaries.",
+      text: "Every photo stays linked to its project.",
     },
   },
   {
     icon: Fingerprint,
-    title: "Duplicate & similar-photo checks",
-    desc: "Flag exact repeats and visually similar uploads early so Managers can review them before sign-off.",
+    title: "Photo Checks Before Approval",
+    desc: "The system checks for repeated or similar photos so Managers can review them before approval.",
     supporting: {
       icon: ShieldCheck,
-      text: "Review signals surfaced before approval.",
+      text: "Possible duplicate photos are flagged for review.",
     },
   },
   {
     icon: ClipboardCheck,
-    title: "Recorded Manager approvals",
-    desc: "Keep approvals, rejection reasons, and optional delay records together in one clear project history.",
+    title: "Clear Manager Decisions",
+    desc: "Managers can approve or reject submitted work and record reasons or delay details.",
     supporting: {
       icon: CloudRain,
-      text: "Optional Open-Meteo rainfall records for delay review.",
+      text: "Weather information can also help Managers review delays.",
     },
   },
   {
     icon: Lock,
-    title: "Read-only client portal",
-    desc: "Share approved progress and photos with clients while pending work and internal notes stay private.",
+    title: "Simple Client Progress View",
+    desc: "Clients can view approved project photos and progress without seeing private team discussions or pending work.",
     supporting: {
       icon: EyeOff,
-      text: "Read-only approved gallery.",
+      text: "Clients see approved updates only.",
     },
   },
 ];
@@ -222,18 +222,18 @@ const capabilityItems = [
 const trustPillars = [
   {
     icon: Lock,
-    title: "Private evidence access",
-    desc: "Photos stay in private storage and open only through short-lived authorized links.",
+    title: "Private Project Photos",
+    desc: "Project photos are protected and only shared with people who have permission to view them.",
   },
   {
     icon: Users,
-    title: "Project-based permissions",
-    desc: "Manager, Worker, and Client access is verified on the server for every project.",
+    title: "The Right Access for Everyone",
+    desc: "Managers, Workers, and Clients can only access the project information allowed for their role.",
   },
   {
     icon: ShieldCheck,
-    title: "Manager decision log",
-    desc: "Approvals and rejection reasons remain preserved in an append-only review history.",
+    title: "Clear Review History",
+    desc: "Manager approvals and rejection reasons are saved so project decisions can be reviewed later.",
   },
 ];
 
@@ -575,27 +575,24 @@ export function LandingPage() {
           </ol>
         </section>
 
-        {/* 3. Core Capabilities + Balanced Heights + Trust & Accountability */}
-        <section
-          id="features"
-          className="border-t border-[#D9E2EC] bg-white"
-        >
+        {/* 3. Keep Every Project Update in One Place — Navy ground, Amber heading & highlights, White cards */}
+        <section id="features" className="lt-cap-section">
           <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
             <RevealOnScroll>
               <div className="max-w-2xl space-y-2.5">
-                <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#0F766E] uppercase">
+                <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#F4B740] uppercase">
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
                     aria-hidden="true"
                   />
                   <span>Core Capabilities</span>
                 </p>
-                <h2 className="font-headline text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">
-                  Clear verification workflows without scattered site updates
+                <h2 className="font-headline text-2xl font-bold tracking-tight text-[#F4B740] sm:text-3xl">
+                  Keep Every Project Update in One Place
                 </h2>
-                <p className="text-sm leading-relaxed text-[#334E68] sm:text-base">
-                  Photos, check signals, rework feedback, and client progress
-                  stay organized by milestone.
+                <p className="text-sm leading-relaxed text-white sm:text-base">
+                  Photos, work updates, review decisions, and client progress —
+                  all organized by project stage.
                 </p>
               </div>
             </RevealOnScroll>
@@ -610,8 +607,8 @@ export function LandingPage() {
                     delayMs={idx * 65}
                     className="flex"
                   >
-                    <article className="lt-card flex h-full w-full flex-col gap-3 rounded-2xl p-6">
-                      <span className="lt-card-icon flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--lt-teal-border)] bg-[var(--lt-teal-bg)] text-[#0F766E]">
+                    <article className="lt-cap-card flex h-full w-full flex-col gap-3 rounded-2xl p-6">
+                      <span className="lt-cap-icon flex h-11 w-11 items-center justify-center rounded-xl">
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <h3 className="mt-1 font-headline text-lg font-bold text-[#102A43]">
@@ -620,11 +617,13 @@ export function LandingPage() {
                       <p className="text-sm leading-6 text-[#334E68]">
                         {item.desc}
                       </p>
-                      <p className="mt-auto inline-flex items-center gap-2 border-t border-[#E6EDF4] pt-3.5 text-[13px] leading-5 font-medium text-[#52606D]">
-                        <SupportIcon
-                          className="h-3.5 w-3.5 shrink-0 text-[#0F766E]"
+                      <p className="mt-auto inline-flex items-center gap-2 border-t border-[#E6EDF4] pt-3.5 text-[13px] leading-5 font-medium text-[#334E68]">
+                        <span
+                          className="lt-cap-support-icon flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
                           aria-hidden="true"
-                        />
+                        >
+                          <SupportIcon className="h-3 w-3" />
+                        </span>
                         <span>{item.supporting.text}</span>
                       </p>
                     </article>
@@ -632,12 +631,16 @@ export function LandingPage() {
                 );
               })}
             </div>
+          </div>
+        </section>
 
-            {/* Trust & Accountability Band */}
+        {/* 3b. Trust & Accountability — Original colors & visual design preserved; wording updated only */}
+        <section className="bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
             <RevealOnScroll delayMs={80}>
               <div
                 id="security"
-                className="relative mt-12 overflow-hidden rounded-2xl border border-[#D9E2EC] bg-[#F5F7FA] p-6 shadow-[var(--lt-shadow-card)] sm:p-8"
+                className="relative overflow-hidden rounded-2xl border border-[#D9E2EC] bg-[#F5F7FA] p-6 shadow-[var(--lt-shadow-card)] sm:p-8"
               >
                 <div
                   aria-hidden="true"
@@ -653,7 +656,7 @@ export function LandingPage() {
                       <span>Trust &amp; Accountability</span>
                     </p>
                     <h2 className="font-headline text-xl font-bold tracking-tight text-[#102A43] sm:text-2xl">
-                      Evidence with context. Decisions with accountability.
+                      Every Update. Clear Records. Trusted Access.
                     </h2>
                   </div>
 
@@ -681,9 +684,9 @@ export function LandingPage() {
                 </div>
 
                 <p className="mt-6 border-t border-[#D9E2EC] pt-4 text-xs leading-relaxed text-[#52606D]">
-                  Automated location and photo checks support review. They do not
-                  independently prove that work was completed or that a person was
-                  present. Final decisions remain with the Manager.
+                  Photo and location checks help identify possible issues, but
+                  they cannot guarantee that work was completed or that someone
+                  was physically present. Managers make the final decisions.
                 </p>
               </div>
             </RevealOnScroll>
