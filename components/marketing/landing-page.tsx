@@ -187,7 +187,7 @@ const capabilityItems = [
     desc: "Keep milestone photos tied directly to each project site and its configured boundary instead of scattered chats.",
     supporting: {
       icon: MapPin,
-      text: "Organized by project site and milestone.",
+      text: "Assigned to project site boundaries.",
     },
   },
   {
@@ -214,7 +214,7 @@ const capabilityItems = [
     desc: "Share approved progress and photos with clients while pending work and internal notes stay private.",
     supporting: {
       icon: EyeOff,
-      text: "Pending submissions and notes stay hidden.",
+      text: "Read-only approved gallery.",
     },
   },
 ];
@@ -237,12 +237,44 @@ const trustPillars = [
   },
 ];
 
+const TAB_ORDER: PreviewTab[] = ["manager", "worker", "client"];
+
 export function LandingPage() {
   const [activeTab, setActiveTab] = React.useState<PreviewTab>("manager");
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const tabRefs = React.useRef<Record<PreviewTab, HTMLButtonElement | null>>({
+    manager: null,
+    worker: null,
+    client: null,
+  });
   const currentPreview = previewModes[activeTab];
 
   useLandingScrollFlag(rootRef);
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    tab: PreviewTab
+  ) => {
+    const currentIndex = TAB_ORDER.indexOf(tab);
+    let nextIndex = -1;
+
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % TAB_ORDER.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = TAB_ORDER.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const nextTab = TAB_ORDER[nextIndex];
+    setActiveTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
 
   return (
     <div
@@ -334,8 +366,9 @@ export function LandingPage() {
                       width={1200}
                       height={800}
                       priority
+                      fetchPriority="high"
                       sizes="(max-width: 1024px) 100vw, 58vw"
-                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out"
+                      className="h-full w-full object-cover object-center"
                     />
                     <div
                       aria-hidden="true"
@@ -343,7 +376,7 @@ export function LandingPage() {
                     />
 
                     {/* Top site boundary pill */}
-                    <div className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#102A43]/82 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-xs sm:text-xs">
+                    <div className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#102A43]/82 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
                       <span
                         className="relative flex h-2.5 w-2.5"
                         aria-hidden="true"
@@ -369,7 +402,7 @@ export function LandingPage() {
                         />
                         <span>{currentPreview.overlayLabel}</span>
                       </span>
-                      <span className="telemetry text-[11px] text-[#D9E2EC]">
+                      <span className="telemetry text-xs text-[#D9E2EC]">
                         {currentPreview.overlayDetail}
                       </span>
                     </div>
@@ -379,7 +412,7 @@ export function LandingPage() {
                   <div className="animate-fade-up border-t border-[#D9E2EC] bg-white p-4 sm:p-5">
                     <div className="flex flex-col gap-3 border-b border-[#E6EDF4] pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <p className="telemetry text-[11px] font-medium text-[#52606D]">
+                        <p className="telemetry text-xs font-medium text-[#52606D]">
                           {currentPreview.contextLabel}
                         </p>
                         <p className="mt-0.5 font-headline text-base font-bold text-[#102A43]">
@@ -392,35 +425,38 @@ export function LandingPage() {
                         aria-label="Preview workspace role"
                         className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-1 sm:inline-flex sm:w-auto sm:items-center"
                       >
-                        {(Object.keys(previewModes) as PreviewTab[]).map(
-                          (tab) => {
-                            const active = activeTab === tab;
-                            return (
-                              <button
-                                key={tab}
-                                id={`preview-tab-${tab}`}
-                                type="button"
-                                role="tab"
-                                aria-selected={active}
-                                aria-controls="preview-tabpanel"
-                                onClick={() => setActiveTab(tab)}
-                                className={cn(
-                                  "flex min-h-[42px] cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-center text-xs leading-tight font-semibold transition-all duration-200 sm:min-h-[36px] sm:px-3 sm:whitespace-nowrap",
-                                  active
-                                    ? "bg-[#102A43] text-white shadow-xs"
-                                    : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
-                                )}
-                              >
-                                <span className="sm:hidden">
-                                  {previewModes[tab].mobileLabel}
-                                </span>
-                                <span className="hidden sm:inline">
-                                  {previewModes[tab].label}
-                                </span>
-                              </button>
-                            );
-                          }
-                        )}
+                        {TAB_ORDER.map((tab) => {
+                          const active = activeTab === tab;
+                          return (
+                            <button
+                              key={tab}
+                              ref={(el) => {
+                                tabRefs.current[tab] = el;
+                              }}
+                              id={`preview-tab-${tab}`}
+                              type="button"
+                              role="tab"
+                              tabIndex={active ? 0 : -1}
+                              aria-selected={active}
+                              aria-controls="preview-tabpanel"
+                              onClick={() => setActiveTab(tab)}
+                              onKeyDown={(e) => handleTabKeyDown(e, tab)}
+                              className={cn(
+                                "flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-center text-xs leading-tight font-semibold transition-all duration-200 sm:min-h-[36px] sm:px-3 sm:whitespace-nowrap",
+                                active
+                                  ? "bg-[#102A43] text-white shadow-xs"
+                                  : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
+                              )}
+                            >
+                              <span className="sm:hidden">
+                                {previewModes[tab].mobileLabel}
+                              </span>
+                              <span className="hidden sm:inline">
+                                {previewModes[tab].label}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -458,7 +494,7 @@ export function LandingPage() {
                             key={sig.label}
                             className="rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-3 py-2.5 transition-colors hover:border-[#B4C6D8]"
                           >
-                            <p className="text-[11px] font-medium text-[#52606D]">
+                            <p className="text-xs font-medium text-[#52606D]">
                               {sig.label}
                             </p>
                             <p
@@ -520,7 +556,7 @@ export function LandingPage() {
                           <span className="lt-card-icon relative z-10 flex h-11 w-11 items-center justify-center rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] text-[#102A43]">
                             <Icon className="h-5 w-5" aria-hidden="true" />
                           </span>
-                          <span className="telemetry rounded-full border border-[#D9E2EC] bg-[#F5F7FA] px-2.5 py-0.5 text-[11px] font-semibold text-[#334E68]">
+                          <span className="telemetry rounded-full border border-[#D9E2EC] bg-[#F5F7FA] px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
                             Stage {stage.step}
                           </span>
                         </div>
@@ -629,12 +665,12 @@ export function LandingPage() {
                           key={pillar.title}
                           className="lt-card flex h-full flex-col gap-2 rounded-xl p-4"
                         >
-                          <span className="inline-flex items-center gap-2 text-sm font-bold text-[#102A43]">
+                          <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[#102A43]">
                             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--lt-teal-bg)] text-[#0F766E]">
                               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                             </span>
                             <span>{pillar.title}</span>
-                          </span>
+                          </h3>
                           <p className="text-sm leading-relaxed text-[#334E68]">
                             {pillar.desc}
                           </p>
@@ -654,44 +690,42 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 4. Final CTA — Tightened Navy band with Amber primary action */}
+        {/* 4. Final CTA — Always visible (never gated behind scroll reveal) */}
         <section className="lt-cta-band relative overflow-hidden text-white">
           <div className="relative z-10 mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
-            <RevealOnScroll>
-              <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-                <div className="max-w-xl space-y-2.5">
-                  <p className="telemetry text-xs font-semibold tracking-wider text-[#F4B740] uppercase">
-                    Ready to get started
-                  </p>
-                  <h2 className="font-headline text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                    Bring clear accountability to every project.
-                  </h2>
-                  <p className="text-sm leading-relaxed text-[#D9E2EC] sm:text-base">
-                    Create a private account for project access, or sign in to
-                    your assigned Manager, Worker, or Client workspace.
-                  </p>
-                </div>
-
-                <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-                  <Link
-                    href="/signup"
-                    className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
-                  >
-                    <span>Get Started</span>
-                    <ArrowRight
-                      className="lt-btn-arrow h-4 w-4"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                  <Link
-                    href="/login"
-                    className="lt-btn-navy-ghost inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
-                  >
-                    Sign In
-                  </Link>
-                </div>
+            <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+              <div className="max-w-xl space-y-2.5">
+                <p className="telemetry text-xs font-semibold tracking-wider text-[#F4B740] uppercase">
+                  Ready to get started
+                </p>
+                <h2 className="font-headline text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  Bring clear accountability to every project.
+                </h2>
+                <p className="text-sm leading-relaxed text-[#D9E2EC] sm:text-base">
+                  Create a private account for project access, or sign in to
+                  your assigned Manager, Worker, or Client workspace.
+                </p>
               </div>
-            </RevealOnScroll>
+
+              <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                <Link
+                  href="/signup"
+                  className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
+                >
+                  <span>Get Started</span>
+                  <ArrowRight
+                    className="lt-btn-arrow h-4 w-4"
+                    aria-hidden="true"
+                  />
+                </Link>
+                <Link
+                  href="/login"
+                  className="lt-btn-navy-ghost inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
+                >
+                  Sign In
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
       </main>

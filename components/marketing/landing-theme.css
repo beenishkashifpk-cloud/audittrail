@@ -14,7 +14,6 @@
   --lt-navy: #102a43;
   --lt-navy-deep: #0b1f33;
   --lt-navy-soft: #1b3a57;
-  --lt-navy-border: rgba(255, 255, 255, 0.14);
   --lt-navy-ink: #ffffff;
   --lt-navy-muted: #bcccdc;
   --lt-navy-subtle: #9fb3c8;
@@ -38,8 +37,6 @@
   --lt-teal-bg: rgba(15, 118, 110, 0.1);
   --lt-teal-border: rgba(15, 118, 110, 0.28);
   --lt-teal-ink: #0f5f59;
-
-  --lt-danger: #b91c1c;
 
   --lt-shadow-card: 0 1px 2px rgba(16, 42, 67, 0.05),
     0 4px 12px rgba(16, 42, 67, 0.04);
@@ -86,6 +83,15 @@
 .landing-theme :focus-visible {
   outline: 2px solid var(--lt-navy);
   outline-offset: 2px;
+}
+
+/* Offset anchor jumps below the 65px sticky Navy header */
+.landing-theme [id="preview"],
+.landing-theme [id="how-it-works"],
+.landing-theme [id="solution"],
+.landing-theme [id="features"],
+.landing-theme [id="security"] {
+  scroll-margin-top: 76px;
 }
 
 .landing-theme header :focus-visible,
@@ -223,6 +229,9 @@
 }
 
 .landing-theme header nav[aria-label="Mobile navigation"] a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--lt-navy-muted);
 }
 
@@ -233,6 +242,13 @@
 
 .landing-theme header > div:nth-child(2) > div {
   border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.landing-theme header > div:nth-child(2) > div a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Tablet navigation improvement (768px–1023px): clean single-row bar without crowding */
@@ -441,10 +457,10 @@
     transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease;
-  will-change: transform;
 }
 
 .landing-theme .lt-tilt-card[data-tilting="true"] {
+  will-change: transform;
   transition:
     transform 90ms linear,
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -518,6 +534,7 @@
 
 /* Subtle desktop cursor glow follower */
 .lt-cursor-glow {
+  display: none;
   position: fixed;
   top: 0;
   left: 0;
@@ -536,7 +553,13 @@
     transparent 70%
   );
   transition: opacity 260ms ease;
-  will-change: transform, opacity;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .lt-cursor-glow {
+    display: block;
+    will-change: transform, opacity;
+  }
 }
 
 @media (hover: none), (pointer: coarse) {
