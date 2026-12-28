@@ -163,6 +163,16 @@ export function AuthPortal({
   }, [resendCooldown]);
 
   React.useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setLoading(false);
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  React.useEffect(() => {
     if (!supabaseConfigured) return;
     const supabase = createBrowserSupabaseClient();
     const {
@@ -239,6 +249,7 @@ export function AuthPortal({
     }
 
     setLoading(true);
+    let navigating = false;
     try {
       const supabase = createBrowserSupabaseClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -260,7 +271,7 @@ export function AuthPortal({
       // Resolve workspace route strictly from server-verified project memberships
       let destination = sanitizeRedirectPath(nextParam, "/welcome");
       if (!nextParam) {
-        const meRes = await fetch("/api/auth/me");
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
         if (meRes.ok) {
           const meJson = await meRes.json().catch(() => null);
           if (meJson?.ok && meJson.data?.defaultWorkspace) {
@@ -272,8 +283,10 @@ export function AuthPortal({
         }
       }
 
-      router.push(destination);
-      router.refresh();
+      // Single full navigation guarantees fresh session cookies and zero stale
+      // cross-role router cache without firing a duplicate router.refresh() pass.
+      navigating = true;
+      window.location.assign(destination);
     } catch {
       const mapped = mapAuthError({ message: "failed to fetch" }, "login");
       setFeedback({
@@ -282,7 +295,9 @@ export function AuthPortal({
         message: mapped.message,
       });
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setLoading(false);
+      }
     }
   }
 

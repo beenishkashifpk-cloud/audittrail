@@ -15,6 +15,20 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // Skip remote auth refresh when no Supabase session cookie is present.
+  const hasSupabaseSessionCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasSupabaseSessionCookie) {
+    return NextResponse.next({ request });
+  }
+
+  // Route Handler /api/auth/me calls supabase.auth.getUser() directly and
+  // persists refreshed cookies itself; avoid a duplicate WAN round-trip here.
+  if (request.nextUrl.pathname === "/api/auth/me") {
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
