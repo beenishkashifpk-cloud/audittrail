@@ -157,25 +157,25 @@ async function WorkerSubmissionsLoader() {
             aria-label="Submission totals"
             className="grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
-            <div className="rounded-xl border border-slate-200/90 bg-surface p-3.5 shadow-[var(--shadow-card)]">
+            <div className="worker-card border-t-2 border-t-[#102A43] p-3.5">
               <span className="text-xs font-semibold text-ink-secondary">Total</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
                 {counts.total}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-surface p-3.5 shadow-[var(--shadow-card)]">
-              <span className="text-xs font-semibold text-warning">Waiting</span>
+            <div className="worker-card border-t-2 border-t-[#F4B740] p-3.5">
+              <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Waiting</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
                 {counts.waiting}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-surface p-3.5 shadow-[var(--shadow-card)]">
+            <div className="worker-card border-t-2 border-t-[#0F766E] p-3.5">
               <span className="text-xs font-semibold text-verified">Approved</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-verified">
                 {counts.approved}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-surface p-3.5 shadow-[var(--shadow-card)]">
+            <div className="worker-card border-t-2 border-t-[#B42318] p-3.5">
               <span className="text-xs font-semibold text-danger">Rejected</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-danger">
                 {counts.rejected}
@@ -260,7 +260,7 @@ async function WorkerSubmissionsLoader() {
                       {canRetake && (
                         <Link
                           href={`/worker/capture?milestoneId=${s.milestone_id}`}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-accent px-3 py-1.5 font-semibold text-white transition-colors hover:bg-accent-hover"
+                          className="worker-btn-amber inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3.5 py-1.5 font-semibold"
                         >
                           <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                           Retake

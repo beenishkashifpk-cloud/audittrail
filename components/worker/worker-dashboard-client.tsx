@@ -141,33 +141,33 @@ export function WorkerDashboardClient({
           aria-label="Your task summary"
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
-          <div className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="worker-card border-t-2 border-t-[#102A43] p-4">
             <span className="text-xs font-semibold text-ink-secondary">To Do</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
               {todoMilestones.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted">Needs a photo</p>
+            <p className="mt-0.5 text-xs text-ink-muted">Needs a photo</p>
           </div>
-          <div className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="worker-card border-t-2 border-t-[#B42318] p-4">
             <span className="text-xs font-semibold text-danger">Retake</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-danger">
               {rejectedMilestones.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted">Action needed</p>
+            <p className="mt-0.5 text-xs text-ink-muted">Action needed</p>
           </div>
-          <div className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
-            <span className="text-xs font-semibold text-warning">Waiting</span>
+          <div className="worker-card border-t-2 border-t-[#F4B740] p-4">
+            <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Waiting</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
               {waitingMilestones.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted">In review</p>
+            <p className="mt-0.5 text-xs text-ink-muted">In review</p>
           </div>
-          <div className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="worker-card border-t-2 border-t-[#0F766E] p-4">
             <span className="text-xs font-semibold text-verified">Approved</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-verified">
               {approvedMilestones.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-ink-muted">Completed</p>
+            <p className="mt-0.5 text-xs text-ink-muted">Completed</p>
           </div>
         </section>
 
@@ -208,7 +208,7 @@ export function WorkerDashboardClient({
                   )}
                   <Link
                     href={`/worker/capture?milestoneId=${m.milestone_id}`}
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                    className="worker-btn-amber flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold"
                   >
                     <Camera className="h-4 w-4" aria-hidden="true" />
                     Take a New Photo
@@ -267,7 +267,7 @@ export function WorkerDashboardClient({
                         ? `/worker/capture?milestoneId=${m.milestone_id}`
                         : "/worker/submissions"
                     }
-                    className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+                    className="worker-card-interactive flex flex-col gap-2.5 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-accent">

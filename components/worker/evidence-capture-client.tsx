@@ -638,7 +638,7 @@ export function EvidenceCaptureClient({
 
             <Link
               href="/worker"
-              className="flex min-h-[48px] items-center justify-center rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
             >
               Back to My Tasks
             </Link>
@@ -694,7 +694,7 @@ export function EvidenceCaptureClient({
             <section className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
               {eligibleMilestones.length > 1 && (
                 <label className="space-y-1">
-                  <span className="block text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
+                  <span className="block text-xs font-semibold tracking-wide text-ink-secondary uppercase">
                     Choose Task
                   </span>
                   <select
@@ -837,7 +837,7 @@ export function EvidenceCaptureClient({
 
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3">
                 <div>
-                  <span className="text-[11px] text-ink-secondary">
+                  <span className="text-xs text-ink-secondary">
                     Estimated Distance
                   </span>
                   <p
@@ -856,14 +856,14 @@ export function EvidenceCaptureClient({
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-ink-secondary">
+                  <span className="text-xs text-ink-secondary">
                     GPS Accuracy
                   </span>
                   <p className="telemetry mt-0.5 text-sm font-semibold text-ink">
                     {gps.status === "locked" ? `±${gps.accuracyMeters}m` : "—"}
                   </p>
                 </div>
-                <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200/80 pt-2 text-[11px]">
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200/80 pt-2 text-xs">
                   <span className="telemetry text-ink-secondary">
                     {gps.status === "locked"
                       ? formatCoordinates(gps.latitude, gps.longitude)
@@ -972,7 +972,7 @@ export function EvidenceCaptureClient({
                       className="h-56 w-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-ink-secondary">
+                  <div className="flex items-center justify-between text-xs text-ink-secondary">
                     <span className="telemetry">
                       {camera.width}×{camera.height}px ·{" "}
                       {Math.round(camera.blob.size / 1024)} KB JPEG
@@ -986,10 +986,14 @@ export function EvidenceCaptureClient({
                 <div className="flex h-44 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-300 bg-canvas p-4 text-center">
                   <Camera className="h-7 w-7 text-ink-muted" aria-hidden="true" />
                   <p className="max-w-xs text-xs leading-relaxed text-ink-secondary">
-                    Take a fresh photo using your camera. Saved gallery photos
-                    are not allowed.
+                    Take a fresh photo using your camera (JPEG, PNG, or WebP,
+                    up to 5 MB). Saved gallery photos are not allowed.
                   </p>
-                  <Button size="sm" onClick={startLiveCamera}>
+                  <Button
+                    size="sm"
+                    onClick={startLiveCamera}
+                    className="worker-btn-amber min-h-[40px] border-0 text-[#102A43]"
+                  >
                     <Camera className="h-4 w-4" aria-hidden="true" />
                     Open Camera
                   </Button>
