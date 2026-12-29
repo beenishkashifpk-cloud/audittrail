@@ -193,7 +193,7 @@ export function ClientEvidenceGalleryClient({
             action={
               <Link
                 href="/client"
-                className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+                className="client-btn-navy inline-flex min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold"
               >
                 Back to Overview
               </Link>
@@ -205,7 +205,7 @@ export function ClientEvidenceGalleryClient({
               <Link
                 key={item.submissionId}
                 href={`/client/evidence/${item.submissionId}`}
-                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+                className="client-card-interactive group flex flex-col overflow-hidden"
               >
                 <div className="relative h-52 w-full overflow-hidden bg-canvas">
                   {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
@@ -230,13 +230,13 @@ export function ClientEvidenceGalleryClient({
 
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-1">
-                    <p className="text-[11px] font-semibold text-accent">
+                    <p className="text-xs font-semibold text-accent">
                       {item.projectName} · {item.siteName}
                     </p>
                     <h2 className="font-headline text-base font-semibold text-ink group-hover:text-accent">
                       {item.milestoneTitle}
                     </h2>
-                    <p className="telemetry text-[11px] text-ink-muted">
+                    <p className="telemetry text-xs text-ink-muted">
                       Submitted{" "}
                       <span suppressHydrationWarning>
                         {new Date(item.receivedAt).toLocaleDateString()}

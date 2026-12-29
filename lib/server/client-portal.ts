@@ -307,6 +307,7 @@ export async function getClientPortalOverview(
       .reverse()[0];
     const nextPending = pMilestones.find((m) => m.status !== "approved");
 
+    const penaltiesVisible = policyByProject.get(pid) ?? false;
     return {
       id: pid,
       name: p.name as string,
@@ -319,8 +320,10 @@ export async function getClientPortalOverview(
       approvedEvidenceCount: pEvidence.length,
       latestApprovedAt: latestApproved ?? null,
       nextMilestoneDueAt: (nextPending?.due_at as string | undefined) ?? null,
-      penaltiesVisible: policyByProject.get(pid) ?? false,
-      recordedPenaltiesCount: penaltyCountByProject.get(pid) ?? 0,
+      penaltiesVisible,
+      recordedPenaltiesCount: penaltiesVisible
+        ? (penaltyCountByProject.get(pid) ?? 0)
+        : 0,
     };
   });
 

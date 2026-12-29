@@ -83,7 +83,7 @@ export function ClientEvidenceDetailClient({
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/client/evidence"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Approved Photos
