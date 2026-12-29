@@ -122,6 +122,7 @@ async function ManagerReviewsLoader({
 
   return (
     <ReviewQueueClient
+      key={`${initialReviewStatus ?? "auto"}:${initialVerificationFilter ?? "all"}:${initialProjectId ?? "all"}`}
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}

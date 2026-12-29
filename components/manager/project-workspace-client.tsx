@@ -130,6 +130,7 @@ export function ProjectWorkspaceClient({
   // Active section highlight for sticky anchor navigation
   const [activeSection, setActiveSection] =
     React.useState<WorkspaceSectionId>("sites");
+  const manualSectionUntilRef = React.useRef<number>(0);
   const [confirmEnforcementOpen, setConfirmEnforcementOpen] =
     React.useState(false);
 
@@ -141,6 +142,7 @@ export function ProjectWorkspaceClient({
     const syncHash = () => {
       const hash = window.location.hash.replace("#", "") as WorkspaceSectionId;
       if (ids.includes(hash)) {
+        manualSectionUntilRef.current = Date.now() + 700;
         setActiveSection(hash);
       }
     };
@@ -165,6 +167,7 @@ export function ProjectWorkspaceClient({
 
     const observer = new IntersectionObserver(
       (entries) => {
+        if (Date.now() < manualSectionUntilRef.current) return;
         const visible = entries
           .filter((entry) => entry.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
@@ -874,7 +877,10 @@ export function ProjectWorkspaceClient({
                     key={sec.id}
                     href={`#${sec.id}`}
                     aria-current={isCurrent ? "location" : undefined}
-                    onClick={() => setActiveSection(sec.id)}
+                    onClick={() => {
+                      manualSectionUntilRef.current = Date.now() + 700;
+                      setActiveSection(sec.id);
+                    }}
                     className={`inline-flex min-h-[38px] items-center rounded-lg border px-3 py-1.5 font-semibold transition-colors ${
                       isCurrent
                         ? "border-[#102A43] bg-[#102A43] text-white"

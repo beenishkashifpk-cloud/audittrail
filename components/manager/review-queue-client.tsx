@@ -25,7 +25,6 @@ import {
   SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
-import { pluralize } from "@/lib/domain/manager-labels";
 import type { ManagerReviewQueuePayload } from "@/lib/domain/reviews";
 import type {
   DuplicateStatus,
@@ -316,7 +315,7 @@ export function ReviewQueueClient({
             <MetricCard
               label="Items to Check"
               value={queue.counts.verificationNeedsAttention}
-              subtext={`${pluralize(queue.counts.verificationFailed, "failed")} · ${queue.counts.similarityFlagged} similar`}
+              subtext={`${queue.counts.verificationFailed} failed · ${queue.counts.similarityFlagged} similar`}
               tone={queue.counts.verificationFailed > 0 ? "danger" : "warning"}
               icon={<ShieldAlert className="h-4 w-4" />}
               className={cn(
@@ -667,43 +666,43 @@ export function ReviewQueueClient({
         ) : (
           <>
             {/* Desktop / Tablet Table (fits cleanly at 1280px without clipping Action button) */}
-            <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] md:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] lg:block">
               <table className="w-full table-auto border-collapse text-left text-sm">
                 <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Milestone &amp; Project
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Worker
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Checks
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Photo Reuse
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Status
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-right text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-right text-xs font-semibold text-ink-secondary"
                     >
                       Action
                     </th>
@@ -755,11 +754,15 @@ export function ReviewQueueClient({
                             })}
                           </p>
                         </td>
-                        <td className="px-3 py-3 align-top">
-                          <SystemVerificationPill
-                            status={item.systemVerificationStatus}
-                            detail={gpsDetail}
-                          />
+                        <td className="px-2.5 py-3 align-top">
+                          <div className="flex flex-col items-start gap-1">
+                            <SystemVerificationPill
+                              status={item.systemVerificationStatus}
+                            />
+                            <span className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                              {gpsDetail}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-3 py-3 align-top">
                           <div className="flex flex-col items-start gap-1">
@@ -800,8 +803,8 @@ export function ReviewQueueClient({
               </table>
             </div>
 
-            {/* Mobile (390px) Card Stack */}
-            <div className="flex flex-col gap-3 md:hidden">
+            {/* Tablet & Mobile Card Stack (prevents cramped horizontal scrolling below lg) */}
+            <div className="flex flex-col gap-3 lg:hidden">
               {filteredItems.map((item) => {
                 const gpsDetail =
                   item.distanceFromSiteMeters !== null

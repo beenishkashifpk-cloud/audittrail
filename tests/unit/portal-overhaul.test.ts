@@ -28,12 +28,15 @@ describe("Portal overhaul P0 fixes and persistent shell invariants", () => {
     expect(reviewsPage).toContain("initialReviewStatus");
     expect(reviewsPage).toContain("initialVerificationFilter");
     expect(reviewsPage).toContain("getManagerReviewQueue(ctx.userId, {},");
+    expect(reviewsPage).toContain('key={`${initialReviewStatus ?? "auto"}:${initialVerificationFilter ?? "all"}:${initialProjectId ?? "all"}`}');
 
     expect(dashboard).toContain('href="/manager/reviews?status=pending_review"');
     expect(dashboard).toContain('href="/manager/reviews?checks=attention"');
 
     expect(reviewQueue).toContain('label="Items to Check"');
     expect(reviewQueue).toContain("queue.counts.verificationNeedsAttention");
+    expect(reviewQueue).toContain("${queue.counts.verificationFailed} failed · ${queue.counts.similarityFlagged} similar");
+    expect(reviewQueue).not.toContain('pluralize(queue.counts.verificationFailed, "failed")');
     expect(reviewQueue).toContain('subtext="Approved by manager"');
     expect(reviewQueue).not.toContain("rejected · ${pluralize(queue.counts.total");
     expect(reviewQueue).toContain("table-auto");
