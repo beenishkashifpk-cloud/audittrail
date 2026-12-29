@@ -37,7 +37,7 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function isRealResendKeyConfigured(apiKey: string | undefined): boolean {
+export function isRealResendKeyConfigured(apiKey: string | undefined): boolean {
   if (!apiKey) return false;
   const trimmed = apiKey.trim();
   if (!trimmed || trimmed.startsWith("re_placeholder")) return false;
@@ -159,7 +159,7 @@ export async function queueAndAttemptNotification(
         .update({
           delivery_status: "skipped_demo",
           last_error:
-            "Resend API key not configured; delivered in-app via AuditTrail Notification Center.",
+            "Email updates are not set up yet. Your team can still see updates in AuditTrail.",
           last_attempt_at: new Date().toISOString(),
         })
         .eq("id", notificationId);
@@ -411,9 +411,9 @@ export async function retryNotificationDelivery(params: {
     return {
       ok: false,
       status: 400,
-      code: "RESEND_NOT_CONFIGURED",
+      code: "EMAIL_NOT_CONFIGURED",
       message:
-        "Configure a live server RESEND_API_KEY (and verified domain or EMAIL_DEMO_OVERRIDE_TO) before retrying email delivery.",
+        "Email updates are not set up yet. Your team can still see updates in AuditTrail.",
     };
   }
 

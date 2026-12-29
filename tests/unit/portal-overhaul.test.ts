@@ -7,13 +7,14 @@ function readRepoFile(relPath: string): string {
 }
 
 describe("Portal overhaul P0 fixes and persistent shell invariants", () => {
-  it("decouples Adjusted Amounts from failed email counts in Delays & Weather", () => {
+  it("keeps Delays & Weather customer-friendly summary cards decoupled from email delivery", () => {
     const penalties = readRepoFile("components/manager/penalties-client.tsx");
-    expect(penalties).toContain('label="Adjusted Amounts"');
-    expect(penalties).toContain('subtext="Manual adjustments saved"');
+    expect(penalties).toContain('label="Weather Checks"');
+    expect(penalties).toContain('label="Weather-Related Delay Days"');
+    expect(penalties).toContain('label="Awaiting Review"');
+    expect(penalties).toContain('label="Late-Fee Status"');
     expect(penalties).not.toContain('subtext={pluralize(overview.counts.failedEmails, "failed email")}');
-    expect(penalties).toContain('title="Email Delivery Needs Attention"');
-    expect(penalties).toContain("View Email Updates");
+    expect(penalties).toContain("View Notifications");
     expect(penalties).toContain("effectiveProjectId");
   });
 

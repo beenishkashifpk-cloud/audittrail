@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { z } from "zod";
 import { PenaltiesClient } from "@/components/manager/penalties-client";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
@@ -14,11 +15,21 @@ export const metadata: Metadata = {
   title: "Delays & Weather — Manager",
 };
 
+const uuidSchema = z.string().uuid();
+
 function PenaltiesFallback() {
   return <ManagerContentSkeleton variant="penalties" />;
 }
 
-async function ManagerPenaltiesLoader() {
+async function ManagerPenaltiesLoader({
+  searchParamsPromise,
+}: {
+  searchParamsPromise?: Promise<{ projectId?: string | string[] }>;
+}) {
+  const sp = searchParamsPromise ? await searchParamsPromise : {};
+  const rawProjectId = Array.isArray(sp.projectId)
+    ? sp.projectId[0]
+    : sp.projectId;
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
@@ -40,7 +51,7 @@ async function ManagerPenaltiesLoader() {
         description={
           memberships.length === 0
             ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
-            : "Only Project Managers can check delays, weather exemptions, and email updates."
+            : "Only Project Managers can check delays, weather information, and team updates."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}
@@ -48,8 +59,23 @@ async function ManagerPenaltiesLoader() {
     );
   }
 
+  const validRequestedId =
+    rawProjectId && uuidSchema.safeParse(rawProjectId).success
+      ? rawProjectId
+      : undefined;
+
+  const isMemberOfRequested = validRequestedId
+    ? memberships.some(
+        (m) => m.role === "manager" && m.project_id === validRequestedId
+      )
+    : false;
+
   const [overviewRes, pendingReviewCount] = await Promise.all([
-    getManagerPenaltiesOverview(ctx.userId, undefined, { allowAdminEmpty: isAdmin }),
+    getManagerPenaltiesOverview(
+      ctx.userId,
+      isMemberOfRequested ? validRequestedId : undefined,
+      { allowAdminEmpty: isAdmin, defaultToFirstProject: true }
+    ),
     getManagerPendingReviewCount(ctx.userId),
   ]);
 
@@ -80,10 +106,14 @@ async function ManagerPenaltiesLoader() {
   );
 }
 
-export default function ManagerPenaltiesPage() {
+export default function ManagerPenaltiesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ projectId?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<PenaltiesFallback />}>
-      <ManagerPenaltiesLoader />
+      <ManagerPenaltiesLoader searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

@@ -19,10 +19,17 @@ import type {
   WeatherRecord,
 } from "@/lib/domain/types";
 import {
+  formatRecipientDisplayLabel,
+  sanitizeCustomerNotificationText,
+} from "@/lib/domain/manager-labels";
+import {
   getUserProjectMemberships,
   verifyProjectRole,
 } from "@/lib/server/auth";
-import { queueAndAttemptNotification } from "@/lib/server/notifications";
+import {
+  isRealResendKeyConfigured,
+  queueAndAttemptNotification,
+} from "@/lib/server/notifications";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   classifyWeatherThreshold,
@@ -81,18 +88,34 @@ export interface PenaltyHistoryRow {
   createdAt: string;
 }
 
+export interface ManagerNotificationRow extends NotificationRecord {
+  recipient_label: string;
+  milestone_title: string | null;
+}
+
 export interface ManagerPenaltiesOverview {
   projects: Array<{ id: string; name: string; code: string | null; policy: ProjectPolicy }>;
+  selectedProjectId: string | null;
+  emailDeliveryConfigured: boolean;
   items: PenaltyOverviewItem[];
   weatherRecords: Array<WeatherRecord & { siteName: string }>;
   history: PenaltyHistoryRow[];
-  notifications: NotificationRecord[];
+  notifications: ManagerNotificationRow[];
+  loadErrors: {
+    weather?: string;
+    history?: string;
+    notifications?: string;
+  };
   counts: {
     evaluatedMilestones: number;
     disabledUnconfirmed: number;
     manualReviewRequired: number;
     overridden: number;
     totalRainExemptDays: number;
+    weatherChecksCompleted: number | null;
+    chargeableDaysTotal: number;
+    totalEffectiveAmount: number | null;
+    primaryCurrency: string | null;
     failedEmails: number;
   };
 }
@@ -100,7 +123,7 @@ export interface ManagerPenaltiesOverview {
 export async function getManagerPenaltiesOverview(
   userId: string,
   filterProjectId?: string,
-  options?: { allowAdminEmpty?: boolean }
+  options?: { allowAdminEmpty?: boolean; defaultToFirstProject?: boolean }
 ): Promise<
   | { ok: true; data: ManagerPenaltiesOverview }
   | { ok: false; status: 403 | 500; code: string; message: string }
@@ -109,6 +132,10 @@ export async function getManagerPenaltiesOverview(
   const managerProjectIds = memberships
     .filter((m) => m.role === "manager")
     .map((m) => m.project_id);
+
+  const emailDeliveryConfigured = isRealResendKeyConfigured(
+    process.env.RESEND_API_KEY
+  );
 
   if (managerProjectIds.length === 0 && !options?.allowAdminEmpty) {
     return {
@@ -133,24 +160,74 @@ export async function getManagerPenaltiesOverview(
       ok: true,
       data: {
         projects: [],
+        selectedProjectId: null,
+        emailDeliveryConfigured,
         items: [],
         weatherRecords: [],
         history: [],
         notifications: [],
+        loadErrors: {},
         counts: {
           evaluatedMilestones: 0,
           disabledUnconfirmed: 0,
           manualReviewRequired: 0,
           overridden: 0,
           totalRainExemptDays: 0,
+          weatherChecksCompleted: 0,
+          chargeableDaysTotal: 0,
+          totalEffectiveAmount: null,
+          primaryCurrency: null,
           failedEmails: 0,
         },
       },
     };
   }
 
-  const targetProjectIds = filterProjectId ? [filterProjectId] : managerProjectIds;
   const supabase = await createServerSupabaseClient();
+
+  let targetProjectIds = filterProjectId ? [filterProjectId] : managerProjectIds;
+  let preloadedProjects: Array<{ id: string; name: string; code: string | null }> | null =
+    null;
+  let preloadedPolicies: ProjectPolicy[] | null = null;
+
+  // Scope initial page load strictly to the first configured project so counts,
+  // tabs, Weather History, Manager Decisions, and Notifications never mix projects.
+  if (!filterProjectId && options?.defaultToFirstProject) {
+    const [projRes, polRes] = await Promise.all([
+      supabase
+        .from("projects")
+        .select("id, name, code")
+        .in("id", managerProjectIds)
+        .order("name", { ascending: true }),
+      supabase
+        .from("project_policies")
+        .select("*")
+        .in("project_id", managerProjectIds),
+    ]);
+    const initialErr = projRes.error ?? polRes.error;
+    if (initialErr) {
+      console.error("[penalties:PENALTIES_LOAD_FAILED]", initialErr);
+      const { safeMessage } = sanitizeDatabaseError(
+        initialErr,
+        "Unable to load delays and weather data right now."
+      );
+      return {
+        ok: false,
+        status: 500,
+        code: "PENALTIES_LOAD_FAILED",
+        message: safeMessage,
+      };
+    }
+    preloadedProjects = (projRes.data ?? []) as Array<{
+      id: string;
+      name: string;
+      code: string | null;
+    }>;
+    preloadedPolicies = (polRes.data ?? []) as ProjectPolicy[];
+    const configuredIds = new Set(preloadedPolicies.map((p) => p.project_id));
+    const firstConfigured = preloadedProjects.find((p) => configuredIds.has(p.id));
+    targetProjectIds = firstConfigured ? [firstConfigured.id] : [];
+  }
 
   const [
     projectsRes,
@@ -164,56 +241,79 @@ export async function getManagerPenaltiesOverview(
     historyRes,
     notificationsRes,
   ] = await Promise.all([
-    supabase
-      .from("projects")
-      .select("id, name, code")
-      .in("id", managerProjectIds)
-      .order("name", { ascending: true }),
-    supabase.from("project_policies").select("*").in("project_id", managerProjectIds),
-    supabase
-      .from("sites")
-      .select("id, project_id, name, timezone")
-      .in("project_id", targetProjectIds),
-    Promise.all(
-      targetProjectIds.map((pid) =>
-        supabase.rpc("get_project_sites", { p_project_id: pid })
-      )
-    ),
-    supabase
-      .from("milestones")
-      .select("id, project_id, site_id, title, due_at, status")
-      .in("project_id", targetProjectIds)
-      .order("due_at", { ascending: true }),
-    supabase
-      .from("milestone_assignments")
-      .select("milestone_id, worker_id")
-      .in("project_id", targetProjectIds)
-      .eq("status", "active"),
-    supabase
-      .from("submissions")
-      .select(
-        "id, milestone_id, attempt_number, review_status, location_status, distance_from_site_meters, received_at"
-      )
-      .in("project_id", targetProjectIds)
-      .order("attempt_number", { ascending: false })
-      .limit(100),
-    supabase
-      .from("penalty_assessments")
-      .select("*")
-      .in("project_id", targetProjectIds)
-      .order("calculated_at", { ascending: false }),
-    supabase
-      .from("penalty_assessment_history")
-      .select("*")
-      .in("project_id", targetProjectIds)
-      .order("created_at", { ascending: false })
-      .limit(40),
-    supabase
-      .from("notifications")
-      .select("*")
-      .in("project_id", targetProjectIds)
-      .order("created_at", { ascending: false })
-      .limit(40),
+    preloadedProjects
+      ? Promise.resolve({ data: preloadedProjects, error: null })
+      : supabase
+          .from("projects")
+          .select("id, name, code")
+          .in("id", managerProjectIds)
+          .order("name", { ascending: true }),
+    preloadedPolicies
+      ? Promise.resolve({ data: preloadedPolicies, error: null })
+      : supabase
+          .from("project_policies")
+          .select("*")
+          .in("project_id", managerProjectIds),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("sites")
+          .select("id, project_id, name, timezone")
+          .in("project_id", targetProjectIds)
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? Promise.all(
+          targetProjectIds.map((pid) =>
+            supabase.rpc("get_project_sites", { p_project_id: pid })
+          )
+        )
+      : Promise.resolve([]),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("milestones")
+          .select("id, project_id, site_id, title, due_at, status")
+          .in("project_id", targetProjectIds)
+          .order("due_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("milestone_assignments")
+          .select("milestone_id, worker_id")
+          .in("project_id", targetProjectIds)
+          .eq("status", "active")
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("submissions")
+          .select(
+            "id, milestone_id, attempt_number, review_status, location_status, distance_from_site_meters, received_at"
+          )
+          .in("project_id", targetProjectIds)
+          .order("attempt_number", { ascending: false })
+          .limit(100)
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("penalty_assessments")
+          .select("*")
+          .in("project_id", targetProjectIds)
+          .order("calculated_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("penalty_assessment_history")
+          .select("*")
+          .in("project_id", targetProjectIds)
+          .order("created_at", { ascending: false })
+          .limit(40)
+      : Promise.resolve({ data: [], error: null }),
+    targetProjectIds.length > 0
+      ? supabase
+          .from("notifications")
+          .select("*")
+          .in("project_id", targetProjectIds)
+          .order("created_at", { ascending: false })
+          .limit(40)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const overviewLoadError =
@@ -267,13 +367,16 @@ export async function getManagerPenaltiesOverview(
       [
         ...(assessmentsRes.data ?? []).map((a) => a.overridden_by as string | null),
         ...(historyRes.data ?? []).map((h) => h.actor_id as string | null),
+        ...(notificationsRes.data ?? []).map(
+          (n) => n.recipient_user_id as string | null
+        ),
         ...assignmentRows.map((a) => a.worker_id as string | null),
       ].filter((id): id is string => Boolean(id))
     )
   );
 
   // Fetch weather history and actor display names in parallel to remove a serial round-trip
-  const [{ data: weatherRows }, { data: profileRows }] = await Promise.all([
+  const [weatherRes, profileRes] = await Promise.all([
     siteIds.length > 0
       ? supabase
           .from("weather_records")
@@ -281,11 +384,34 @@ export async function getManagerPenaltiesOverview(
           .in("site_id", siteIds)
           .order("local_date", { ascending: false })
           .limit(60)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
     actorIds.length > 0
       ? supabase.from("profiles").select("id, full_name").in("id", actorIds)
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
   ]);
+
+  const loadErrors: ManagerPenaltiesOverview["loadErrors"] = {};
+  if (weatherRes.error) {
+    console.error("[penalties:WEATHER_LOAD_FAILED]", weatherRes.error);
+    loadErrors.weather =
+      "Unable to load saved weather records right now. Try Refresh Data.";
+  }
+  if (historyRes.error) {
+    console.error("[penalties:HISTORY_LOAD_FAILED]", historyRes.error);
+    loadErrors.history =
+      "Unable to load manager decision history right now. Try Refresh Data.";
+  }
+  if (notificationsRes.error) {
+    console.error("[penalties:NOTIFICATIONS_LOAD_FAILED]", notificationsRes.error);
+    loadErrors.notifications =
+      "Unable to load notifications right now. Try Refresh Data.";
+  }
+  if (profileRes.error) {
+    console.error("[penalties:PROFILES_LOAD_FAILED]", profileRes.error);
+  }
+
+  const weatherRows = weatherRes.error ? [] : weatherRes.data ?? [];
+  const profileRows = profileRes.error ? [] : profileRes.data ?? [];
 
   const profileMap = new Map(
     (profileRows ?? []).map((p) => [p.id as string, p.full_name as string])
@@ -409,7 +535,9 @@ export async function getManagerPenaltiesOverview(
     siteName: (siteById.get(w.site_id as string)?.name as string) ?? "Site",
   }));
 
-  const history: PenaltyHistoryRow[] = (historyRes.data ?? []).map((h) => ({
+  const history: PenaltyHistoryRow[] = (
+    historyRes.error ? [] : historyRes.data ?? []
+  ).map((h) => ({
     id: h.id as string,
     assessmentId: h.assessment_id as string,
     milestoneTitle:
@@ -424,31 +552,89 @@ export async function getManagerPenaltiesOverview(
     createdAt: h.created_at as string,
   }));
 
-  const notifications = (notificationsRes.data ?? []) as NotificationRecord[];
+  const notifications: ManagerNotificationRow[] = (
+    notificationsRes.error ? [] : notificationsRes.data ?? []
+  ).map((raw) => {
+    const n = raw as NotificationRecord;
+    const payloadObj =
+      n.payload && typeof n.payload === "object" ? n.payload : {};
+    const payloadMilestone =
+      typeof payloadObj.milestoneTitle === "string"
+        ? payloadObj.milestoneTitle
+        : null;
+    const payloadRecipientName =
+      typeof payloadObj.recipientName === "string"
+        ? payloadObj.recipientName
+        : null;
+    const resolvedName =
+      (n.recipient_user_id ? profileMap.get(n.recipient_user_id) : null) ??
+      payloadRecipientName;
+    return {
+      ...n,
+      last_error: sanitizeCustomerNotificationText(n.last_error),
+      recipient_label: formatRecipientDisplayLabel({
+        recipientName: resolvedName,
+        recipientEmail: n.recipient_email,
+        eventType: n.event_type,
+      }),
+      milestone_title:
+        payloadMilestone ??
+        (n.milestone_id
+          ? (milestoneById.get(n.milestone_id)?.title as string) ?? null
+          : null),
+    };
+  });
+
   const assessedOnly = items
     .map((i) => i.assessment)
     .filter((a): a is PenaltyAssessment => Boolean(a));
+  const configuredProjects = (projectsRes.data ?? [])
+    .map((p) => {
+      const policy = policyByProject.get(p.id as string);
+      return policy
+        ? {
+            id: p.id as string,
+            name: p.name as string,
+            code: (p.code as string | null) ?? null,
+            policy,
+          }
+        : null;
+    })
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+  const selectedProjectId =
+    targetProjectIds.length === 1
+      ? targetProjectIds[0]
+      : configuredProjects[0]?.id ?? null;
+
+  const enforcedAssessments = assessedOnly.filter((a) => a.enforcement_enabled);
+  const currencyValues = enforcedAssessments
+    .map((a) => a.currency_snapshot)
+    .filter((c): c is string => Boolean(c));
+  const primaryCurrency =
+    currencyValues[0] ??
+    (selectedProjectId
+      ? policyByProject.get(selectedProjectId)?.penalty_currency ?? null
+      : null);
+  const totalEffectiveAmount =
+    enforcedAssessments.length > 0
+      ? enforcedAssessments.reduce(
+          (sum, a) => sum + (a.override_amount ?? a.computed_amount ?? 0),
+          0
+        )
+      : null;
 
   return {
     ok: true,
     data: {
-      projects: (projectsRes.data ?? [])
-        .map((p) => {
-          const policy = policyByProject.get(p.id as string);
-          return policy
-            ? {
-                id: p.id as string,
-                name: p.name as string,
-                code: (p.code as string | null) ?? null,
-                policy,
-              }
-            : null;
-        })
-        .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+      projects: configuredProjects,
+      selectedProjectId,
+      emailDeliveryConfigured,
       items,
       weatherRecords,
       history,
       notifications,
+      loadErrors,
       counts: {
         evaluatedMilestones: assessedOnly.length,
         disabledUnconfirmed: assessedOnly.filter(
@@ -462,6 +648,15 @@ export async function getManagerPenaltiesOverview(
           (sum, a) => sum + a.rain_exempt_days,
           0
         ),
+        weatherChecksCompleted: loadErrors.weather
+          ? null
+          : weatherRecords.filter((w) => w.fetch_status === "success").length,
+        chargeableDaysTotal: assessedOnly.reduce(
+          (sum, a) => sum + a.chargeable_days,
+          0
+        ),
+        totalEffectiveAmount,
+        primaryCurrency,
         failedEmails: notifications.filter((n) => n.delivery_status === "failed")
           .length,
       },
@@ -865,7 +1060,7 @@ export async function overrideManagerPenaltyAssessment(params: {
       status: 404,
       code: "ASSESSMENT_NOT_FOUND",
       message:
-        "This delay record could not be found. Refresh the page and run Check Delays & Weather before adjusting amounts.",
+        "This delay record could not be found. Refresh the page and run Check Weather before recording a decision.",
     };
   }
 
