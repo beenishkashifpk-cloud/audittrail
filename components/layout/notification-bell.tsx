@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Bell, Check, RefreshCw } from "lucide-react";
+import { LocalDateTime } from "@/components/ui/formatted-date";
 import { cn } from "@/lib/utils/cn";
 
 interface InAppNotificationItem {
@@ -229,9 +230,11 @@ export function NotificationBell({
                       </p>
                     )}
                     <div className="flex items-center justify-between pt-0.5">
-                      <span className="telemetry text-[10px] text-ink-muted">
-                        {new Date(item.created_at).toLocaleString()}
-                      </span>
+                      <LocalDateTime
+                        iso={item.created_at}
+                        variant="dateTime"
+                        className="telemetry text-[10px] text-ink-muted"
+                      />
                       {actionPath && (
                         <Link
                           href={actionPath}

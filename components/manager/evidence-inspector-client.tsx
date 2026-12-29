@@ -24,6 +24,7 @@ import {
   Badge,
   Button,
   DuplicateStatusPill,
+  LocalDateTime,
   LocationStatusPill,
   Modal,
   SubmissionReviewStatusPill,
@@ -516,12 +517,11 @@ export function EvidenceInspectorClient({
                       </p>
                       {detail.integrity.matchedEvidence.receivedAt && (
                         <p className="telemetry text-ink-muted">
-                          Received:{" "}
-                          <span suppressHydrationWarning>
-                            {new Date(
-                              detail.integrity.matchedEvidence.receivedAt
-                            ).toLocaleString()}
-                          </span>
+                          <LocalDateTime
+                            iso={detail.integrity.matchedEvidence.receivedAt}
+                            variant="dateTime"
+                            prefix="Received: "
+                          />
                         </p>
                       )}
                       {detail.integrity.matchedEvidence.matchedSubmissionId && (
@@ -617,32 +617,36 @@ export function EvidenceInspectorClient({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Photo Taken</span>
-                  <span
-                    suppressHydrationWarning
-                    className="telemetry text-right text-ink"
-                  >
-                    {detail.telemetry.capturedAt
-                      ? new Date(detail.telemetry.capturedAt).toLocaleString()
-                      : "Not provided"}
-                  </span>
+                  {detail.telemetry.capturedAt ? (
+                    <LocalDateTime
+                      iso={detail.telemetry.capturedAt}
+                      variant="dateTime"
+                      className="telemetry text-right text-ink"
+                    />
+                  ) : (
+                    <span className="telemetry text-right text-ink">
+                      Not provided
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Received</span>
-                  <span
-                    suppressHydrationWarning
+                  <LocalDateTime
+                    iso={detail.telemetry.receivedAt}
+                    variant="dateTime"
                     className="telemetry text-right font-semibold text-ink"
-                  >
-                    {new Date(detail.telemetry.receivedAt).toLocaleString()}
-                  </span>
+                  />
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Milestone Due</span>
                   <span className="telemetry text-right text-ink">
-                    <span suppressHydrationWarning>
-                      {new Date(detail.milestone.dueAt).toLocaleString()}
-                    </span>{" "}
+                    <LocalDateTime
+                      iso={detail.milestone.dueAt}
+                      variant="dateTime"
+                      timeZone={detail.site.timezone}
+                    />{" "}
                     ({detail.site.timezone})
                   </span>
                 </div>
@@ -807,9 +811,11 @@ export function EvidenceInspectorClient({
                       {detail.milestone.reviewedByName ?? "Project Manager"}
                     </span>{" "}
                     on{" "}
-                    <span suppressHydrationWarning className="telemetry">
-                      {new Date(detail.milestone.reviewedAt).toLocaleString()}
-                    </span>
+                    <LocalDateTime
+                      iso={detail.milestone.reviewedAt}
+                      variant="dateTime"
+                      className="telemetry"
+                    />
                     .
                   </p>
                 )}
@@ -911,12 +917,11 @@ export function EvidenceInspectorClient({
                             {entry.actorName}
                           </span>
                         </div>
-                        <span
-                          suppressHydrationWarning
+                        <LocalDateTime
+                          iso={entry.createdAt}
+                          variant="dateTime"
                           className="telemetry text-xs text-ink-muted"
-                        >
-                          {new Date(entry.createdAt).toLocaleString()}
-                        </span>
+                        />
                       </div>
 
                       <p className="text-xs text-ink-secondary">

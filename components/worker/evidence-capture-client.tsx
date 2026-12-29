@@ -20,6 +20,7 @@ import {
   Button,
   DuplicateStatusPill,
   EmptyState,
+  LocalDateTime,
   MilestoneStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
@@ -599,9 +600,11 @@ export function EvidenceCaptureClient({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Time Received</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(receipt.received_at).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={receipt.received_at}
+                  variant="dateTime"
+                  className="telemetry text-ink"
+                />
               </div>
             </div>
 
@@ -723,13 +726,11 @@ export function EvidenceCaptureClient({
                   {selectedMilestone.project_name}
                 </span>
                 <Badge tone="warning">
-                  Due{" "}
-                  <span suppressHydrationWarning>
-                    {new Date(selectedMilestone.due_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "2-digit",
-                    })}
-                  </span>
+                  <LocalDateTime
+                    iso={selectedMilestone.due_at}
+                    variant="shortDate"
+                    prefix="Due "
+                  />
                 </Badge>
               </div>
 

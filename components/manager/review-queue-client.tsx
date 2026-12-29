@@ -21,6 +21,7 @@ import {
   CardSkeleton,
   DuplicateStatusPill,
   EmptyState,
+  LocalDateTime,
   MetricCard,
   SubmissionReviewStatusPill,
   SystemVerificationPill,
@@ -744,14 +745,8 @@ export function ReviewQueueClient({
                           <p className="whitespace-nowrap text-xs font-medium text-ink">
                             {item.workerName}
                           </p>
-                          <p
-                            suppressHydrationWarning
-                            className="telemetry whitespace-nowrap text-xs text-ink-muted"
-                          >
-                            {new Date(item.receivedAt).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "2-digit",
-                            })}
+                          <p className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                            <LocalDateTime iso={item.receivedAt} variant="shortDate" />
                           </p>
                         </td>
                         <td className="px-2.5 py-3 align-top">
@@ -844,12 +839,11 @@ export function ReviewQueueClient({
                     </div>
 
                     <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
-                      <span
-                        suppressHydrationWarning
+                      <LocalDateTime
+                        iso={item.receivedAt}
+                        variant="dateTime"
                         className="telemetry text-xs text-ink-muted"
-                      >
-                        {new Date(item.receivedAt).toLocaleString()}
-                      </span>
+                      />
                       <Link
                         href={`/manager/reviews/${item.submissionId}`}
                         className={cn(

@@ -17,6 +17,7 @@ import {
   Alert,
   Badge,
   Button,
+  LocalDateTime,
   LocationStatusPill,
   Modal,
 } from "@/components/ui";
@@ -213,26 +214,34 @@ export function ClientEvidenceDetailClient({
               </p>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Expected Date</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(detail.milestoneDueAt).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={detail.milestoneDueAt}
+                  variant="dateTime"
+                  timeZone={detail.siteTimezone}
+                  className="telemetry text-ink"
+                />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Photo Submitted</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(detail.receivedAt).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={detail.receivedAt}
+                  variant="dateTime"
+                  className="telemetry text-ink"
+                />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Approved On</span>
-                <span
-                  suppressHydrationWarning
-                  className="telemetry font-semibold text-verified"
-                >
-                  {detail.approvedAt
-                    ? new Date(detail.approvedAt).toLocaleString()
-                    : "Approved"}
-                </span>
+                {detail.approvedAt ? (
+                  <LocalDateTime
+                    iso={detail.approvedAt}
+                    variant="dateTime"
+                    className="telemetry font-semibold text-verified"
+                  />
+                ) : (
+                  <span className="telemetry font-semibold text-verified">
+                    Approved
+                  </span>
+                )}
               </div>
             </div>
 

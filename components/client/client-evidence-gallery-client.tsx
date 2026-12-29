@@ -10,7 +10,13 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { ClientShell } from "@/components/layout";
-import { Alert, Badge, Button, EmptyState } from "@/components/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  EmptyState,
+  LocalDateTime,
+} from "@/components/ui";
 import { formatClientPlural } from "@/lib/domain/client-labels";
 import type { ClientApprovedEvidenceItem } from "@/lib/domain/client-portal";
 
@@ -237,16 +243,17 @@ export function ClientEvidenceGalleryClient({
                       {item.milestoneTitle}
                     </h2>
                     <p className="telemetry text-xs text-ink-muted">
-                      Submitted{" "}
-                      <span suppressHydrationWarning>
-                        {new Date(item.receivedAt).toLocaleDateString()}
-                      </span>{" "}
-                      · Approved{" "}
-                      <span suppressHydrationWarning>
-                        {new Date(
-                          item.approvedAt ?? item.receivedAt
-                        ).toLocaleDateString()}
-                      </span>
+                      <LocalDateTime
+                        iso={item.receivedAt}
+                        variant="date"
+                        prefix="Submitted "
+                      />{" "}
+                      ·{" "}
+                      <LocalDateTime
+                        iso={item.approvedAt ?? item.receivedAt}
+                        variant="date"
+                        prefix="Approved "
+                      />
                     </p>
                   </div>
 

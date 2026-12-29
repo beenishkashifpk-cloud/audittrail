@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LocalDateTime,
   MetricCard,
   ProgressBar,
 } from "@/components/ui";
@@ -331,12 +332,12 @@ export function ClientDashboardClient({
                       </span>
                       <div className="flex items-center gap-3">
                         {p.nextMilestoneDueAt && (
-                          <span className="telemetry text-xs text-ink-muted">
-                            Expected{" "}
-                            <span suppressHydrationWarning>
-                              {new Date(p.nextMilestoneDueAt).toLocaleDateString()}
-                            </span>
-                          </span>
+                          <LocalDateTime
+                            iso={p.nextMilestoneDueAt}
+                            variant="date"
+                            prefix="Expected "
+                            className="telemetry text-xs text-ink-muted"
+                          />
                         )}
                         <button
                           type="button"
@@ -420,14 +421,11 @@ export function ClientDashboardClient({
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Approved
                           </Badge>
-                          <span
-                            suppressHydrationWarning
+                          <LocalDateTime
+                            iso={item.approvedAt ?? item.receivedAt}
+                            variant="date"
                             className="telemetry text-xs text-ink-muted"
-                          >
-                            {new Date(
-                              item.approvedAt ?? item.receivedAt
-                            ).toLocaleDateString()}
-                          </span>
+                          />
                         </div>
                       </div>
                     </Link>
@@ -488,11 +486,8 @@ export function ClientDashboardClient({
                             <td className="px-4 py-3 text-ink-secondary">
                               {m.projectName} · {m.siteName}
                             </td>
-                            <td
-                              suppressHydrationWarning
-                              className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted"
-                            >
-                              {new Date(m.dueAt).toLocaleDateString()}
+                            <td className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted">
+                              <LocalDateTime iso={m.dueAt} variant="date" />
                             </td>
                             <td className="px-4 py-3">
                               {m.status === "approved" ? (
@@ -542,10 +537,11 @@ export function ClientDashboardClient({
                             {act.projectName} · {act.siteName}
                           </p>
                           <p className="telemetry mt-0.5 text-xs text-verified">
-                            Approved{" "}
-                            <span suppressHydrationWarning>
-                              {new Date(act.approvedAt).toLocaleString()}
-                            </span>
+                            <LocalDateTime
+                              iso={act.approvedAt}
+                              variant="dateTime"
+                              prefix="Approved "
+                            />
                           </p>
                         </Link>
                       </li>

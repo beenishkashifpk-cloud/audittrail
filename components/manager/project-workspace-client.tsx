@@ -21,6 +21,7 @@ import {
   Button,
   EmptyState,
   Input,
+  LocalDateTime,
   MilestoneStatusPill,
   Modal,
   Select,
@@ -1134,15 +1135,12 @@ export function ProjectWorkspaceClient({
                               {formatDeadlineStatusLabel(deadlineStatus)}
                             </Badge>
                           )}
-                          <span className="telemetry text-xs text-ink-secondary">
-                            Due{" "}
-                            <span suppressHydrationWarning>
-                              {new Date(m.due_at).toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "2-digit",
-                              })}
-                            </span>
-                          </span>
+                          <LocalDateTime
+                            iso={m.due_at}
+                            variant="shortDate"
+                            prefix="Due "
+                            className="telemetry text-xs text-ink-secondary"
+                          />
                         </div>
                       </div>
 

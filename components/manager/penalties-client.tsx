@@ -20,6 +20,7 @@ import {
   Button,
   EmptyState,
   Input,
+  LocalDateTime,
   MetricCard,
   MilestoneStatusPill,
   Modal,
@@ -614,9 +615,12 @@ export function PenaltiesClient({
                           {item.projectName} · {item.siteName} (
                           <span className="telemetry">{item.siteTimezone}</span>)
                           · Due{" "}
-                          <span suppressHydrationWarning className="telemetry">
-                            {new Date(item.milestoneDueAt).toLocaleString()}
-                          </span>
+                          <LocalDateTime
+                            iso={item.milestoneDueAt}
+                            variant="dateTime"
+                            timeZone={item.siteTimezone}
+                            className="telemetry"
+                          />
                         </p>
                       </div>
 
@@ -859,11 +863,8 @@ export function PenaltiesClient({
                             )}
                           </Badge>
                         </td>
-                        <td
-                          suppressHydrationWarning
-                          className="telemetry px-4 py-3 text-ink-muted"
-                        >
-                          {new Date(w.fetched_at).toLocaleString()}
+                        <td className="telemetry px-4 py-3 text-ink-muted">
+                          <LocalDateTime iso={w.fetched_at} variant="dateTime" />
                         </td>
                       </tr>
                     ))}
@@ -930,12 +931,11 @@ export function PenaltiesClient({
                       </p>
                     )}
                   </div>
-                  <span
-                    suppressHydrationWarning
+                  <LocalDateTime
+                    iso={h.createdAt}
+                    variant="dateTime"
                     className="telemetry text-ink-muted"
-                  >
-                    {new Date(h.createdAt).toLocaleString()}
-                  </span>
+                  />
                 </div>
               ))}
             </div>
@@ -978,9 +978,11 @@ export function PenaltiesClient({
                         <p className="font-semibold text-ink">{n.subject}</p>
                         <p className="text-xs text-ink-muted">
                           {formatNotificationEventLabel(n.event_type)} ·{" "}
-                          <span suppressHydrationWarning className="telemetry">
-                            {new Date(n.created_at).toLocaleString()}
-                          </span>
+                          <LocalDateTime
+                            iso={n.created_at}
+                            variant="dateTime"
+                            className="telemetry"
+                          />
                         </p>
                       </td>
                       <td className="telemetry px-4 py-3 text-ink-secondary">

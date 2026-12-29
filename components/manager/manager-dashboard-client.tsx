@@ -15,7 +15,7 @@ import {
   SearchCheck,
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
-import { Alert, Button, EmptyState } from "@/components/ui";
+import { Alert, Button, EmptyState, LocalDateTime } from "@/components/ui";
 import { CreateProjectModal } from "./create-project-modal";
 import {
   classifyMilestoneDeadline,
@@ -478,16 +478,12 @@ export function ManagerDashboardClient({
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                        <span
-                          suppressHydrationWarning
+                        <LocalDateTime
+                          iso={milestone.dueAt}
+                          variant="shortDate"
+                          prefix="Due "
                           className="telemetry text-xs text-[#334E68]"
-                        >
-                          Due{" "}
-                          {new Date(milestone.dueAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "2-digit",
-                          })}
-                        </span>
+                        />
                         {deadlineStatus && (
                           <span
                             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${deadlineBadgeClasses[deadlineStatus]}`}
@@ -549,12 +545,11 @@ export function ManagerDashboardClient({
                       })}
                     </p>
                   </div>
-                  <span
-                    suppressHydrationWarning
+                  <LocalDateTime
+                    iso={act.createdAt}
+                    variant="dateTime"
                     className="telemetry shrink-0 pl-4.5 text-xs text-[#52677D] sm:pl-0"
-                  >
-                    {new Date(act.createdAt).toLocaleString()}
-                  </span>
+                  />
                 </li>
               ))}
             </ul>

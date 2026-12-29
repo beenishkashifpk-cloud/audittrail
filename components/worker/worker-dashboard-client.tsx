@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LocalDateTime,
   MilestoneStatusPill,
   SubmissionReviewStatusPill,
   SystemVerificationPill,
@@ -277,13 +278,11 @@ export function WorkerDashboardClient({
                         {overdue && <Badge tone="danger">Past Due</Badge>}
                         <span className="telemetry inline-flex items-center gap-1 text-xs font-medium text-warning">
                           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          Due{" "}
-                          <span suppressHydrationWarning>
-                            {new Date(m.due_at).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "2-digit",
-                            })}
-                          </span>
+                          <LocalDateTime
+                            iso={m.due_at}
+                            variant="shortDate"
+                            prefix="Due "
+                          />
                         </span>
                       </div>
                     </div>
@@ -360,15 +359,11 @@ export function WorkerDashboardClient({
                           : ""}
                       </p>
                     </div>
-                    <span
-                      suppressHydrationWarning
+                    <LocalDateTime
+                      iso={item.receivedAt}
+                      variant="shortDate"
                       className="telemetry shrink-0 text-xs text-ink-muted"
-                    >
-                      {new Date(item.receivedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "2-digit",
-                      })}
-                    </span>
+                    />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <SystemVerificationPill status={item.systemVerificationStatus} />

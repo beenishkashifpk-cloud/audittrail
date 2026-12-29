@@ -11,6 +11,7 @@ import {
   Button,
   EmptyState,
   Input,
+  LocalDateTime,
   Modal,
   Select,
   Textarea,
@@ -396,16 +397,13 @@ export function ProjectsListClient({
                           : ""}
                       </span>
                       {p.nextDueAt && (
-                        <span
-                          suppressHydrationWarning
-                          className="inline-flex items-center gap-1 telemetry text-ink-secondary"
-                        >
+                        <span className="inline-flex items-center gap-1 telemetry text-ink-secondary">
                           <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                          Next{" "}
-                          {new Date(p.nextDueAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "2-digit",
-                          })}
+                          <LocalDateTime
+                            iso={p.nextDueAt}
+                            variant="shortDate"
+                            prefix="Next "
+                          />
                         </span>
                       )}
                     </div>
