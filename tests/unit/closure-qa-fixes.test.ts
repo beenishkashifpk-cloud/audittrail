@@ -122,5 +122,12 @@ describe("Closure QA runtime & performance fixes", () => {
         '"get_client_approved_evidence_records"'
       );
     });
+
+    it("avoids createPortal actionSlot hydration mismatches in ManagerShell", () => {
+      const shell = readRepoFile("components/layout/manager-shell.tsx");
+      expect(shell).not.toContain("createPortal");
+      expect(shell).not.toContain("actionSlotRef");
+      expect(shell).toContain("setHeaderAction");
+    });
   });
 });

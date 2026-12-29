@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -42,7 +41,7 @@ interface ManagerShellMeta {
 interface ManagerLayoutContextValue {
   syncMeta: (next: ManagerShellMeta) => void;
   setOnSignOut: (handler: (() => void) | undefined) => void;
-  actionSlot: HTMLDivElement | null;
+  setHeaderAction: (node: React.ReactNode) => void;
 }
 
 const ManagerLayoutContext =
@@ -85,7 +84,6 @@ function getDefaultTitleForPath(pathname: string): string {
 
 interface ManagerShellFrameProps extends ManagerShellMeta {
   headerAction?: React.ReactNode;
-  actionSlotRef?: (node: HTMLDivElement | null) => void;
   showNotifications?: boolean;
   onSignOut?: () => void | Promise<void>;
   children: React.ReactNode;
@@ -212,7 +210,6 @@ function ManagerShellFrame({
   authorizedRoles,
   pendingReviewCount,
   headerAction,
-  actionSlotRef,
   showNotifications = true,
   onSignOut,
   children,
@@ -378,14 +375,11 @@ function ManagerShellFrame({
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-            {actionSlotRef ? (
-              <div
-                ref={actionSlotRef}
-                className="flex min-h-[40px] items-center gap-2"
-              />
-            ) : (
-              headerAction
-            )}
+            {headerAction ? (
+              <div className="flex min-h-[40px] items-center gap-2">
+                {headerAction}
+              </div>
+            ) : null}
             {showNotifications && <NotificationBell tone="light" />}
 
             <div ref={accountRef} className="relative">
@@ -472,7 +466,8 @@ export function ManagerLayoutProvider({
     authorizedRoles: ["Manager"],
     pendingReviewCount: 0,
   });
-  const [actionSlot, setActionSlot] = React.useState<HTMLDivElement | null>(null);
+  const [headerAction, setHeaderActionState] =
+    React.useState<React.ReactNode>(null);
   const onSignOutRef = React.useRef<(() => void) | undefined>(undefined);
 
   const syncMeta = React.useCallback((next: ManagerShellMeta) => {
@@ -492,6 +487,10 @@ export function ManagerLayoutProvider({
 
   const setOnSignOut = React.useCallback((handler: (() => void) | undefined) => {
     onSignOutRef.current = handler;
+  }, []);
+
+  const setHeaderAction = React.useCallback((node: React.ReactNode) => {
+    setHeaderActionState(node);
   }, []);
 
   const handleLayoutSignOut = React.useCallback(async () => {
@@ -514,8 +513,8 @@ export function ManagerLayoutProvider({
   }, []);
 
   const contextValue = React.useMemo<ManagerLayoutContextValue>(
-    () => ({ syncMeta, setOnSignOut, actionSlot }),
-    [syncMeta, setOnSignOut, actionSlot]
+    () => ({ syncMeta, setOnSignOut, setHeaderAction }),
+    [syncMeta, setOnSignOut, setHeaderAction]
   );
 
   return (
@@ -529,7 +528,7 @@ export function ManagerLayoutProvider({
         userEmail={meta.userEmail}
         authorizedRoles={meta.authorizedRoles}
         pendingReviewCount={meta.pendingReviewCount}
-        actionSlotRef={setActionSlot}
+        headerAction={headerAction}
         showNotifications={Boolean(meta.userEmail)}
         onSignOut={handleLayoutSignOut}
       >
@@ -541,8 +540,9 @@ export function ManagerLayoutProvider({
 
 /**
  * Manager workspace shell.
- * Inside `app/manager/layout.tsx`, syncs page metadata and portals `headerAction`
- * into the persistent shell without unmounting the sidebar or NotificationBell.
+ * Inside `app/manager/layout.tsx`, syncs page metadata and `headerAction` into
+ * the persistent shell after hydration (avoiding portal SSR mismatches)
+ * without unmounting the sidebar or NotificationBell.
  * Outside it (e.g. `/settings` for Managers), renders the standalone frame directly.
  */
 export function ManagerShell({
@@ -571,6 +571,18 @@ export function ManagerShell({
 
   React.useEffect(() => {
     if (!layout) return;
+    layout.setHeaderAction(headerAction ?? null);
+  }, [layout, headerAction]);
+
+  React.useEffect(() => {
+    if (!layout) return;
+    return () => {
+      layout.setHeaderAction(null);
+    };
+  }, [layout]);
+
+  React.useEffect(() => {
+    if (!layout) return;
     layout.setOnSignOut(onSignOut);
     return () => {
       layout.setOnSignOut(undefined);
@@ -578,14 +590,7 @@ export function ManagerShell({
   }, [layout, onSignOut]);
 
   if (layout) {
-    return (
-      <>
-        {layout.actionSlot && headerAction
-          ? createPortal(headerAction, layout.actionSlot)
-          : null}
-        {children}
-      </>
-    );
+    return <>{children}</>;
   }
 
   return (
