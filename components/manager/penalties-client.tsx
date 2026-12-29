@@ -664,12 +664,13 @@ export function PenaltiesClient({
         <Button
           size="sm"
           variant="secondary"
+          aria-label="Refresh Data"
           loading={refreshing}
           onClick={() => void refreshOverview(effectiveProjectId || undefined)}
-          className="min-h-[40px]"
+          className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          <span>Refresh Data</span>
+          <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Refresh Data</span>
         </Button>
       }
     >
@@ -753,9 +754,9 @@ export function PenaltiesClient({
 
         {/* Project Selector & Primary Action */}
         <section className="space-y-4 rounded-xl border border-[#D9E2EC] bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-              <div className="min-w-[240px] flex-1 sm:max-w-sm">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+              <div className="min-w-[240px] flex-1 sm:min-w-[290px] sm:max-w-md">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor="penalty-project-select"
@@ -792,13 +793,14 @@ export function PenaltiesClient({
                 </select>
               </div>
 
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 sm:pt-[26px]">
                 <Button
                   size="md"
+                  variant="accent"
                   loading={evaluating}
                   disabled={!effectiveProjectId || refreshing}
                   onClick={() => void handleEvaluateProject()}
-                  className="min-h-[40px] bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                  className="min-h-[40px] self-start whitespace-nowrap"
                 >
                   <CloudRain className="h-4 w-4" aria-hidden="true" />
                   <span>Check Weather</span>
@@ -813,7 +815,7 @@ export function PenaltiesClient({
             {effectiveProjectId && (
               <Link
                 href={`/manager/projects/${effectiveProjectId}#settings`}
-                className="inline-flex min-h-[40px] items-center gap-1.5 self-start rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-white lg:self-end"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-3.5 text-xs font-semibold text-[#102A43] whitespace-nowrap transition-colors hover:bg-white md:mt-[26px]"
               >
                 <span>Project Settings</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1116,14 +1118,14 @@ export function PenaltiesClient({
                           </div>
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="accent"
                             loading={weatherCheckingId === item.milestoneId}
                             disabled={Boolean(
                               weatherCheckingId &&
                                 weatherCheckingId !== item.milestoneId
                             )}
                             onClick={() => void handleCheckSiteWeather(item)}
-                            className="h-10 min-h-[40px] border-[#D9E2EC] bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                            className="h-10 min-h-[40px] whitespace-nowrap"
                           >
                             <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Check Weather</span>
@@ -1492,7 +1494,7 @@ export function PenaltiesClient({
                               {w.timezone}
                             </p>
                           </td>
-                          <td className="telemetry px-4 py-3 font-semibold text-[#102A43]">
+                          <td className="telemetry px-4 py-3 font-semibold whitespace-nowrap text-[#102A43]">
                             {w.local_date}
                           </td>
                           <td className="px-4 py-3 text-[#102A43]">
@@ -1524,7 +1526,7 @@ export function PenaltiesClient({
                               {statusMeta.label}
                             </StatusPill>
                           </td>
-                          <td className="telemetry px-4 py-3 text-[#52677D]">
+                          <td className="telemetry px-4 py-3 whitespace-nowrap text-[#52677D]">
                             <LocalDateTime iso={w.fetched_at} variant="dateTime" />
                           </td>
                         </tr>

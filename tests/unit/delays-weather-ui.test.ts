@@ -111,6 +111,9 @@ describe("Delays & Weather customer-friendly UI, project isolation, and label re
     expect(client).toContain(
       "Weather data is a model estimate for the site area and supporting evidence, not an exact on-site measurement."
     );
+    expect(client).not.toMatch(
+      /variant="secondary"[\s\S]{0,300}bg-\[#102A43\]/
+    );
   });
 
   it("labels informational weather decisions distinctly from genuine financial adjustments", () => {
