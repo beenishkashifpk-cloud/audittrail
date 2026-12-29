@@ -36,6 +36,7 @@ import {
 } from "@/lib/domain/manager-labels";
 import type {
   ManagerPenaltiesOverview,
+  MilestoneWeatherCheckResponse,
   PenaltyOverviewItem,
 } from "@/lib/server/penalties";
 import { cn } from "@/lib/utils/cn";
@@ -84,14 +85,35 @@ function getDeliveryBadge(status: string) {
 
 function formatWeatherSourceStatus(dataSource: string, fetchStatus: string) {
   if (fetchStatus === "pending_archive") {
-    return "Waiting for Confirmed Data";
+    return "Waiting for historical archive";
   }
   if (fetchStatus !== "success") {
-    return "Weather Unavailable";
+    return "Weather data unavailable";
   }
   return dataSource === "era5_archive"
-    ? "Confirmed weather archive"
-    : "Recent forecast (temporary)";
+    ? "Historical reanalysis (ERA5)"
+    : "Forecast model (recent days)";
+}
+
+function getWeatherDateInputValue(dueAtIso: string, timeZone: string): string {
+  try {
+    const dt = new Date(dueAtIso);
+    if (Number.isNaN(dt.getTime())) return new Date().toISOString().slice(0, 10);
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(dt);
+  } catch {
+    return dueAtIso.slice(0, 10);
+  }
+}
+
+function formatDistanceSummary(meters: number | null): string {
+  if (meters === null || !Number.isFinite(meters)) return "GPS unavailable";
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.round(meters)} m`;
 }
 
 function formatHistoryEventLabel(eventType: string) {
@@ -129,12 +151,36 @@ export function PenaltiesClient({
   const [retryingNotifId, setRetryingNotifId] = React.useState<string | null>(
     null
   );
+  const [weatherDates, setWeatherDates] = React.useState<Record<string, string>>(
+    () => {
+      const init: Record<string, string> = {};
+      for (const item of initialOverview.items) {
+        init[item.milestoneId] = getWeatherDateInputValue(
+          item.milestoneDueAt,
+          item.siteTimezone
+        );
+      }
+      return init;
+    }
+  );
+  const [weatherCheckingId, setWeatherCheckingId] = React.useState<string | null>(
+    null
+  );
+  const [weatherResults, setWeatherResults] = React.useState<
+    Record<string, MilestoneWeatherCheckResponse>
+  >({});
+  const [weatherErrors, setWeatherErrors] = React.useState<Record<string, string>>(
+    {}
+  );
 
-  // Adjustment modal state
+  // Adjustment / informational delay review decision modal state
   const [overrideTarget, setOverrideTarget] =
     React.useState<PenaltyOverviewItem | null>(null);
   const [overrideAmountInput, setOverrideAmountInput] = React.useState("");
   const [overrideReasonInput, setOverrideReasonInput] = React.useState("");
+  const [delayDecisionChoice, setDelayDecisionChoice] = React.useState<
+    "accept_weather_delay" | "deny_weather_delay"
+  >("accept_weather_delay");
   const [overrideSubmitting, setOverrideSubmitting] = React.useState(false);
   const [overrideError, setOverrideError] = React.useState<string | null>(null);
 
@@ -220,12 +266,18 @@ export function PenaltiesClient({
 
       const evaluated = json.data?.evaluatedCount ?? 0;
       const proj = overview.projects.find((p) => p.id === effectiveProjectId);
+      const hasWeatherRules =
+        Boolean(proj?.policy.rain_weather_variable) &&
+        proj?.policy.rain_threshold_mm !== null &&
+        proj?.policy.rain_threshold_mm !== undefined;
       setFeedback({
         tone: proj?.policy.penalty_enforcement_enabled ? "success" : "info",
         title: `Checked ${pluralize(evaluated, "Milestone")}`,
         message: proj?.policy.penalty_enforcement_enabled
           ? "Weather records were updated and daily delay details saved safely."
-          : "Saved for review only — late-fee rules are off, so weather records are not fetched and no amounts are charged.",
+          : hasWeatherRules
+          ? "Saved in informational mode — Open-Meteo rainfall was checked for overdue dates with zero financial deductions."
+          : "Saved in informational mode — configure rainfall measurement and threshold in Project Settings to evaluate rain days (no deductions applied).",
       });
       await refreshOverview(effectiveProjectId);
       router.refresh();
@@ -240,13 +292,62 @@ export function PenaltiesClient({
     }
   }
 
+  async function handleCheckSiteWeather(item: PenaltyOverviewItem) {
+    if (weatherCheckingId) return;
+    const selectedDate =
+      weatherDates[item.milestoneId] ??
+      getWeatherDateInputValue(item.milestoneDueAt, item.siteTimezone);
+    setWeatherCheckingId(item.milestoneId);
+    setWeatherErrors((prev) => {
+      const next = { ...prev };
+      delete next[item.milestoneId];
+      return next;
+    });
+    try {
+      const res = await fetch("/api/manager/penalties/weather-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: item.projectId,
+          milestoneId: item.milestoneId,
+          assessmentDate: selectedDate,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok || !json.data) {
+        setWeatherErrors((prev) => ({
+          ...prev,
+          [item.milestoneId]:
+            json?.message ?? "Weather data unavailable right now.",
+        }));
+        return;
+      }
+      const data = json.data as MilestoneWeatherCheckResponse;
+      setWeatherResults((prev) => ({ ...prev, [item.milestoneId]: data }));
+      if (data.weather.persistedToHistory) {
+        await refreshOverview(effectiveProjectId || undefined);
+      }
+    } catch {
+      setWeatherErrors((prev) => ({
+        ...prev,
+        [item.milestoneId]:
+          "Weather data unavailable — could not reach the weather lookup service.",
+      }));
+    } finally {
+      setWeatherCheckingId(null);
+    }
+  }
+
   function openOverrideModal(item: PenaltyOverviewItem) {
     if (!item.assessment) return;
     setOverrideTarget(item);
+    setDelayDecisionChoice("accept_weather_delay");
     setOverrideAmountInput(
-      String(
-        item.assessment.override_amount ?? item.assessment.computed_amount ?? 0
-      )
+      item.enforcementEnabled
+        ? String(
+            item.assessment.override_amount ?? item.assessment.computed_amount ?? 0
+          )
+        : "0"
     );
     setOverrideReasonInput(item.assessment.override_reason ?? "");
     setOverrideError(null);
@@ -256,25 +357,34 @@ export function PenaltiesClient({
     e.preventDefault();
     if (!overrideTarget?.assessment || overrideSubmitting) return;
 
-    const parsedAmount = Number(overrideAmountInput);
+    const isInformational = !overrideTarget.enforcementEnabled;
+    const parsedAmount = isInformational ? 0 : Number(overrideAmountInput);
     if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
       setOverrideError("Enter a valid amount of 0 or higher.");
       return;
     }
-    if (overrideReasonInput.trim().length < 5) {
+    const rawReason = overrideReasonInput.trim();
+    if (rawReason.length < 5) {
       setOverrideError(
-        "Enter a clear reason (at least 5 characters) explaining this adjustment."
+        "Enter a clear reason (at least 5 characters) explaining this decision."
       );
       return;
     }
+    const finalReason = isInformational
+      ? `${
+          delayDecisionChoice === "accept_weather_delay"
+            ? "Weather delay accepted (no deduction)"
+            : "Weather delay not accepted (informational review)"
+        }: ${rawReason.replace(/^Weather delay (?:accepted|not accepted)[^:]*:\s*/i, "")}`
+      : rawReason;
 
     setOverrideSubmitting(true);
     setOverrideError(null);
     try {
       const idemKey = getOverrideIdemKey(
         overrideTarget.assessment.id,
-        overrideAmountInput,
-        overrideReasonInput
+        String(parsedAmount),
+        finalReason
       );
       const res = await fetch(
         `/api/manager/penalties/${overrideTarget.assessment.id}/override`,
@@ -283,14 +393,14 @@ export function PenaltiesClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             overrideAmount: parsedAmount,
-            overrideReason: overrideReasonInput.trim(),
+            overrideReason: finalReason,
             idempotencyKey: idemKey,
           }),
         }
       );
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
-        setOverrideError(json?.message ?? "Adjustment could not be saved.");
+        setOverrideError(json?.message ?? "Decision could not be saved.");
         return;
       }
 
@@ -298,14 +408,18 @@ export function PenaltiesClient({
       setFeedback({
         tone: "success",
         title: json.replayed
-          ? "Adjustment Already Saved"
+          ? "Decision Already Saved"
+          : isInformational
+          ? "Delay Review Decision Saved"
           : "Amount Adjustment Saved",
-        message: `Updated ${overrideTarget.milestoneTitle} and saved your reason in permanent decision history.`,
+        message: isInformational
+          ? `Recorded your review decision for ${overrideTarget.milestoneTitle} in permanent history (no financial deduction executed).`
+          : `Updated ${overrideTarget.milestoneTitle} and saved your reason in permanent decision history.`,
       });
       await refreshOverview(selectedProjectId || undefined);
       router.refresh();
     } catch {
-      setOverrideError("Network error while saving adjustment. Please try again.");
+      setOverrideError("Network error while saving decision. Please try again.");
     } finally {
       setOverrideSubmitting(false);
     }
@@ -650,13 +764,237 @@ export function PenaltiesClient({
                         {a && (
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant={item.enforcementEnabled ? "secondary" : "primary"}
                             onClick={() => openOverrideModal(item)}
                           >
-                            Adjust Amount
+                            {item.enforcementEnabled
+                              ? "Adjust Amount"
+                              : a.status === "overridden"
+                              ? "Update Delay Decision"
+                              : "Record Delay Decision"}
                           </Button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Context Summary: Worker, Policy Rules & Separate Evidence Review Link */}
+                    <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-canvas/70 p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <p className="text-ink-muted">Assigned Worker</p>
+                        <p className="mt-0.5 font-semibold text-ink">
+                          {item.assignedWorkers.length > 0
+                            ? item.assignedWorkers.map((w) => w.fullName).join(", ")
+                            : "Unassigned"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-ink-muted">Rain Threshold Rule</p>
+                        <p className="telemetry mt-0.5 font-semibold text-ink">
+                          {item.rainThresholdMm !== null && item.rainWeatherVariable
+                            ? `${item.rainThresholdMm} mm/day (${formatWeatherVariableLabel(item.rainWeatherVariable)})`
+                            : "Not configured"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-ink-muted">Grace Period &amp; Site Coords</p>
+                        <p className="telemetry mt-0.5 font-semibold text-ink">
+                          {item.gracePeriodHours !== null
+                            ? `${item.gracePeriodHours}h grace`
+                            : "No grace rule"}
+                          {item.siteLatitude !== null && item.siteLongitude !== null
+                            ? ` · ${item.siteLatitude.toFixed(4)}, ${item.siteLongitude.toFixed(4)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-ink-muted">Photo Evidence (Separate Review)</p>
+                        {item.latestSubmission ? (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <Link
+                              href={`/manager/reviews/${item.latestSubmission.id}`}
+                              className="font-semibold text-accent hover:underline"
+                            >
+                              Attempt #{item.latestSubmission.attemptNumber} (
+                              {formatAssessmentStatusLabel(
+                                item.latestSubmission.reviewStatus === "pending_review"
+                                  ? "Needs Review"
+                                  : item.latestSubmission.reviewStatus
+                              )}
+                              )
+                            </Link>
+                            <span className="telemetry text-ink-muted">
+                              · {item.latestSubmission.locationStatus.replaceAll("_", " ")} (
+                              {formatDistanceSummary(
+                                item.latestSubmission.distanceFromSiteMeters
+                              )}
+                              )
+                            </span>
+                          </div>
+                        ) : (
+                          <p className="mt-0.5 text-ink-secondary">No photo submitted yet</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Per-Milestone Real Open-Meteo Weather Check */}
+                    <div className="space-y-3 rounded-lg border border-border bg-white p-3.5 text-xs">
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="space-y-1">
+                          <p className="font-semibold text-ink">
+                            Open-Meteo Site Weather Check
+                          </p>
+                          <p className="text-ink-secondary">
+                            Select a date to check historical reanalysis (past dates) or
+                            forecast model estimates (recent/upcoming dates). Photo review
+                            and weather delay decisions are separate decisions.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div>
+                            <label
+                              htmlFor={`weather-date-${item.milestoneId}`}
+                              className="mb-1 block font-medium text-ink-secondary"
+                            >
+                              Assessment date
+                            </label>
+                            <input
+                              id={`weather-date-${item.milestoneId}`}
+                              type="date"
+                              value={
+                                weatherDates[item.milestoneId] ??
+                                getWeatherDateInputValue(
+                                  item.milestoneDueAt,
+                                  item.siteTimezone
+                                )
+                              }
+                              onChange={(e) =>
+                                setWeatherDates((prev) => ({
+                                  ...prev,
+                                  [item.milestoneId]: e.target.value,
+                                }))
+                              }
+                              className="telemetry h-9 rounded-lg border border-slate-200 bg-canvas px-2.5 text-xs text-ink focus:border-accent focus:outline-none"
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={weatherCheckingId === item.milestoneId}
+                            disabled={Boolean(weatherCheckingId && weatherCheckingId !== item.milestoneId)}
+                            onClick={() => void handleCheckSiteWeather(item)}
+                            className="h-9"
+                          >
+                            <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
+                            Check Date Weather
+                          </Button>
+                        </div>
+                      </div>
+
+                      {weatherErrors[item.milestoneId] && (
+                        <Alert tone="danger" title="Weather data unavailable">
+                          {weatherErrors[item.milestoneId]} API errors are never treated as
+                          zero rainfall or confirmation that no weather delay occurred.
+                        </Alert>
+                      )}
+
+                      {weatherResults[item.milestoneId] && (() => {
+                        const wr = weatherResults[item.milestoneId];
+                        const w = wr.weather;
+                        const stateBadge =
+                          wr.comparisonState === "threshold_exceeded"
+                            ? { tone: "warning" as const, label: "Threshold exceeded" }
+                            : wr.comparisonState === "below_threshold"
+                            ? { tone: "verified" as const, label: "Below threshold" }
+                            : wr.comparisonState === "unconfigured"
+                            ? { tone: "neutral" as const, label: "Threshold not configured" }
+                            : { tone: "danger" as const, label: "Weather data unavailable" };
+
+                        return (
+                          <div className="space-y-2.5 rounded-lg border border-slate-200 bg-canvas p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge tone={stateBadge.tone}>{stateBadge.label}</Badge>
+                                <Badge tone="neutral">Awaiting Manager review</Badge>
+                                {w.endpointKind === "historical_archive" && (
+                                  <Badge tone="verified">Historical reanalysis</Badge>
+                                )}
+                                {w.endpointKind === "recent_forecast" && (
+                                  <Badge tone="info">Recent forecast (provisional)</Badge>
+                                )}
+                                {w.endpointKind === "upcoming_forecast" && (
+                                  <Badge tone="info">Forecast estimate</Badge>
+                                )}
+                              </div>
+                              <span className="telemetry text-ink-muted">
+                                Retrieved <LocalDateTime iso={w.retrievedAt} variant="dateTime" />
+                              </span>
+                            </div>
+
+                            {w.fetchStatus === "success" && w.rainfallMm !== null ? (
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <div className="rounded border border-slate-200 bg-white px-3 py-2">
+                                  <p className="text-ink-muted">Daily rainfall ({w.localDate})</p>
+                                  <p className="telemetry mt-0.5 text-sm font-bold text-ink">
+                                    Daily rainfall: {w.rainfallMm} mm
+                                  </p>
+                                </div>
+                                <div className="rounded border border-slate-200 bg-white px-3 py-2">
+                                  <p className="text-ink-muted">Project threshold</p>
+                                  <p className="telemetry mt-0.5 text-sm font-bold text-ink">
+                                    {wr.configuredThresholdMm !== null
+                                      ? `Project threshold: ${wr.configuredThresholdMm} mm`
+                                      : "Not configured"}
+                                  </p>
+                                </div>
+                                <div className="rounded border border-slate-200 bg-white px-3 py-2">
+                                  <p className="text-ink-muted">Precipitation hours</p>
+                                  <p className="telemetry mt-0.5 text-sm font-bold text-ink">
+                                    {w.precipitationHours !== null
+                                      ? `${w.precipitationHours} hours`
+                                      : "Not reported"}
+                                  </p>
+                                </div>
+                              </div>
+                            ) : (
+                              <Alert tone="danger" title="Weather data unavailable">
+                                {w.errorMessage ??
+                                  "Open-Meteo did not return a valid precipitation value for this date."}{" "}
+                                Unavailable data is never treated as zero rainfall.
+                              </Alert>
+                            )}
+
+                            <p className="text-ink-secondary">
+                              <strong>{w.siteName}</strong> (
+                              <span className="telemetry">
+                                {w.latitude !== null && w.longitude !== null
+                                  ? `${w.latitude.toFixed(4)}, ${w.longitude.toFixed(4)}`
+                                  : "coordinates unavailable"}
+                              </span>
+                              ) · Source: <strong>{w.datasetLabel}</strong> (
+                              <span className="telemetry">{w.apiHost}</span>
+                              {w.gridLatitude !== null && w.gridLongitude !== null
+                                ? `, grid ${w.gridLatitude.toFixed(4)}, ${w.gridLongitude.toFixed(4)}`
+                                : ""}
+                              {w.elevation !== null ? `, elev. ${w.elevation} m` : ""}
+                              ) · Variable:{" "}
+                              <span className="telemetry">
+                                {formatWeatherVariableLabel(w.weatherVariable)}
+                              </span>
+                              {!w.persistedToHistory
+                                ? " · Live forecast preview (not saved as historical reanalysis)."
+                                : " · Saved to Weather History."}
+                            </p>
+                            <p className="text-ink-muted italic">{w.disclaimer}</p>
+                            {wr.comparisonState === "threshold_exceeded" && (
+                              <p className="font-medium text-ink">
+                                System recommendation: Review whether weather impacted work on{" "}
+                                <span className="telemetry">{w.localDate}</span>. Threshold exceedance
+                                does not automatically approve a delay or change Worker photo review status.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {a && (
@@ -693,8 +1031,15 @@ export function PenaltiesClient({
                     )}
 
                     {a?.status === "overridden" && a.override_reason && (
-                      <Alert tone="info" title="Amount Adjusted">
-                        Updated by <strong>{item.overriddenByName}</strong>:{" "}
+                      <Alert
+                        tone="info"
+                        title={
+                          item.enforcementEnabled
+                            ? "Amount Adjusted"
+                            : "Delay Review Decision Recorded (No Deduction)"
+                        }
+                      >
+                        Recorded by <strong>{item.overriddenByName}</strong>:{" "}
                         {a.override_reason}
                       </Alert>
                     )}
@@ -842,8 +1187,13 @@ export function PenaltiesClient({
                           <strong className="telemetry">
                             {w.rainfall_mm !== null
                               ? `${w.rainfall_mm} mm`
-                              : "Waiting for confirmation"}
+                              : "Weather data unavailable"}
                           </strong>
+                          {typeof w.raw_metadata?.precipitationHours === "number" && (
+                            <span className="telemetry ml-1.5 text-ink-muted">
+                              ({w.raw_metadata.precipitationHours} h)
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <Badge
@@ -1029,11 +1379,15 @@ export function PenaltiesClient({
           ))}
       </div>
 
-      {/* Adjustment Modal */}
+      {/* Adjustment / Informational Delay Review Decision Modal */}
       <Modal
         open={Boolean(overrideTarget)}
         onClose={() => !overrideSubmitting && setOverrideTarget(null)}
-        title="Adjust Delay Amount"
+        title={
+          overrideTarget?.enforcementEnabled
+            ? "Adjust Delay Amount"
+            : "Record Delay Review Decision"
+        }
         description={
           overrideTarget
             ? `${overrideTarget.milestoneTitle} (${overrideTarget.projectName})`
@@ -1053,7 +1407,9 @@ export function PenaltiesClient({
               form="penalty-override-form"
               loading={overrideSubmitting}
             >
-              Save Adjustment
+              {overrideTarget?.enforcementEnabled
+                ? "Save Adjustment"
+                : "Save Decision"}
             </Button>
           </>
         }
@@ -1069,26 +1425,61 @@ export function PenaltiesClient({
               aria-hidden="true"
             />
             <span>
-              Adjusting an amount requires a clear reason and is saved
-              permanently in decision history.
+              {overrideTarget?.enforcementEnabled
+                ? "Adjusting an amount requires a clear reason and is saved permanently in decision history."
+                : "Informational mode — saves your review decision and reason in permanent decision history with 0 financial deduction. This does not approve or reject the Worker's photo submission."}
             </span>
           </div>
 
-          <Input
-            label={`Adjusted Amount (${
-              overrideTarget?.assessment?.currency_snapshot ?? "Currency"
-            })`}
-            type="number"
-            min={0}
-            step="0.01"
-            required
-            telemetry
-            value={overrideAmountInput}
-            onChange={(e) => setOverrideAmountInput(e.target.value)}
-          />
+          {overrideTarget?.enforcementEnabled ? (
+            <Input
+              label={`Adjusted Amount (${
+                overrideTarget?.assessment?.currency_snapshot ?? "Currency"
+              })`}
+              type="number"
+              min={0}
+              step="0.01"
+              required
+              telemetry
+              value={overrideAmountInput}
+              onChange={(e) => setOverrideAmountInput(e.target.value)}
+            />
+          ) : (
+            <fieldset className="space-y-2 text-xs">
+              <legend className="font-semibold text-ink">
+                Manager Weather Delay Decision
+              </legend>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-canvas px-3 py-2">
+                <input
+                  type="radio"
+                  name="delay-decision-choice"
+                  checked={delayDecisionChoice === "accept_weather_delay"}
+                  onChange={() => setDelayDecisionChoice("accept_weather_delay")}
+                />
+                <span className="font-medium text-ink">
+                  Accept weather delay (informational — no deduction)
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-canvas px-3 py-2">
+                <input
+                  type="radio"
+                  name="delay-decision-choice"
+                  checked={delayDecisionChoice === "deny_weather_delay"}
+                  onChange={() => setDelayDecisionChoice("deny_weather_delay")}
+                />
+                <span className="font-medium text-ink">
+                  Do not accept weather delay (note only — no deduction)
+                </span>
+              </label>
+            </fieldset>
+          )}
 
           <Textarea
-            label="Reason for Adjustment"
+            label={
+              overrideTarget?.enforcementEnabled
+                ? "Reason for Adjustment"
+                : "Reason for Decision"
+            }
             required
             rows={3}
             value={overrideReasonInput}
@@ -1097,7 +1488,7 @@ export function PenaltiesClient({
               if (overrideError) setOverrideError(null);
             }}
             error={overrideError ?? undefined}
-            placeholder="e.g., Heavy local rain confirmed in site log, or waiver approved by client..."
+            placeholder="e.g., Reviewed Open-Meteo rainfall estimate against site log..."
           />
         </form>
       </Modal>

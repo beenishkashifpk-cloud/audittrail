@@ -99,9 +99,14 @@ export function formatWeatherSourceLabel(
 ): string {
   switch (dataSource) {
     case "era5_archive":
-      return "Confirmed weather archive";
+      return "Historical reanalysis (ERA5)";
+    case "forecast_past_days":
     case "forecast":
-      return "Recent forecast";
+      return "Forecast model (recent days)";
+    case "upcoming_forecast":
+      return "Forecast model (upcoming)";
+    case "unavailable":
+      return "Weather data unavailable";
     case null:
     case undefined:
     case "":

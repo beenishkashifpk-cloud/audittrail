@@ -45,6 +45,8 @@ export interface WeatherDayInput {
   weatherVariable: "precipitation_sum" | "rain_sum" | null;
   dataSource: WeatherDataSource | null;
   fetchStatus: WeatherFetchStatus | null;
+  precipitationHours?: number | null;
+  retrievedAt?: string | null;
 }
 
 export interface PenaltyCalculationInput {
@@ -240,22 +242,116 @@ export function calculateMilestonePenalty(
     nowIso,
   });
 
-  if (!policy.penalty_enforcement_enabled || missingPolicyFields.length > 0) {
+  const enforcementActive =
+    Boolean(policy.penalty_enforcement_enabled) && missingPolicyFields.length === 0;
+  const hasWeatherRules =
+    Boolean(policy.rain_weather_variable) &&
+    policy.rain_threshold_mm !== null &&
+    policy.rain_threshold_mm !== undefined;
+
+  if (!enforcementActive) {
+    // Informational mode: NEVER compute financial deductions or mark days chargeable.
+    // Still evaluate configured rain thresholds against retrieved weather data when available.
+    const infoBreakdown: PenaltyDayBreakdown[] = [];
+    let infoRainExempt = 0;
+    let infoManualReview = 0;
+    const thresholdMm = hasWeatherRules ? Number(policy.rain_threshold_mm) : null;
+    const variable = policy.rain_weather_variable ?? null;
+    const allowProvisional =
+      policy.weather_archive_lag_policy === "provisional_forecast";
+
+    if (hasWeatherRules && thresholdMm !== null && variable) {
+      for (const localDate of windowInfo.candidateDates) {
+        const weather = weatherByDate.get(localDate);
+        if (
+          !weather ||
+          weather.fetchStatus !== "success" ||
+          weather.rainfallMm === null
+        ) {
+          infoManualReview += 1;
+          infoBreakdown.push({
+            localDate,
+            dayStatus: "manual_review",
+            rainfallMm: weather?.rainfallMm ?? null,
+            thresholdMm,
+            weatherVariable: weather?.weatherVariable ?? variable,
+            dataSource: weather?.dataSource ?? "unavailable",
+            fetchStatus: weather?.fetchStatus ?? "failed",
+            precipitationHours: weather?.precipitationHours ?? null,
+            dataKind: "unavailable",
+            retrievedAt: weather?.retrievedAt ?? null,
+            reason:
+              weather?.fetchStatus === "pending_archive"
+                ? "Inside ~6-day ERA5 archive delay; awaiting finalized historical reanalysis or Manager review."
+                : "Weather data unavailable; held for Manager review (never assumed dry).",
+          });
+          continue;
+        }
+
+        const isProvisional = weather.dataSource === "forecast_past_days";
+        const exceeded = weather.rainfallMm >= thresholdMm;
+        if (exceeded) {
+          if (!isProvisional || allowProvisional) {
+            infoRainExempt += 1;
+          } else {
+            infoManualReview += 1;
+          }
+          infoBreakdown.push({
+            localDate,
+            dayStatus: !isProvisional || allowProvisional ? "rain_exempt" : "manual_review",
+            rainfallMm: weather.rainfallMm,
+            thresholdMm,
+            weatherVariable: weather.weatherVariable ?? variable,
+            dataSource: weather.dataSource,
+            fetchStatus: weather.fetchStatus,
+            precipitationHours: weather.precipitationHours ?? null,
+            dataKind: isProvisional ? "recent_forecast" : "historical_reanalysis",
+            retrievedAt: weather.retrievedAt ?? null,
+            reason: isProvisional
+              ? `Weather threshold exceeded (${weather.rainfallMm} mm >= ${thresholdMm} mm via recent forecast model — awaiting ERA5 archive or Manager review).`
+              : `Weather threshold exceeded (${weather.rainfallMm} mm >= ${thresholdMm} mm via historical ERA5 reanalysis — possible rain-exempt day for Manager review).`,
+          });
+        } else {
+          infoBreakdown.push({
+            localDate,
+            dayStatus: isProvisional && !allowProvisional ? "manual_review" : "review_wait_excluded",
+            rainfallMm: weather.rainfallMm,
+            thresholdMm,
+            weatherVariable: weather.weatherVariable ?? variable,
+            dataSource: weather.dataSource,
+            fetchStatus: weather.fetchStatus,
+            precipitationHours: weather.precipitationHours ?? null,
+            dataKind: isProvisional ? "recent_forecast" : "historical_reanalysis",
+            retrievedAt: weather.retrievedAt ?? null,
+            reason: isProvisional
+              ? `Below threshold (${weather.rainfallMm} mm < ${thresholdMm} mm via recent forecast model — informational only, no deduction).`
+              : `Below threshold (${weather.rainfallMm} mm < ${thresholdMm} mm via historical ERA5 reanalysis — informational only, no deduction).`,
+          });
+        }
+      }
+    }
+
     return {
       enforcementEnabled: false,
       status: "disabled_unconfirmed",
       totalLateDays: windowInfo.candidateDates.length,
-      rainExemptDays: 0,
-      manualReviewDays: 0,
+      rainExemptDays: infoRainExempt,
+      manualReviewDays: infoManualReview,
       chargeableDays: 0,
       ratePerDaySnapshot: policy.penalty_rate_per_day,
       currencySnapshot: policy.penalty_currency,
       computedAmount: null,
       candidateDates: windowInfo.candidateDates,
-      breakdown: [],
+      breakdown: infoBreakdown,
       missingPolicyFields,
       explanation: !policy.penalty_enforcement_enabled
-        ? "Penalty enforcement is disabled for this project policy."
+        ? hasWeatherRules
+          ? infoRainExempt > 0
+            ? `Informational mode (late-fee rules off, no deduction). ${infoRainExempt} day(s) exceeded the ${thresholdMm} mm threshold — awaiting Manager review.`
+            : infoManualReview > 0
+            ? `Informational mode (late-fee rules off, no deduction). ${infoManualReview} day(s) need weather archive confirmation or Manager review.`
+            : "Informational mode (late-fee rules off, no deduction). Weather rules are active for review."
+          : "Penalty enforcement is disabled and rain threshold rules are not yet configured for this project policy."
         : `Missing confirmed penalty rules: ${missingPolicyFields.join(", ")}.`,
     };
   }
