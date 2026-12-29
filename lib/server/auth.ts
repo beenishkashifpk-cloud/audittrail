@@ -2,11 +2,14 @@ import "server-only";
 
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile, ProjectRole } from "@/lib/domain/types";
 
-const getRequestSupabaseClient = cache(async () => createServerSupabaseClient());
+export const getRequestSupabaseClient = cache(async () =>
+  createServerSupabaseClient()
+);
 
 export interface AuthenticatedContext {
   userId: string;
@@ -35,21 +38,28 @@ export const getAuthenticatedContext = cache(
       return null;
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, full_name, email, account_role, created_at, updated_at")
-      .eq("id", user.id)
-      .maybeSingle();
+    const [profileRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, account_role, created_at, updated_at")
+        .eq("id", user.id)
+        .maybeSingle(),
+      // Warm per-request memberships cache in parallel with profile fetch to remove a serial WAN round-trip.
+      getUserProjectMemberships(user.id),
+    ]);
 
     return {
       userId: user.id,
       email: user.email,
-      profile: (profile as Profile | null) ?? null,
+      profile: (profileRes.data as Profile | null) ?? null,
     };
   }
 );
 
 export async function requireAuthenticatedPage(): Promise<AuthenticatedContext> {
+  // Defer authenticated SSR rendering to real requests so Supabase SSR's internal
+  // session load never calls Date.now() during Next.js 16 Cache Components prerendering.
+  await connection();
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
     redirect("/login");

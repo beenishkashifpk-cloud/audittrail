@@ -137,35 +137,49 @@ export async function getClientPortalOverview(
   const supabase = await createServerSupabaseClient();
   const admin = createAdminSupabaseClient();
 
-  // Read authorized projects plus scoped DB RPCs (0013 blocks direct Client base-table reads
-  // on sites, milestones, and project_policies to prevent PostgREST exposure of sensitive fields).
-  const [projectsRes, siteRpcResults, milestoneRpcResults, policyRpcResults, penaltiesRes] =
-    await Promise.all([
-      supabase
-        .from("projects")
-        .select("id, name, code, description, status")
-        .in("id", clientOrManagerProjectIds)
-        .order("created_at", { ascending: false }),
-      Promise.all(
-        clientOrManagerProjectIds.map((pid) =>
-          supabase.rpc("get_project_sites", { p_project_id: pid })
-        )
-      ),
-      Promise.all(
-        clientOrManagerProjectIds.map((pid) =>
-          supabase.rpc("get_client_project_milestones", { p_project_id: pid })
-        )
-      ),
-      Promise.all(
-        clientOrManagerProjectIds.map((pid) =>
-          supabase.rpc("get_client_project_policies", { p_project_id: pid })
-        )
-      ),
-      supabase
-        .from("penalty_assessments")
-        .select("project_id, status")
-        .in("project_id", clientOrManagerProjectIds),
-    ]);
+  // Read authorized projects, scoped DB RPCs (0013 blocks direct Client base-table reads
+  // on sites, milestones, and project_policies), and approved-only evidence in ONE parallel wave.
+  const [
+    projectsRes,
+    siteRpcResults,
+    milestoneRpcResults,
+    policyRpcResults,
+    penaltiesRes,
+    evidenceRpcResults,
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, code, description, status")
+      .in("id", clientOrManagerProjectIds)
+      .order("created_at", { ascending: false }),
+    Promise.all(
+      clientOrManagerProjectIds.map((pid) =>
+        supabase.rpc("get_project_sites", { p_project_id: pid })
+      )
+    ),
+    Promise.all(
+      clientOrManagerProjectIds.map((pid) =>
+        supabase.rpc("get_client_project_milestones", { p_project_id: pid })
+      )
+    ),
+    Promise.all(
+      clientOrManagerProjectIds.map((pid) =>
+        supabase.rpc("get_client_project_policies", { p_project_id: pid })
+      )
+    ),
+    supabase
+      .from("penalty_assessments")
+      .select("project_id, status")
+      .in("project_id", clientOrManagerProjectIds),
+    Promise.all(
+      clientOrManagerProjectIds.map((pid) =>
+        admin.rpc("get_client_approved_evidence_records", {
+          p_project_id: pid,
+          p_actor_id: userId,
+        })
+      )
+    ),
+  ]);
 
   const loadError =
     projectsRes.error ??
@@ -212,16 +226,6 @@ export async function getClientPortalOverview(
       );
     }
   }
-
-  // Fetch approved-only evidence rows via service_role security-definer RPC scoped to authorized projects
-  const evidenceRpcResults = await Promise.all(
-    projectsList.map((p) =>
-      admin.rpc("get_client_approved_evidence_records", {
-        p_project_id: p.id,
-        p_actor_id: userId,
-      })
-    )
-  );
 
   const rawApprovedRows: ApprovedEvidenceRpcRow[] = [];
   for (const res of evidenceRpcResults) {

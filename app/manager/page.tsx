@@ -6,10 +6,10 @@ import { UnauthorizedState } from "@/components/ui";
 import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
 import type { DuplicateStatus, LocationStatus } from "@/lib/domain/types";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Manager Dashboard",
@@ -56,7 +56,7 @@ async function ManagerDashboardLoader() {
     .filter((m) => m.role === "manager")
     .map((m) => m.project_id);
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
 
   const [projectsRes, sitesRes, milestonesRes, submissionsRes, historyRes] =
     managerProjectIds.length > 0

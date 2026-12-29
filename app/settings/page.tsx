@@ -7,11 +7,11 @@ import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import type { ProjectRole } from "@/lib/domain/types";
 import { isSupabasePublicEnvConfigured } from "@/lib/env";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
 import { getManagerPendingReviewCount } from "@/lib/server/reviews";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Account & Settings",
@@ -37,7 +37,7 @@ async function SettingsLoader({
   const supabaseConfigured = isSupabasePublicEnvConfigured();
 
   const projectIds = memberships.map((m) => m.project_id);
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [{ data: projects, error: projectsError }, pendingReviewCount] =
     await Promise.all([
       projectIds.length > 0

@@ -4,10 +4,10 @@ import { ProjectsListClient } from "@/components/manager/projects-list-client";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Projects & Sites",
@@ -51,7 +51,7 @@ async function ProjectsListLoader() {
     .filter((m) => m.role === "manager")
     .map((m) => m.project_id);
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [projectsRes, sitesRes, milestonesRes] =
     managerProjectIds.length > 0
       ? await Promise.all([

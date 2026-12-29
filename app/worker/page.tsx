@@ -13,10 +13,10 @@ import type {
   SubmissionReviewStatus,
 } from "@/lib/domain/types";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "My Tasks — Worker",
@@ -70,7 +70,7 @@ async function WorkerDashboardLoader() {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [assignedRes, subsRes] = await Promise.all([
     supabase.rpc("get_worker_assigned_milestones"),
     supabase

@@ -4,10 +4,10 @@ import { EvidenceCaptureClient } from "@/components/worker/evidence-capture-clie
 import type { WorkerAssignedMilestone } from "@/components/worker/worker-dashboard-client";
 import { CardSkeleton, UnauthorizedState } from "@/components/ui";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Take Photo — Worker",
@@ -61,7 +61,7 @@ async function WorkerCaptureLoader({
   }
 
   const params = await searchParams;
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const { data, error } = await supabase.rpc("get_worker_assigned_milestones");
   if (error) {
     console.error("[worker-capture:LOAD_FAILED]", { hasError: true });

@@ -12,10 +12,10 @@ import type {
   Site,
 } from "@/lib/domain/types";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Project Workspace",
@@ -68,7 +68,7 @@ async function ProjectWorkspaceLoader({
     (r) => r[0].toUpperCase() + r.slice(1)
   );
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [projectRes, policyRes, sitesRes, milestonesRes, membersRes, assignmentsRes] =
     await Promise.all([
       supabase.from("projects").select("*").eq("id", projectId).single(),

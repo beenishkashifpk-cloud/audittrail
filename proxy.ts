@@ -48,8 +48,10 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Refresh session token if needed; auth enforcement happens per-route & in RLS.
-  await supabase.auth.getUser();
+  // Verify JWT locally via cached JWKS (ES256) and refresh only if expiring soon.
+  // Avoids a duplicate Auth WAN round-trip per navigation; getClaims() falls back to
+  // getUser() automatically for symmetric JWTs, and every page/API still runs getUser().
+  await supabase.auth.getClaims();
 
   return response;
 }

@@ -8,6 +8,7 @@ import {
   CardSkeleton,
   DuplicateStatusPill,
   EmptyState,
+  LocalDateTime,
   LocationStatusPill,
   SubmissionReviewStatusPill,
   SystemVerificationPill,
@@ -22,10 +23,10 @@ import type {
   SubmissionReviewStatus,
 } from "@/lib/domain/types";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "History — Worker",
@@ -79,7 +80,7 @@ async function WorkerSubmissionsLoader() {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [subsRes, assignedRes] = await Promise.all([
     supabase
       .from("submissions")
@@ -226,12 +227,11 @@ async function WorkerSubmissionsLoader() {
                         {meta?.site ?? "Site"} · Attempt #{s.attempt_number}
                       </p>
                     </div>
-                    <span
-                      suppressHydrationWarning
+                    <LocalDateTime
+                      iso={s.received_at}
+                      variant="dateTime"
                       className="telemetry shrink-0 text-xs text-ink-muted"
-                    >
-                      {new Date(s.received_at).toLocaleString()}
-                    </span>
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
