@@ -30,6 +30,11 @@ import {
   formatPenaltyRuleFieldLabel,
   getMissingPenaltyRuleFields,
 } from "@/lib/domain/state-machine";
+import {
+  classifyMilestoneDeadline,
+  formatDeadlineStatusLabel,
+  type DeadlineStatus,
+} from "@/lib/domain/manager-dashboard";
 import { APPROVED_CHUNK6_BASELINE_RULES } from "@/lib/domain/penalties";
 import {
   formatProjectRoleLabel,
@@ -87,6 +92,21 @@ const COMMON_TIMEZONES = [
   "America/Los_Angeles",
 ];
 
+type WorkspaceSectionId = "sites" | "milestones" | "workers" | "settings";
+
+const DEADLINE_BADGE_TONE: Record<DeadlineStatus, "danger" | "warning" | "neutral"> = {
+  overdue: "danger",
+  due_soon: "warning",
+  upcoming: "neutral",
+};
+
+const SIMILARITY_PRESETS = [
+  { label: "Off (Exact only)", value: "" },
+  { label: "Strict (≤ 4)", value: "4" },
+  { label: "Balanced (≤ 8)", value: "8" },
+  { label: "Broad (≤ 12)", value: "12" },
+] as const;
+
 export function ProjectWorkspaceClient({
   userName,
   userEmail,
@@ -106,6 +126,62 @@ export function ProjectWorkspaceClient({
     tone: "success" | "danger";
     message: string;
   } | null>(null);
+
+  // Active section highlight for sticky anchor navigation
+  const [activeSection, setActiveSection] =
+    React.useState<WorkspaceSectionId>("sites");
+  const [confirmEnforcementOpen, setConfirmEnforcementOpen] =
+    React.useState(false);
+
+  React.useEffect(() => {
+    const ids: WorkspaceSectionId[] = policy
+      ? ["sites", "milestones", "workers", "settings"]
+      : ["sites", "milestones", "workers"];
+
+    const syncHash = () => {
+      const hash = window.location.hash.replace("#", "") as WorkspaceSectionId;
+      if (ids.includes(hash)) {
+        setActiveSection(hash);
+      }
+    };
+    const timer = window.setTimeout(syncHash, 0);
+    window.addEventListener("hashchange", syncHash);
+
+    if (typeof IntersectionObserver === "undefined") {
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("hashchange", syncHash);
+      };
+    }
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (elements.length === 0) {
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("hashchange", syncHash);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const topId = visible[0]?.target.id as WorkspaceSectionId | undefined;
+        if (topId && ids.includes(topId)) {
+          setActiveSection(topId);
+        }
+      },
+      { rootMargin: "-110px 0px -55% 0px", threshold: 0.05 }
+    );
+    for (const el of elements) observer.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", syncHash);
+      observer.disconnect();
+    };
+  }, [policy]);
 
   // Client-only snapshot so overdue pills never cause hydration mismatches
   const nowMs = React.useSyncExternalStore(
@@ -780,34 +856,36 @@ export function ProjectWorkspaceClient({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <a
-                href="#sites"
-                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
-              >
-                Sites ({sites.length})
-              </a>
-              <a
-                href="#milestones"
-                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
-              >
-                Milestones ({milestones.length})
-              </a>
-              <a
-                href="#workers"
-                className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
-              >
-                Team ({members.length})
-              </a>
-              {policy && (
-                <a
-                  href="#settings"
-                  className="inline-flex min-h-[34px] items-center rounded-lg border border-border bg-canvas px-3 py-1.5 font-semibold text-[#102A43] transition-colors hover:bg-[#102A43] hover:text-white"
-                >
-                  Settings
-                </a>
-              )}
-            </div>
+            <nav
+              aria-label="Project workspace sections"
+              className="flex flex-wrap items-center gap-2 text-xs"
+            >
+              {(
+                [
+                  { id: "sites", label: `Sites (${sites.length})` },
+                  { id: "milestones", label: `Milestones (${milestones.length})` },
+                  { id: "workers", label: `Team (${members.length})` },
+                  ...(policy ? [{ id: "settings", label: "Settings" }] : []),
+                ] as ReadonlyArray<{ id: WorkspaceSectionId; label: string }>
+              ).map((sec) => {
+                const isCurrent = activeSection === sec.id;
+                return (
+                  <a
+                    key={sec.id}
+                    href={`#${sec.id}`}
+                    aria-current={isCurrent ? "location" : undefined}
+                    onClick={() => setActiveSection(sec.id)}
+                    className={`inline-flex min-h-[38px] items-center rounded-lg border px-3 py-1.5 font-semibold transition-colors ${
+                      isCurrent
+                        ? "border-[#102A43] bg-[#102A43] text-white"
+                        : "border-border bg-canvas text-[#102A43] hover:bg-[#102A43] hover:text-white"
+                    }`}
+                  >
+                    {sec.label}
+                  </a>
+                );
+              })}
+            </nav>
           </div>
         </section>
 
@@ -886,18 +964,24 @@ export function ProjectWorkspaceClient({
           </div>
 
           <div className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-headline text-lg font-semibold text-ink">
-                {editingSiteId ? "Edit Site" : "Add Site"}
-              </h2>
-              <button
-                type="button"
-                onClick={handleUseBrowserGps}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
-              >
-                <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                Use My Location
-              </button>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-headline text-lg font-semibold text-ink">
+                  {editingSiteId ? "Edit Site" : "Add Site"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleUseBrowserGps}
+                  className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                >
+                  <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                  Use My Location
+                </button>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Use My Location reads your device&apos;s current GPS coordinates
+                — it does not look up an address automatically.
+              </p>
             </div>
 
             <form onSubmit={handleSaveSite} className="space-y-3.5">
@@ -939,7 +1023,7 @@ export function ProjectWorkspaceClient({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Input
-                  label="Allowed Distance (m)"
+                  label="Photo Submission Distance (m)"
                   required
                   type="number"
                   min={1}
@@ -949,6 +1033,7 @@ export function ProjectWorkspaceClient({
                   value={siteRadius}
                   onChange={(e) => setSiteRadius(e.target.value)}
                   placeholder="e.g. 150"
+                  hint="How close workers must be to take a photo."
                 />
                 <Select
                   label="Time Zone"
@@ -1021,10 +1106,10 @@ export function ProjectWorkspaceClient({
                   const unassignedWorkers = workers.filter(
                     (w) => !assignedIds.includes(w.userId)
                   );
-                  const isPastDue =
-                    nowMs !== null &&
-                    m.status !== "approved" &&
-                    new Date(m.due_at).getTime() < nowMs;
+                  const deadlineStatus =
+                    nowMs !== null && m.status !== "approved"
+                      ? classifyMilestoneDeadline(m.due_at, nowMs)
+                      : null;
 
                   return (
                     <div key={m.id} className="space-y-2.5 py-3.5 first:pt-0 last:pb-0">
@@ -1038,7 +1123,11 @@ export function ProjectWorkspaceClient({
                         </div>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <MilestoneStatusPill status={m.status} />
-                          {isPastDue && <Badge tone="danger">Past Due</Badge>}
+                          {deadlineStatus && (
+                            <Badge tone={DEADLINE_BADGE_TONE[deadlineStatus]}>
+                              {formatDeadlineStatusLabel(deadlineStatus)}
+                            </Badge>
+                          )}
                           <span className="telemetry text-xs text-ink-secondary">
                             Due{" "}
                             <span suppressHydrationWarning>
@@ -1114,7 +1203,8 @@ export function ProjectWorkspaceClient({
                   Project Team
                 </h2>
                 <p className="text-xs text-ink-secondary">
-                  Add people who already have an AuditTrail account.
+                  Assign people who already have an AuditTrail account (this does
+                  not send email invitations).
                 </p>
               </div>
               <Users className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -1338,34 +1428,58 @@ export function ProjectWorkspaceClient({
             {/* Photo Reuse Settings */}
             <form
               onSubmit={handleSaveDuplicatePolicy}
-              className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-4 md:grid-cols-3 md:items-end"
+              className="space-y-3 rounded-lg border border-slate-200/80 bg-canvas p-4"
             >
-              <Select
-                label="Check for Reused Photos Across"
-                value={dupScope}
-                onChange={(e) =>
-                  setDupScope(e.target.value as "project" | "global")
-                }
-                options={[
-                  { value: "project", label: "This Project Only (Recommended)" },
-                  { value: "global", label: "All Projects" },
-                ]}
-              />
-              <Input
-                label="Similar Photo Sensitivity (0–64)"
-                type="number"
-                min={0}
-                max={64}
-                step={1}
-                telemetry
-                value={phashThresholdInput}
-                onChange={(e) => setPhashThresholdInput(e.target.value)}
-                placeholder="Optional (leave blank)"
-                hint="Exact duplicates are always caught; set a number to also flag look-alike photos."
-              />
-              <Button type="submit" size="md" loading={policySaving}>
-                Save Photo Settings
-              </Button>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-end">
+                <Select
+                  label="Check for Reused Photos Across"
+                  value={dupScope}
+                  onChange={(e) =>
+                    setDupScope(e.target.value as "project" | "global")
+                  }
+                  options={[
+                    { value: "project", label: "This Project Only (Recommended)" },
+                    { value: "global", label: "All Projects" },
+                  ]}
+                />
+                <Input
+                  label="Similar Photo Sensitivity (0–64)"
+                  type="number"
+                  min={0}
+                  max={64}
+                  step={1}
+                  telemetry
+                  value={phashThresholdInput}
+                  onChange={(e) => setPhashThresholdInput(e.target.value)}
+                  placeholder="Optional (leave blank)"
+                  hint="Exact duplicates are always caught; lower numbers require a closer visual match."
+                />
+                <Button type="submit" size="md" loading={policySaving}>
+                  Save Photo Settings
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                <span className="font-medium text-ink-secondary">
+                  Quick presets:
+                </span>
+                {SIMILARITY_PRESETS.map((preset) => {
+                  const active = phashThresholdInput.trim() === preset.value;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setPhashThresholdInput(preset.value)}
+                      className={`min-h-[32px] rounded-md border px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "border-[#102A43] bg-[#102A43] text-white"
+                          : "border-border bg-white text-ink-secondary hover:bg-subtle hover:text-ink"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
             </form>
 
             {/* Delay & Weather Rules */}
@@ -1399,12 +1513,16 @@ export function ProjectWorkspaceClient({
                       policy.penalty_enforcement_enabled ? "secondary" : "primary"
                     }
                     loading={policySaving}
-                    onClick={() =>
-                      void handleTogglePolicyField(
-                        "penalty_enforcement_enabled",
-                        !policy.penalty_enforcement_enabled
-                      )
-                    }
+                    onClick={() => {
+                      if (policy.penalty_enforcement_enabled) {
+                        void handleTogglePolicyField(
+                          "penalty_enforcement_enabled",
+                          false
+                        );
+                      } else {
+                        setConfirmEnforcementOpen(true);
+                      }
+                    }}
                   >
                     {policy.penalty_enforcement_enabled
                       ? "Turn Off Late Fees"
@@ -1664,6 +1782,54 @@ export function ProjectWorkspaceClient({
               from this project? Past submissions and decisions stay saved.
             </p>
           </div>
+        </div>
+      </Modal>
+
+      {/* Confirm Enabling Late-Fee Rules Modal */}
+      <Modal
+        open={confirmEnforcementOpen}
+        onClose={() => !policySaving && setConfirmEnforcementOpen(false)}
+        title="Turn On Late-Fee Calculations?"
+        description="Please confirm before activating delay fee calculations for this project."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={policySaving}
+              onClick={() => setConfirmEnforcementOpen(false)}
+            >
+              Keep Off
+            </Button>
+            <Button
+              loading={policySaving}
+              onClick={() => {
+                setConfirmEnforcementOpen(false);
+                void handleTogglePolicyField("penalty_enforcement_enabled", true);
+              }}
+            >
+              Turn On Late Fees
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-ink-secondary">
+          <p>
+            Turning on late-fee rules activates daily delay calculations and
+            weather checks using your saved settings. All required fields must be
+            saved before the system will allow enforcement.
+          </p>
+          {missingPenaltyFields.length > 0 && (
+            <Alert tone="warning" title="Missing Required Setup">
+              Complete these fields first:{" "}
+              <span className="font-semibold">
+                {missingPenaltyFields
+                  .map(formatPenaltyRuleFieldLabel)
+                  .join(", ")}
+              </span>
+              .
+            </Alert>
+          )}
         </div>
       </Modal>
     </ManagerShell>

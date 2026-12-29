@@ -418,12 +418,27 @@ export async function evaluateProjectPenalties(params: {
     })(),
   ]);
 
-  if (policyRes.error || !policyRes.data) {
+  if (policyRes.error) {
+    console.error("[penalties:POLICY_LOAD_FAILED]", policyRes.error);
+    const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+      policyRes.error,
+      "Unable to load project delay rules right now."
+    );
+    return {
+      ok: false,
+      status: isMissingObject ? 503 : 500,
+      code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "POLICY_LOAD_FAILED",
+      message: safeMessage,
+    };
+  }
+
+  if (!policyRes.data) {
     return {
       ok: false,
       status: 404,
       code: "POLICY_NOT_FOUND",
-      message: "Project policy configuration not found.",
+      message:
+        "Delay and weather settings are not configured for this project yet. Open Project Settings to review and save them first.",
     };
   }
 
@@ -703,12 +718,27 @@ export async function overrideManagerPenaltyAssessment(params: {
     .eq("id", assessmentId)
     .maybeSingle();
 
-  if (fetchErr || !row) {
+  if (fetchErr) {
+    console.error("[penalties:ASSESSMENT_LOOKUP_FAILED]", fetchErr);
+    const { isMissingObject, safeMessage } = sanitizeDatabaseError(
+      fetchErr,
+      "Unable to load this delay record right now."
+    );
+    return {
+      ok: false as const,
+      status: isMissingObject ? 503 : 500,
+      code: isMissingObject ? "WORKSPACE_UNAVAILABLE" : "ASSESSMENT_LOOKUP_FAILED",
+      message: safeMessage,
+    };
+  }
+
+  if (!row) {
     return {
       ok: false as const,
       status: 404,
       code: "ASSESSMENT_NOT_FOUND",
-      message: "Penalty assessment not found.",
+      message:
+        "This delay record could not be found. Refresh the page and run Check Delays & Weather before adjusting amounts.",
     };
   }
 

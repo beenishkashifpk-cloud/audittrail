@@ -192,7 +192,7 @@ export function PenaltiesClient({
   }, []);
 
   async function handleEvaluateProject(milestoneId?: string) {
-    if (!selectedProjectId || evaluating) return;
+    if (!effectiveProjectId || evaluating) return;
     setEvaluating(true);
     setFeedback(null);
     try {
@@ -200,7 +200,7 @@ export function PenaltiesClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          projectId: selectedProjectId,
+          projectId: effectiveProjectId,
           ...(milestoneId ? { milestoneId } : {}),
           preserveOverride: true,
         }),
@@ -218,15 +218,15 @@ export function PenaltiesClient({
       }
 
       const evaluated = json.data?.evaluatedCount ?? 0;
-      const proj = overview.projects.find((p) => p.id === selectedProjectId);
+      const proj = overview.projects.find((p) => p.id === effectiveProjectId);
       setFeedback({
         tone: proj?.policy.penalty_enforcement_enabled ? "success" : "info",
         title: `Checked ${pluralize(evaluated, "Milestone")}`,
         message: proj?.policy.penalty_enforcement_enabled
           ? "Weather records were updated and daily delay details saved safely."
-          : "Saved for review only because late-fee rules are currently turned off in Project Settings.",
+          : "Saved for review only — late-fee rules are off, so weather records are not fetched and no amounts are charged.",
       });
-      await refreshOverview(selectedProjectId);
+      await refreshOverview(effectiveProjectId);
       router.refresh();
     } catch {
       setFeedback({
@@ -353,9 +353,12 @@ export function PenaltiesClient({
     }
   }
 
-  const activeProject = overview.projects.find((p) => p.id === selectedProjectId);
-  const filteredItems = selectedProjectId
-    ? overview.items.filter((i) => i.projectId === selectedProjectId)
+  const activeProject =
+    overview.projects.find((p) => p.id === selectedProjectId) ??
+    overview.projects[0];
+  const effectiveProjectId = activeProject?.id ?? "";
+  const filteredItems = effectiveProjectId
+    ? overview.items.filter((i) => i.projectId === effectiveProjectId)
     : overview.items;
 
   return (
@@ -413,18 +416,36 @@ export function PenaltiesClient({
             }`}
           />
           <MetricCard
-            label="Adjusted"
+            label="Adjusted Amounts"
             value={overview.counts.overridden}
-            subtext={pluralize(overview.counts.failedEmails, "failed email")}
-            tone={overview.counts.failedEmails > 0 ? "danger" : "default"}
-            icon={<Mail className="h-4 w-4" />}
+            subtext="Manual adjustments saved"
+            tone={overview.counts.overridden > 0 ? "verified" : "default"}
+            icon={<History className="h-4 w-4" />}
             className={`flex flex-col justify-between border-t-2 ${
-              overview.counts.failedEmails > 0
-                ? "border-t-[#B42318]"
+              overview.counts.overridden > 0
+                ? "border-t-[#0F766E]"
                 : "border-t-[#D9E2EC]"
             }`}
           />
         </section>
+
+        {overview.counts.failedEmails > 0 && (
+          <Alert tone="warning" title="Email Delivery Needs Attention">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {pluralize(overview.counts.failedEmails, "email update")} could
+                not be delivered. Review details and retry from Email Updates.
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("notifications")}
+                className="text-xs font-semibold text-[#102A43] underline hover:no-underline cursor-pointer"
+              >
+                View Email Updates &rarr;
+              </button>
+            </div>
+          </Alert>
+        )}
 
         {/* Action Toolbar */}
         <section className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
@@ -439,16 +460,16 @@ export function PenaltiesClient({
                 </label>
                 <select
                   id="penalty-project-select"
-                  value={selectedProjectId}
+                  value={effectiveProjectId}
                   onChange={(e) => {
                     const next = e.target.value;
                     setSelectedProjectId(next);
                     void refreshOverview(next || undefined);
                   }}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 >
                   {overview.projects.length === 0 ? (
-                    <option value="">No projects yet</option>
+                    <option value="">No configured projects yet</option>
                   ) : (
                     overview.projects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -465,7 +486,7 @@ export function PenaltiesClient({
               <Button
                 size="md"
                 loading={evaluating}
-                disabled={!selectedProjectId}
+                disabled={!effectiveProjectId}
                 onClick={() => void handleEvaluateProject()}
               >
                 <CloudRain className="h-4 w-4" aria-hidden="true" />
@@ -473,9 +494,9 @@ export function PenaltiesClient({
               </Button>
             </div>
 
-            {selectedProjectId && (
+            {effectiveProjectId && (
               <Link
-                href={`/manager/projects/${selectedProjectId}#settings`}
+                href={`/manager/projects/${effectiveProjectId}#settings`}
                 className="self-center text-xs font-semibold text-accent hover:underline"
               >
                 Project Settings &rarr;
@@ -527,8 +548,13 @@ export function PenaltiesClient({
               {
                 id: "notifications",
                 label: `Email Updates (${overview.notifications.length})`,
+                badge: overview.counts.failedEmails > 0 ? overview.counts.failedEmails : 0,
               },
-            ] as const
+            ] as ReadonlyArray<{
+              id: "assessments" | "weather" | "history" | "notifications";
+              label: string;
+              badge?: number;
+            }>
           ).map((tab) => (
             <button
               key={tab.id}
@@ -537,13 +563,18 @@ export function PenaltiesClient({
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "min-h-[38px] rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
+                "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
                 activeTab === tab.id
                   ? "bg-[#102A43] text-white"
                   : "border border-border bg-white text-ink-secondary hover:bg-subtle hover:text-ink"
               )}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              {Boolean(tab.badge && tab.badge > 0) && (
+                <span className="telemetry rounded-full bg-[#B42318] px-1.5 py-0.5 text-xs font-semibold text-white">
+                  {tab.badge} failed
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -963,7 +994,7 @@ export function PenaltiesClient({
                           {pluralize(n.attempt_count, "attempt")}
                         </span>
                         {n.last_error && (
-                          <p className="mt-0.5 max-w-xs truncate text-[11px] text-danger">
+                          <p className="mt-0.5 max-w-xs truncate text-xs text-danger">
                             {n.last_error}
                           </p>
                         )}

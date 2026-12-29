@@ -162,6 +162,7 @@ export async function getManagerReviewQueue(
           rejected: 0,
           superseded: 0,
           verificationFailed: 0,
+          verificationNeedsAttention: 0,
           similarityFlagged: 0,
         },
         filters: { projects: [], sites: [], milestones: [] },
@@ -343,6 +344,9 @@ export async function getManagerReviewQueue(
         verificationFailed: allItems.filter(
           (i) => i.systemVerificationStatus === "failed"
         ).length,
+        verificationNeedsAttention: allItems.filter(
+          (i) => i.systemVerificationStatus !== "passed"
+        ).length,
         similarityFlagged: allItems.filter(
           (i) => i.duplicateStatus === "similar_match"
         ).length,
@@ -401,6 +405,11 @@ export async function getManagerSubmissionDetail(
     .maybeSingle();
 
   if (lookupErr) {
+    console.error("[reviews:LOOKUP_FAILED]", {
+      code: lookupErr.code,
+      message: lookupErr.message,
+      hint: lookupErr.hint,
+    });
     return {
       ok: false,
       status: 500,

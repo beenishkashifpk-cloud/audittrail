@@ -84,13 +84,13 @@ function PasswordField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-border-strong bg-surface py-2.5 pr-10 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
+          className="w-full min-h-[44px] rounded-lg border border-border-strong bg-surface py-2.5 pr-11 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
         />
         <button
           type="button"
           onClick={onToggleShow}
           aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-          className="absolute right-3 cursor-pointer text-ink-muted hover:text-ink"
+          className="absolute right-1.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
         >
           {show ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />

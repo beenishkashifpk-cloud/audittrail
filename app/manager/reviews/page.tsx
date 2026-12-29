@@ -1,8 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { z } from "zod";
 import { ReviewQueueClient } from "@/components/manager/review-queue-client";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
+import type {
+  SubmissionReviewStatus,
+  SystemVerificationStatus,
+} from "@/lib/domain/types";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
@@ -13,13 +18,37 @@ export const metadata: Metadata = {
   title: "Evidence Review — Manager",
 };
 
+const uuidSchema = z.string().uuid();
+const REVIEW_STATUS_VALUES = new Set<string>([
+  "all",
+  "pending_review",
+  "approved",
+  "rejected",
+  "superseded",
+]);
+const CHECK_FILTER_VALUES = new Set<string>([
+  "all",
+  "attention",
+  "passed",
+  "needs_review",
+  "failed",
+  "pending",
+]);
+
 function QueueFallback() {
   return <ManagerContentSkeleton variant="reviews" />;
 }
 
-async function ManagerReviewsLoader() {
+async function ManagerReviewsLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; checks?: string; projectId?: string }>;
+}) {
   const ctx = await requireAuthenticatedPage();
-  const memberships = await getUserProjectMemberships(ctx.userId);
+  const [memberships, params] = await Promise.all([
+    getUserProjectMemberships(ctx.userId),
+    searchParams,
+  ]);
   const rolesSet = new Set(memberships.map((m) => m.role));
   const isAdmin = ctx.profile?.account_role === "admin";
 
@@ -49,6 +78,7 @@ async function ManagerReviewsLoader() {
     );
   }
 
+  // Always fetch unfiltered so KPI cards and status tab counts stay 100% consistent with the Dashboard
   const queueResult = await getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin });
   if (!queueResult.ok) {
     if (queueResult.status === 403) {
@@ -72,6 +102,19 @@ async function ManagerReviewsLoader() {
     );
   }
 
+  const initialReviewStatus =
+    params.status && REVIEW_STATUS_VALUES.has(params.status)
+      ? (params.status as "all" | SubmissionReviewStatus)
+      : undefined;
+  const initialVerificationFilter =
+    params.checks && CHECK_FILTER_VALUES.has(params.checks)
+      ? (params.checks as "all" | "attention" | SystemVerificationStatus)
+      : undefined;
+  const initialProjectId =
+    params.projectId && uuidSchema.safeParse(params.projectId).success
+      ? params.projectId
+      : undefined;
+
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
@@ -83,14 +126,21 @@ async function ManagerReviewsLoader() {
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
       initialQueue={queueResult.data}
+      initialReviewStatus={initialReviewStatus}
+      initialVerificationFilter={initialVerificationFilter}
+      initialProjectId={initialProjectId}
     />
   );
 }
 
-export default function ManagerReviewsPage() {
+export default function ManagerReviewsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; checks?: string; projectId?: string }>;
+}) {
   return (
     <Suspense fallback={<QueueFallback />}>
-      <ManagerReviewsLoader />
+      <ManagerReviewsLoader searchParams={searchParams} />
     </Suspense>
   );
 }

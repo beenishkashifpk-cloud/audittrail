@@ -419,7 +419,7 @@ export function EvidenceInspectorClient({
 
               {detail.workerNotes && (
                 <div className="rounded-lg border border-slate-200/80 bg-canvas px-3.5 py-2.5">
-                  <p className="text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
+                  <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                     Worker Notes
                   </p>
                   <p className="mt-1 text-sm text-ink">{detail.workerNotes}</p>
@@ -913,7 +913,7 @@ export function EvidenceInspectorClient({
                         </div>
                         <span
                           suppressHydrationWarning
-                          className="telemetry text-[11px] text-ink-muted"
+                          className="telemetry text-xs text-ink-muted"
                         >
                           {new Date(entry.createdAt).toLocaleString()}
                         </span>

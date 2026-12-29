@@ -299,7 +299,13 @@ export function ProjectsListClient({
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={
+              visible.length === 1
+                ? "grid max-w-xl grid-cols-1 gap-4"
+                : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+            }
+          >
             {visible.map((p) => {
               const pct =
                 p.milestoneCount > 0

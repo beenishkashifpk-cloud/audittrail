@@ -185,7 +185,7 @@ export function ManagerDashboardClient({
         >
           {/* Card 1: Needs Your Review */}
           <Link
-            href="/manager/reviews"
+            href="/manager/reviews?status=pending_review"
             className="manager-card-interactive group flex h-full flex-col justify-between gap-4 border-t-2 border-t-[#F4B740] p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]"
           >
             <div className="space-y-3">
@@ -219,7 +219,7 @@ export function ManagerDashboardClient({
 
           {/* Card 2: Items to Check */}
           <Link
-            href="/manager/reviews"
+            href="/manager/reviews?checks=attention"
             className={`manager-card-interactive group flex h-full flex-col justify-between gap-4 border-t-2 p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] ${
               !loadErrors?.submissions && metrics.itemsToCheck > 0
                 ? "border-t-[#F4B740]"

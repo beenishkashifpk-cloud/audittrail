@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,7 +39,12 @@ export interface ReviewQueueClientProps {
   userEmail: string;
   authorizedRoles: string[];
   initialQueue: ManagerReviewQueuePayload;
+  initialReviewStatus?: "all" | SubmissionReviewStatus;
+  initialVerificationFilter?: "all" | "attention" | SystemVerificationStatus;
+  initialProjectId?: string;
 }
+
+type VerificationFilter = "all" | "attention" | SystemVerificationStatus;
 
 function formatCompactDistance(distanceMeters: number, radiusMeters: number): string {
   const roundedDist =
@@ -53,25 +59,59 @@ export function ReviewQueueClient({
   userEmail,
   authorizedRoles,
   initialQueue,
+  initialReviewStatus,
+  initialVerificationFilter,
+  initialProjectId,
 }: ReviewQueueClientProps) {
+  const router = useRouter();
   const [queue, setQueue] = React.useState<ManagerReviewQueuePayload>(initialQueue);
   const [search, setSearch] = React.useState("");
-  const [projectId, setProjectId] = React.useState<string>("");
+  const [projectId, setProjectId] = React.useState<string>(initialProjectId ?? "");
   const [siteId, setSiteId] = React.useState<string>("");
   const [milestoneId, setMilestoneId] = React.useState<string>("");
   const [reviewStatus, setReviewStatus] = React.useState<
     "all" | SubmissionReviewStatus
-  >(() => (initialQueue.counts.pendingReview > 0 ? "pending_review" : "all"));
-  const [verificationStatus, setVerificationStatus] = React.useState<
-    "all" | SystemVerificationStatus
-  >("all");
+  >(() =>
+    initialReviewStatus ??
+    (initialVerificationFilter && initialVerificationFilter !== "all"
+      ? "all"
+      : initialQueue.counts.pendingReview > 0
+      ? "pending_review"
+      : "all")
+  );
+  const [verificationStatus, setVerificationStatus] =
+    React.useState<VerificationFilter>(initialVerificationFilter ?? "all");
   const [duplicateStatus, setDuplicateStatus] = React.useState<
     "all" | DuplicateStatus
   >("all");
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [showMoreFilters, setShowMoreFilters] = React.useState(false);
+  const [showMoreFilters, setShowMoreFilters] = React.useState<boolean>(
+    Boolean(initialVerificationFilter && initialVerificationFilter !== "all")
+  );
+
+  const syncUrlParams = React.useCallback(
+    (next: {
+      status?: "all" | SubmissionReviewStatus;
+      checks?: VerificationFilter;
+      projectId?: string;
+    }) => {
+      const targetStatus = next.status ?? reviewStatus;
+      const targetChecks = next.checks ?? verificationStatus;
+      const targetProject =
+        next.projectId !== undefined ? next.projectId : projectId;
+      const params = new URLSearchParams();
+      if (targetStatus !== "all") params.set("status", targetStatus);
+      if (targetChecks !== "all") params.set("checks", targetChecks);
+      if (targetProject) params.set("projectId", targetProject);
+      const qs = params.toString();
+      router.replace(qs ? `/manager/reviews?${qs}` : "/manager/reviews", {
+        scroll: false,
+      });
+    },
+    [router, reviewStatus, verificationStatus, projectId]
+  );
 
   const availableSites = React.useMemo(() => {
     if (!projectId) return queue.filters.sites;
@@ -160,6 +200,7 @@ export function ReviewQueueClient({
     setReviewStatus("all");
     setVerificationStatus("all");
     setDuplicateStatus("all");
+    router.replace("/manager/reviews", { scroll: false });
     void refreshFromServer({ projectId: "", siteId: "", milestoneId: "" });
   }
 
@@ -169,7 +210,9 @@ export function ReviewQueueClient({
       if (reviewStatus !== "all" && item.reviewStatus !== reviewStatus) {
         return false;
       }
-      if (
+      if (verificationStatus === "attention") {
+        if (item.systemVerificationStatus === "passed") return false;
+      } else if (
         verificationStatus !== "all" &&
         item.systemVerificationStatus !== verificationStatus
       ) {
@@ -230,43 +273,109 @@ export function ReviewQueueClient({
       }
     >
       <div className="flex flex-col gap-6">
-        {/* KPI Row */}
+        {/* KPI Row (synced with Dashboard counts & acts as quick filter shortcuts) */}
         <section
           aria-label="Review summary metrics"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
-          <MetricCard
-            label="Waiting for Review"
-            value={queue.counts.pendingReview}
-            subtext="Awaiting your decision"
-            tone="warning"
-            icon={<Clock className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Flagged Checks"
-            value={queue.counts.verificationFailed}
-            subtext="Location or duplicate issues"
-            tone="danger"
-            icon={<ShieldAlert className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Similar Photos"
-            value={queue.counts.similarityFlagged}
-            subtext="Look closely before approving"
-            tone="warning"
-            icon={<AlertTriangle className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Approved"
-            value={queue.counts.approved}
-            subtext={`${queue.counts.rejected} rejected · ${pluralize(queue.counts.total, "total submission")}`}
-            tone="verified"
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("pending_review");
+              setVerificationStatus("all");
+              setDuplicateStatus("all");
+              syncUrlParams({ status: "pending_review", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Waiting for Review"
+              value={queue.counts.pendingReview}
+              subtext="Needs your decision"
+              tone="warning"
+              icon={<Clock className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                reviewStatus === "pending_review" && verificationStatus === "all" && duplicateStatus === "all"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("all");
+              setVerificationStatus("attention");
+              setDuplicateStatus("all");
+              setShowMoreFilters(true);
+              syncUrlParams({ status: "all", checks: "attention" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Items to Check"
+              value={queue.counts.verificationNeedsAttention}
+              subtext={`${pluralize(queue.counts.verificationFailed, "failed")} · ${queue.counts.similarityFlagged} similar`}
+              tone={queue.counts.verificationFailed > 0 ? "danger" : "warning"}
+              icon={<ShieldAlert className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#B42318]",
+                verificationStatus === "attention"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("all");
+              setVerificationStatus("all");
+              setDuplicateStatus("similar_match");
+              setShowMoreFilters(true);
+              syncUrlParams({ status: "all", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Similar Photos"
+              value={queue.counts.similarityFlagged}
+              subtext="Look closely before approving"
+              tone="warning"
+              icon={<AlertTriangle className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                duplicateStatus === "similar_match"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("approved");
+              setVerificationStatus("all");
+              setDuplicateStatus("all");
+              syncUrlParams({ status: "approved", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Approved"
+              value={queue.counts.approved}
+              subtext="Approved by manager"
+              tone="verified"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#0F766E]",
+                reviewStatus === "approved" && verificationStatus === "all" && duplicateStatus === "all"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
         </section>
 
         {/* Status Quick-Tabs + Filters */}
@@ -309,9 +418,12 @@ export function ReviewQueueClient({
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setReviewStatus(tab.value)}
+                    onClick={() => {
+                      setReviewStatus(tab.value);
+                      syncUrlParams({ status: tab.value });
+                    }}
                     className={cn(
-                      "inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                      "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                       active
                         ? "bg-[#102A43] text-white"
                         : "bg-[#F5F7FA] text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
@@ -458,14 +570,15 @@ export function ReviewQueueClient({
                   <select
                     id="filter-verification"
                     value={verificationStatus}
-                    onChange={(e) =>
-                      setVerificationStatus(
-                        e.target.value as "all" | SystemVerificationStatus
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                    onChange={(e) => {
+                      const next = e.target.value as VerificationFilter;
+                      setVerificationStatus(next);
+                      syncUrlParams({ checks: next });
+                    }}
+                    className="h-10 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
                   >
                     <option value="all">All Results</option>
+                    <option value="attention">Needs Attention (Failed or Double-Check)</option>
                     <option value="passed">Passed</option>
                     <option value="needs_review">Needs Review</option>
                     <option value="failed">Failed</option>
@@ -553,22 +666,16 @@ export function ReviewQueueClient({
           />
         ) : (
           <>
-            {/* Desktop / Tablet Table */}
+            {/* Desktop / Tablet Table (fits cleanly at 1280px without clipping Action button) */}
             <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] md:block">
-              <table className="w-full min-w-[700px] border-collapse text-left text-sm lg:min-w-0">
+              <table className="w-full table-auto border-collapse text-left text-sm">
                 <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th
                       scope="col"
                       className="px-3 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Milestone
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
-                    >
-                      Project &amp; Site
+                      Milestone &amp; Project
                     </th>
                     <th
                       scope="col"
@@ -617,29 +724,21 @@ export function ReviewQueueClient({
                         key={item.submissionId}
                         className="transition-colors hover:bg-canvas/70"
                       >
-                        <td className="px-3 py-3 align-top">
+                        <td className="max-w-[260px] px-3 py-3 align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
                             className="line-clamp-2 font-semibold text-ink hover:text-accent"
                           >
                             {item.milestoneTitle}
                           </Link>
+                          <p
+                            title={`${item.projectName} · ${item.siteName}`}
+                            className="mt-0.5 truncate text-xs text-ink-secondary"
+                          >
+                            {item.projectName} · {item.siteName}
+                          </p>
                           <p className="mt-0.5 telemetry whitespace-nowrap text-xs text-ink-muted">
                             #{item.attemptNumber} · #{item.shortCode}
-                          </p>
-                        </td>
-                        <td className="max-w-[160px] px-3 py-3 align-top">
-                          <p
-                            title={item.projectName}
-                            className="truncate text-xs font-semibold text-ink"
-                          >
-                            {item.projectName}
-                          </p>
-                          <p
-                            title={item.siteName}
-                            className="truncate text-xs text-ink-secondary"
-                          >
-                            {item.siteName}
                           </p>
                         </td>
                         <td className="px-3 py-3 align-top">
@@ -680,7 +779,7 @@ export function ReviewQueueClient({
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
                             className={cn(
-                              "inline-flex min-h-[34px] whitespace-nowrap items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
                               item.reviewStatus === "pending_review"
                                 ? "manager-btn-amber"
                                 : "border border-border bg-white text-ink hover:bg-subtle"
@@ -719,7 +818,7 @@ export function ReviewQueueClient({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[11px] font-semibold text-accent">
+                        <p className="truncate text-xs font-semibold text-accent">
                           {item.projectName} · {item.siteName}
                         </p>
                         <h2 className="mt-0.5 text-sm font-semibold text-ink">
