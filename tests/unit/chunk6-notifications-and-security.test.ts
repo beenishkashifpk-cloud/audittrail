@@ -32,7 +32,11 @@ vi.mock("@/lib/supabase/server", () => ({
 import { GET as getPenaltiesRoute, POST as postEvaluatePenaltiesRoute } from "@/app/api/manager/penalties/route";
 import { POST as postOverridePenaltyRoute } from "@/app/api/manager/penalties/[assessmentId]/override/route";
 import { POST as postRetryNotificationRoute } from "@/app/api/manager/notifications/[notificationId]/retry/route";
-import { queueAndAttemptNotification, retryNotificationDelivery } from "@/lib/server/notifications";
+import {
+  MAX_NOTIFICATION_RETRY_ATTEMPTS,
+  queueAndAttemptNotification,
+  retryNotificationDelivery,
+} from "@/lib/server/notifications";
 import { overrideManagerPenaltyAssessment } from "@/lib/server/penalties";
 
 const PROJECT_A = "11111111-1111-4111-8111-111111111111";
@@ -235,5 +239,93 @@ describe("Chunk 6: Penalty Authorization, Override Idempotency & Notifications S
     expect(serializedEmailReq).not.toContain("service-role-key");
 
     fetchSpy.mockRestore();
+  });
+
+  it("enforces strict retry-attempt cap, rate limit, and fail-closed 503 on retryNotificationDelivery", async () => {
+    const makeNotifMock = (attemptCount: number) => ({
+      from: vi.fn(() => ({
+        select: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({
+              data: {
+                id: NOTIF_A,
+                project_id: PROJECT_A,
+                attempt_count: attemptCount,
+                recipient_email: "worker@field.test",
+                subject: "Reminder",
+                payload: {},
+              },
+              error: null,
+            })),
+          })),
+        })),
+      })),
+    });
+    mockVerifyProjectRole.mockResolvedValue("manager");
+
+    // 1) Reached retry cap -> 429 RETRY_LIMIT_REACHED
+    mockCreateAdminSupabaseClient.mockReturnValueOnce(
+      makeNotifMock(MAX_NOTIFICATION_RETRY_ATTEMPTS)
+    );
+    const cappedRes = await retryNotificationDelivery({
+      actorId: MANAGER_1,
+      notificationId: NOTIF_A,
+    });
+    expect(cappedRes).toMatchObject({
+      ok: false,
+      status: 429,
+      code: "RETRY_LIMIT_REACHED",
+    });
+
+    // 2) Rate-limited -> 429 RATE_LIMITED
+    mockCreateAdminSupabaseClient.mockReturnValueOnce(makeNotifMock(1));
+    mockCheckRateLimit
+      .mockResolvedValueOnce({ allowed: false, remaining: 0, limit: 10, windowSeconds: 600 })
+      .mockResolvedValueOnce({ allowed: true, remaining: 2, limit: 3, windowSeconds: 600 });
+    const rlRes = await retryNotificationDelivery({
+      actorId: MANAGER_1,
+      notificationId: NOTIF_A,
+    });
+    expect(rlRes).toMatchObject({
+      ok: false,
+      status: 429,
+      code: "RATE_LIMITED",
+    });
+
+    // 3) Rate-limit backend unavailable -> 503 RATE_LIMIT_UNAVAILABLE (fail-closed)
+    mockCreateAdminSupabaseClient.mockReturnValueOnce(makeNotifMock(1));
+    mockCheckRateLimit
+      .mockResolvedValueOnce({ allowed: true, remaining: 9, limit: 10, windowSeconds: 600 })
+      .mockResolvedValueOnce({
+        allowed: false,
+        unavailable: true,
+        remaining: 0,
+        limit: 3,
+        windowSeconds: 600,
+      });
+    const unavailRes = await retryNotificationDelivery({
+      actorId: MANAGER_1,
+      notificationId: NOTIF_A,
+    });
+    expect(unavailRes).toMatchObject({
+      ok: false,
+      status: 503,
+      code: "RATE_LIMIT_UNAVAILABLE",
+    });
+
+    // 4) Below cap + allowed + Resend unconfigured -> 400 EMAIL_NOT_CONFIGURED (zero email sent)
+    mockCreateAdminSupabaseClient.mockReturnValueOnce(makeNotifMock(1));
+    mockCheckRateLimit
+      .mockResolvedValueOnce({ allowed: true, remaining: 9, limit: 10, windowSeconds: 600 })
+      .mockResolvedValueOnce({ allowed: true, remaining: 2, limit: 3, windowSeconds: 600 });
+    const noEmailRes = await retryNotificationDelivery({
+      actorId: MANAGER_1,
+      notificationId: NOTIF_A,
+    });
+    expect(noEmailRes).toMatchObject({
+      ok: false,
+      status: 400,
+      code: "EMAIL_NOT_CONFIGURED",
+    });
   });
 });

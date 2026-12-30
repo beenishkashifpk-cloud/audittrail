@@ -886,15 +886,23 @@ export async function submitManagerReviewDecision(params: {
     endpoint: "POST:/api/manager/reviews/decision",
     limit: 60,
     windowSeconds: 600,
+    failClosed: true,
   });
 
   if (!rate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      code: "RATE_LIMITED",
-      message: "Too many review requests. Wait a moment and try again.",
-    };
+    return rate.unavailable
+      ? {
+          ok: false,
+          status: 503,
+          code: "RATE_LIMIT_UNAVAILABLE",
+          message: "Rate-limit check is temporarily unavailable. Please retry shortly.",
+        }
+      : {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          message: "Too many review requests. Wait a moment and try again.",
+        };
   }
 
   const admin = createAdminSupabaseClient();

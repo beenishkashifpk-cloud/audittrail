@@ -698,14 +698,22 @@ export async function evaluateProjectPenalties(params: {
     endpoint: "POST:/api/manager/penalties",
     limit: 30,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!rate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      code: "RATE_LIMITED",
-      message: "Too many penalty evaluation requests. Wait a moment and retry.",
-    };
+    return rate.unavailable
+      ? {
+          ok: false,
+          status: 503,
+          code: "RATE_LIMIT_UNAVAILABLE",
+          message: "Rate-limit check is temporarily unavailable. Please retry shortly.",
+        }
+      : {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          message: "Too many penalty evaluation requests. Wait a moment and retry.",
+        };
   }
 
   const admin = createAdminSupabaseClient();
@@ -1023,14 +1031,22 @@ export async function overrideManagerPenaltyAssessment(params: {
     endpoint: "POST:/api/manager/penalties/override",
     limit: 30,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!rate.allowed) {
-    return {
-      ok: false as const,
-      status: 429,
-      code: "RATE_LIMITED",
-      message: "Too many override attempts. Wait a moment before retrying.",
-    };
+    return rate.unavailable
+      ? {
+          ok: false as const,
+          status: 503,
+          code: "RATE_LIMIT_UNAVAILABLE",
+          message: "Rate-limit check is temporarily unavailable. Please retry shortly.",
+        }
+      : {
+          ok: false as const,
+          status: 429,
+          code: "RATE_LIMITED",
+          message: "Too many override attempts. Wait a moment before retrying.",
+        };
   }
 
   const admin = createAdminSupabaseClient();
@@ -1175,14 +1191,22 @@ export async function checkMilestoneSiteWeather(params: {
     endpoint: "POST:/api/manager/penalties/weather-check",
     limit: 30,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!rate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      code: "RATE_LIMITED",
-      message: "Too many weather lookup requests. Wait a moment and retry.",
-    };
+    return rate.unavailable
+      ? {
+          ok: false,
+          status: 503,
+          code: "RATE_LIMIT_UNAVAILABLE",
+          message: "Rate-limit check is temporarily unavailable. Please retry shortly.",
+        }
+      : {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          message: "Too many weather lookup requests. Wait a moment and retry.",
+        };
   }
 
   const admin = createAdminSupabaseClient();
