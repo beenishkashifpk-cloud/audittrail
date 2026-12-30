@@ -435,9 +435,10 @@ export function AuthPortal({
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         parsed.data.email,
         {
-          redirectTo: `${window.location.origin}/auth/callback?type=recovery&next=${encodeURIComponent(
-            "/reset-password?recovery=1"
-          )}`,
+          // Use the exact registered /auth/callback URL (no query string) so GoTrue never falls
+          // back to the Site URL when allow-lists omit wildcards. @supabase/auth-js records
+          // redirectType='recovery' inside the PKCE verifier cookie for /auth/callback to read.
+          redirectTo: `${window.location.origin}/auth/callback`,
         }
       );
 

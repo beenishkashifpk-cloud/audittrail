@@ -201,10 +201,14 @@ async function ManagerDashboardLoader() {
     createdAt: h.created_at as string,
   }));
 
-  const authorizedRoles =
-    rolesSet.size > 0
-      ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
-      : ["Admin"];
+  const roleLabels = Array.from(rolesSet).map(
+    (r) => r[0].toUpperCase() + r.slice(1)
+  );
+  const authorizedRoles = isAdmin
+    ? ["Admin", ...roleLabels.filter((r) => r !== "Admin")]
+    : roleLabels.length > 0
+    ? roleLabels
+    : ["Manager"];
 
   return (
     <ManagerDashboardClient

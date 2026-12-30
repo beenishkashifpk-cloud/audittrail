@@ -36,11 +36,12 @@ async function ClientDashboardLoader() {
   const rolesSet = new Set(memberships.map((m) => m.role));
 
   if (!rolesSet.has("client") && !rolesSet.has("manager")) {
-    const returnHref = rolesSet.has("worker")
-      ? "/worker"
-      : ctx.profile?.account_role === "admin"
-      ? "/manager"
-      : "/welcome";
+    const returnHref =
+      ctx.profile?.account_role === "admin"
+        ? "/admin"
+        : rolesSet.has("worker")
+        ? "/worker"
+        : "/welcome";
     return (
       <UnauthorizedState
         title="Client Access Required"

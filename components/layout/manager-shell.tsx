@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui";
@@ -92,10 +93,12 @@ interface ManagerShellFrameProps extends ManagerShellMeta {
 function ManagerNavItems({
   pathname,
   pendingReviewCount,
+  isAdmin,
   onNavigate,
 }: {
   pathname: string;
   pendingReviewCount: number;
+  isAdmin: boolean;
   onNavigate: () => void;
 }) {
   const isActive = (href: string, exact?: boolean) =>
@@ -148,6 +151,16 @@ function ManagerNavItems({
         <p className="px-3 pb-1.5 text-xs font-semibold tracking-wider text-[#9FB3C8] uppercase">
           Account
         </p>
+        {isAdmin && (
+          <Link
+            href="/admin"
+            onClick={onNavigate}
+            className="flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-[#F4B740] transition-colors duration-150 hover:bg-[#1B3A57] hover:text-white"
+          >
+            <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <span>Admin Console</span>
+          </Link>
+        )}
         {accountNavItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
@@ -176,9 +189,11 @@ function ManagerNavItems({
 
 function ManagerSidebarNavWithPathname({
   pendingReviewCount,
+  isAdmin,
   onNavigate,
 }: {
   pendingReviewCount: number;
+  isAdmin: boolean;
   onNavigate: () => void;
 }) {
   const pathname = usePathname();
@@ -186,6 +201,7 @@ function ManagerSidebarNavWithPathname({
     <ManagerNavItems
       pathname={pathname}
       pendingReviewCount={pendingReviewCount}
+      isAdmin={isAdmin}
       onNavigate={onNavigate}
     />
   );
@@ -277,6 +293,7 @@ function ManagerShellFrame({
   };
 
   const initials = getInitials(userName);
+  const isAdmin = authorizedRoles.includes("Admin");
   const closeMobile = React.useCallback(() => setMobileOpen(false), []);
 
   const sidebarContent = (
@@ -305,12 +322,14 @@ function ManagerShellFrame({
             <ManagerNavItems
               pathname=""
               pendingReviewCount={pendingReviewCount}
+              isAdmin={isAdmin}
               onNavigate={closeMobile}
             />
           }
         >
           <ManagerSidebarNavWithPathname
             pendingReviewCount={pendingReviewCount}
+            isAdmin={isAdmin}
             onNavigate={closeMobile}
           />
         </React.Suspense>
@@ -416,6 +435,16 @@ function ManagerShellFrame({
                     </p>
                   )}
                   <div className="mt-2 flex flex-col gap-1">
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#FEF6DF]"
+                      >
+                        <ShieldCheck className="h-4 w-4 text-[#A16207]" aria-hidden="true" />
+                        Admin Console
+                      </Link>
+                    )}
                     <Link
                       href="/settings"
                       onClick={() => setAccountOpen(false)}

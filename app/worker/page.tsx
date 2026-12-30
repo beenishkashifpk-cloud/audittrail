@@ -47,7 +47,9 @@ async function WorkerDashboardLoader() {
 
   if (!rolesSet.has("worker")) {
     const returnHref =
-      rolesSet.has("manager") || ctx.profile?.account_role === "admin"
+      ctx.profile?.account_role === "admin"
+        ? "/admin"
+        : rolesSet.has("manager")
         ? "/manager"
         : rolesSet.has("client")
         ? "/client"

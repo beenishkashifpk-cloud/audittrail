@@ -95,7 +95,13 @@ describe("Option A: Strict Role Provisioning, Routing, API & RPC Authorization",
     expect(
       resolveWorkspaceForMemberships([{ project_id: PROJECT_A, role: "client" }])
     ).toBe("/client");
-    expect(resolveWorkspaceForMemberships([], "admin")).toBe("/manager");
+    expect(resolveWorkspaceForMemberships([], "admin")).toBe("/admin");
+    expect(
+      resolveWorkspaceForMemberships(
+        [{ project_id: PROJECT_A, role: "manager" }],
+        "admin"
+      )
+    ).toBe("/admin");
 
     // GET /api/auth/me for unassigned member
     mockGetAuthenticatedContext.mockResolvedValueOnce(
