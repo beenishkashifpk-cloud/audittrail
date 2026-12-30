@@ -145,28 +145,28 @@ export function WorkerDashboardClient({
           <div className="worker-card border-t-2 border-t-[#102A43] p-4">
             <span className="text-xs font-semibold text-ink-secondary">To Do</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
-              {todoMilestones.length}
+              {loadError ? "—" : todoMilestones.length}
             </p>
             <p className="mt-0.5 text-xs text-ink-muted">Needs a photo</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#B42318] p-4">
             <span className="text-xs font-semibold text-danger">Retake</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-danger">
-              {rejectedMilestones.length}
+              {loadError ? "—" : rejectedMilestones.length}
             </p>
             <p className="mt-0.5 text-xs text-ink-muted">Action needed</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#F4B740] p-4">
             <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Waiting</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
-              {waitingMilestones.length}
+              {loadError ? "—" : waitingMilestones.length}
             </p>
             <p className="mt-0.5 text-xs text-ink-muted">In review</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#0F766E] p-4">
             <span className="text-xs font-semibold text-verified">Approved</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-verified">
-              {approvedMilestones.length}
+              {loadError ? "—" : approvedMilestones.length}
             </p>
             <p className="mt-0.5 text-xs text-ink-muted">Completed</p>
           </div>

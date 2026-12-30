@@ -1449,6 +1449,110 @@ export function PenaltiesClient({
                 description="Choose a past date inside Delay Assessments and select Check Weather to retrieve historical rainfall data for this project."
               />
             ) : (
+              <div className="space-y-4">
+                {(() => {
+                  const chartRows = [...overview.weatherRecords]
+                    .filter((w) => w.fetch_status === "success" && w.rainfall_mm !== null)
+                    .sort((a, b) => a.local_date.localeCompare(b.local_date));
+                  if (chartRows.length === 0) return null;
+                  const threshold = activeProject?.policy.rain_threshold_mm ?? null;
+                  const maxVal = Math.max(
+                    ...chartRows.map((r) => r.rainfall_mm ?? 0),
+                    threshold ?? 0,
+                    1
+                  );
+                  const scaleMax = Math.ceil(maxVal * 1.15);
+                  const thresholdPct =
+                    threshold !== null
+                      ? Math.min(100, Math.round((threshold / scaleMax) * 100))
+                      : null;
+
+                  return (
+                    <section
+                      aria-label="Daily rainfall chart"
+                      className="rounded-xl border border-[#D9E2EC] bg-white p-4 shadow-[var(--shadow-card)] sm:p-5"
+                    >
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-headline text-sm font-semibold text-[#102A43]">
+                            Daily Rainfall vs. Project Threshold
+                          </h3>
+                          <p className="text-xs text-[#52677D]">
+                            Recorded Open-Meteo rainfall estimates for this project.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[#334E68]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-xs bg-[#0F766E]" aria-hidden="true" />
+                            Below threshold
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="h-2.5 w-2.5 rounded-xs bg-[#F4B740]" aria-hidden="true" />
+                            At or above threshold
+                          </span>
+                          {threshold !== null && (
+                            <span className="telemetry font-semibold text-[#102A43]">
+                              Limit: {threshold} mm/day
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="overflow-x-auto pb-1">
+                        <div className="min-w-[260px] px-2 pt-7">
+                          <div className="relative flex h-36 items-end gap-4 border-b border-[#D9E2EC]">
+                            {thresholdPct !== null && (
+                              <div
+                                style={{ bottom: `${thresholdPct}%` }}
+                                className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-[#102A43]/60"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {chartRows.map((row) => {
+                              const val = row.rainfall_mm ?? 0;
+                              const pct = Math.max(
+                                val > 0 ? 4 : 2,
+                                Number(((val / scaleMax) * 100).toFixed(2))
+                              );
+                              const isAbove = threshold !== null && val >= threshold;
+                              return (
+                                <div
+                                  key={row.id}
+                                  className="relative flex h-full min-w-[56px] flex-1 items-end justify-center"
+                                >
+                                  <div
+                                    role="img"
+                                    aria-label={`${row.local_date}: ${val} millimeters rainfall`}
+                                    style={{ height: `${pct}%` }}
+                                    className={cn(
+                                      "relative w-full max-w-[52px] rounded-t-md transition-all",
+                                      isAbove ? "bg-[#F4B740]" : "bg-[#0F766E]"
+                                    )}
+                                  >
+                                    <span className="telemetry absolute right-0 bottom-full left-0 mb-1 text-center text-xs font-semibold whitespace-nowrap text-[#102A43]">
+                                      {val} mm
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="mt-2 flex gap-4">
+                            {chartRows.map((row) => (
+                              <span
+                                key={`lbl-${row.id}`}
+                                className="telemetry min-w-[56px] flex-1 text-center text-xs text-[#52677D]"
+                              >
+                                {row.local_date.slice(5)}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
+
               <div className="overflow-x-auto rounded-xl border border-[#D9E2EC] bg-white shadow-[var(--shadow-card)]">
                 <table className="w-full min-w-[640px] border-collapse text-left text-xs">
                   <thead className="border-b border-[#D9E2EC] bg-[#F5F7FA]">
@@ -1534,6 +1638,7 @@ export function PenaltiesClient({
                     })}
                   </tbody>
                 </table>
+              </div>
               </div>
             )}
           </div>

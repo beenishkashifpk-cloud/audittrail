@@ -174,6 +174,7 @@ export function ReviewQueueClient({
     setProjectId(nextProjectId);
     setSiteId("");
     setMilestoneId("");
+    syncUrlParams({ projectId: nextProjectId });
     void refreshFromServer({
       projectId: nextProjectId,
       siteId: "",
@@ -263,12 +264,13 @@ export function ReviewQueueClient({
         <Button
           size="sm"
           variant="secondary"
+          aria-label="Refresh"
           loading={loading}
           onClick={() => void refreshFromServer()}
-          className="min-h-[40px]"
+          className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Refresh</span>
         </Button>
       }
     >

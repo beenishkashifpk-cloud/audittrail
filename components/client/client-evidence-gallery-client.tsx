@@ -8,6 +8,7 @@ import {
   Eye,
   Image as ImageIcon,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import { ClientShell } from "@/components/layout";
 import {
@@ -43,9 +44,21 @@ export function ClientEvidenceGalleryClient({
   const [evidence, setEvidence] = React.useState(initialEvidence);
   const [projectId, setProjectId] = React.useState("");
   const [siteId, setSiteId] = React.useState("");
+  const [search, setSearch] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [brokenImageIds, setBrokenImageIds] = React.useState<Record<string, boolean>>({});
+
+  const visibleEvidence = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return evidence;
+    return evidence.filter(
+      (item) =>
+        item.milestoneTitle.toLowerCase().includes(q) ||
+        item.projectName.toLowerCase().includes(q) ||
+        item.siteName.toLowerCase().includes(q)
+    );
+  }, [evidence, search]);
 
   const availableSites = React.useMemo(() => {
     if (!projectId) {
@@ -129,7 +142,29 @@ export function ClientEvidenceGalleryClient({
 
         {/* Filters */}
         {projects.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="client-gallery-search"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                Search
+              </label>
+              <div className="relative flex items-center">
+                <Search
+                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="client-gallery-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search milestones or sites..."
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                />
+              </div>
+            </div>
             <div>
               <label
                 htmlFor="client-gallery-project"
@@ -185,29 +220,68 @@ export function ClientEvidenceGalleryClient({
           </div>
         )}
 
-        {evidence.length > 0 && (
-          <p className="text-xs font-medium text-ink-secondary">
-            Showing {formatClientPlural(evidence.length, "approved photo")}
-          </p>
+        {visibleEvidence.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-ink-secondary">
+              Showing {formatClientPlural(visibleEvidence.length, "approved photo")}
+            </p>
+            {(search.trim() || projectId || siteId) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setProjectId("");
+                  setSiteId("");
+                  void refreshGallery("", "");
+                }}
+                className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
         )}
 
-        {evidence.length === 0 ? (
+        {visibleEvidence.length === 0 ? (
           <EmptyState
             icon={<ImageIcon className="h-5 w-5" />}
-            title="No approved photos yet"
-            description="Photos appear here once your Project Manager reviews and approves completed work."
+            title={
+              evidence.length === 0
+                ? "No approved photos yet"
+                : "No matching approved photos"
+            }
+            description={
+              evidence.length === 0
+                ? "Photos appear here once your Project Manager reviews and approves completed work."
+                : "Try clearing your search or choosing another project or site."
+            }
             action={
-              <Link
-                href="/client"
-                className="client-btn-navy inline-flex min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold"
-              >
-                Back to Overview
-              </Link>
+              evidence.length === 0 ? (
+                <Link
+                  href="/client"
+                  className="client-btn-navy inline-flex min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold"
+                >
+                  Back to Overview
+                </Link>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch("");
+                    setProjectId("");
+                    setSiteId("");
+                    void refreshGallery("", "");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )
             }
           />
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {evidence.map((item) => (
+            {visibleEvidence.map((item) => (
               <Link
                 key={item.submissionId}
                 href={`/client/evidence/${item.submissionId}`}

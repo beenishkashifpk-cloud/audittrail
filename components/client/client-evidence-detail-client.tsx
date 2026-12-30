@@ -17,6 +17,7 @@ import {
   Alert,
   Badge,
   Button,
+  DuplicateStatusPill,
   LocalDateTime,
   LocationStatusPill,
   Modal,
@@ -261,6 +262,12 @@ export function ClientEvidenceDetailClient({
                     <span className="telemetry text-ink">
                       {formatClientDistanceCompact(detail.distanceFromSiteMeters)}
                     </span>
+                  </div>
+                )}
+                {detail.duplicateStatus !== null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-ink-secondary">Photo Reuse Check</span>
+                    <DuplicateStatusPill status={detail.duplicateStatus} />
                   </div>
                 )}
               </div>
