@@ -62,4 +62,15 @@ describe("Master overhaul regression guards", () => {
     expect(src).toContain("relative flex h-36 items-end gap-4 border-b border-[#D9E2EC]");
     expect(src).toContain("w.fetch_status === \"success\" && w.rainfall_mm !== null");
   });
+
+  it("blocks silent fallback to another task when capture URL targets a blocked milestone", () => {
+    const page = readRepoFile("app/worker/capture/page.tsx");
+    const src = readRepoFile("components/worker/evidence-capture-client.tsx");
+    expect(page).toContain('key={params.milestoneId ?? "auto"}');
+    expect(src).toContain("const defaultId = requestedBlockedReason");
+    expect(src).toContain("Task Already Approved");
+    expect(src).toContain("Already Sent for Review");
+    expect(src).toContain("Choose Another Task");
+    expect(src).toContain('router.replace("/worker/capture", { scroll: false });');
+  });
 });

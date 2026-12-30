@@ -130,25 +130,32 @@ export function EvidenceCaptureClient({
     [milestones, submittedMilestoneIds]
   );
 
-  const requestedBlockedReason = React.useMemo(() => {
+  const requestedMilestone = React.useMemo(() => {
     if (!initialMilestoneId) return null;
-    const requested = milestones.find(
-      (m) => m.milestone_id === initialMilestoneId
+    return (
+      milestones.find((m) => m.milestone_id === initialMilestoneId) ?? null
     );
-    if (!requested) return null;
-    const check = canSubmitForMilestone({
-      status: requested.status,
-      submissionCount: requested.submission_count,
-      maxResubmissions: requested.max_resubmissions,
-    });
-    return check.allowed ? null : (check.reason ?? null);
   }, [initialMilestoneId, milestones]);
 
-  const defaultId =
-    eligibleMilestones.find((m) => m.milestone_id === initialMilestoneId)
-      ?.milestone_id ??
-    eligibleMilestones[0]?.milestone_id ??
-    "";
+  const requestedBlockedReason = React.useMemo(() => {
+    if (!requestedMilestone) return null;
+    const check = canSubmitForMilestone({
+      status: requestedMilestone.status,
+      submissionCount: requestedMilestone.submission_count,
+      maxResubmissions: requestedMilestone.max_resubmissions,
+    });
+    return check.allowed ? null : (check.reason ?? null);
+  }, [requestedMilestone]);
+
+  const [dismissedBlocked, setDismissedBlocked] = React.useState(false);
+
+  // Never silently fall back to another task/project when a link targets a blocked milestone.
+  const defaultId = requestedBlockedReason
+    ? ""
+    : eligibleMilestones.find((m) => m.milestone_id === initialMilestoneId)
+        ?.milestone_id ??
+      eligibleMilestones[0]?.milestone_id ??
+      "";
 
   const [selectedId, setSelectedId] = React.useState<string>(defaultId);
   const selectedMilestone =
@@ -645,6 +652,64 @@ export function EvidenceCaptureClient({
             >
               Back to My Tasks
             </Link>
+          </section>
+        ) : requestedMilestone && requestedBlockedReason && !dismissedBlocked ? (
+          <section
+            aria-label="Task unavailable for photo upload"
+            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <MilestoneStatusPill status={requestedMilestone.status} />
+              <Badge tone="neutral">{requestedMilestone.project_name}</Badge>
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-headline text-lg font-semibold text-ink">
+                {requestedMilestone.status === "approved"
+                  ? "Task Already Approved"
+                  : requestedMilestone.status === "submitted"
+                  ? "Already Sent for Review"
+                  : "Photo Upload Not Available"}
+              </h2>
+              <p className="text-sm font-medium text-ink">
+                {requestedMilestone.title}
+              </p>
+              <p className="text-xs text-ink-secondary">
+                {requestedMilestone.site_name}
+              </p>
+            </div>
+            <Alert tone="info">{requestedBlockedReason}</Alert>
+            <div className="flex flex-col gap-2">
+              {eligibleMilestones.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="field"
+                  fullWidth
+                  onClick={() => {
+                    const nextId = eligibleMilestones[0]?.milestone_id ?? "";
+                    setDismissedBlocked(true);
+                    setSelectedId(nextId);
+                    if (nextId) setGps({ status: "waiting" });
+                    router.replace("/worker/capture", { scroll: false });
+                  }}
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  Choose Another Task
+                </Button>
+              )}
+              <Link
+                href="/worker/submissions"
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-slate-100"
+              >
+                View History
+              </Link>
+              <Link
+                href="/worker"
+                className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
+              >
+                Back to My Tasks
+              </Link>
+            </div>
           </section>
         ) : !selectedMilestone ? (
           <EmptyState

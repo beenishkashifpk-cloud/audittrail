@@ -86,6 +86,7 @@ async function WorkerCaptureLoader({
 
   return (
     <EvidenceCaptureClient
+      key={params.milestoneId ?? "auto"}
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
