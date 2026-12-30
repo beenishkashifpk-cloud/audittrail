@@ -7,9 +7,12 @@ function readRepoFile(relPath: string): string {
 }
 
 describe("Master overhaul regression guards", () => {
-  it("syncs projectId to the URL when filtering the Manager Review Queue", () => {
+  it("syncs projectId to the URL and filters items locally on SSR reload in Manager Review Queue", () => {
     const src = readRepoFile("components/manager/review-queue-client.tsx");
     expect(src).toContain("syncUrlParams({ projectId: nextProjectId });");
+    expect(src).toContain("if (projectId && item.projectId !== projectId) return false;");
+    expect(src).toContain("if (siteId && item.siteId !== siteId) return false;");
+    expect(src).toContain("if (milestoneId && item.milestoneId !== milestoneId) return false;");
     expect(src).toContain('aria-label="Refresh"');
     expect(src).toContain("sr-only sm:not-sr-only");
   });

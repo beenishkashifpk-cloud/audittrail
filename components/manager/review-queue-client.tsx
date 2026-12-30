@@ -208,6 +208,9 @@ export function ReviewQueueClient({
   const filteredItems = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return queue.items.filter((item) => {
+      if (projectId && item.projectId !== projectId) return false;
+      if (siteId && item.siteId !== siteId) return false;
+      if (milestoneId && item.milestoneId !== milestoneId) return false;
       if (reviewStatus !== "all" && item.reviewStatus !== reviewStatus) {
         return false;
       }
@@ -237,7 +240,16 @@ export function ReviewQueueClient({
       }
       return true;
     });
-  }, [queue.items, search, reviewStatus, verificationStatus, duplicateStatus]);
+  }, [
+    queue.items,
+    projectId,
+    siteId,
+    milestoneId,
+    search,
+    reviewStatus,
+    verificationStatus,
+    duplicateStatus,
+  ]);
 
   const advancedFilterCount =
     (verificationStatus !== "all" ? 1 : 0) +
