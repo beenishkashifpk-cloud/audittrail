@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { sanitizeDatabaseError } from "@/lib/api/response";
@@ -84,6 +85,36 @@ function safePhashToHex(raw: string | number | null | undefined): string | null 
 }
 
 /**
+ * Lightweight per-request pending review badge count for Manager pages.
+ * Runs a single HEAD count query instead of loading the full review queue.
+ */
+export const getManagerPendingReviewCount = cache(
+  async (userId: string): Promise<number> => {
+    const memberships = await getUserProjectMemberships(userId);
+    const managerProjectIds = memberships
+      .filter((m) => m.role === "manager")
+      .map((m) => m.project_id);
+
+    if (managerProjectIds.length === 0) {
+      return 0;
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const { count, error } = await supabase
+      .from("milestones")
+      .select("id", { count: "exact", head: true })
+      .in("project_id", managerProjectIds)
+      .eq("status", "submitted");
+
+    if (error || typeof count !== "number") {
+      return 0;
+    }
+
+    return count;
+  }
+);
+
+/**
  * Loads the manager's authorized review queue using RLS-scoped queries.
  * Strictly limits all projects, sites, milestones, and submissions to projects
  * where the authenticated user holds the `manager` role.
@@ -131,6 +162,7 @@ export async function getManagerReviewQueue(
           rejected: 0,
           superseded: 0,
           verificationFailed: 0,
+          verificationNeedsAttention: 0,
           similarityFlagged: 0,
         },
         filters: { projects: [], sites: [], milestones: [] },
@@ -312,6 +344,9 @@ export async function getManagerReviewQueue(
         verificationFailed: allItems.filter(
           (i) => i.systemVerificationStatus === "failed"
         ).length,
+        verificationNeedsAttention: allItems.filter(
+          (i) => i.systemVerificationStatus !== "passed"
+        ).length,
         similarityFlagged: allItems.filter(
           (i) => i.duplicateStatus === "similar_match"
         ).length,
@@ -370,6 +405,11 @@ export async function getManagerSubmissionDetail(
     .maybeSingle();
 
   if (lookupErr) {
+    console.error("[reviews:LOOKUP_FAILED]", {
+      code: lookupErr.code,
+      message: lookupErr.message,
+      hint: lookupErr.hint,
+    });
     return {
       ok: false,
       status: 500,
@@ -846,15 +886,23 @@ export async function submitManagerReviewDecision(params: {
     endpoint: "POST:/api/manager/reviews/decision",
     limit: 60,
     windowSeconds: 600,
+    failClosed: true,
   });
 
   if (!rate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      code: "RATE_LIMITED",
-      message: "Too many review requests. Wait a moment and try again.",
-    };
+    return rate.unavailable
+      ? {
+          ok: false,
+          status: 503,
+          code: "RATE_LIMIT_UNAVAILABLE",
+          message: "Rate-limit check is temporarily unavailable. Please retry shortly.",
+        }
+      : {
+          ok: false,
+          status: 429,
+          code: "RATE_LIMITED",
+          message: "Too many review requests. Wait a moment and try again.",
+        };
   }
 
   const admin = createAdminSupabaseClient();

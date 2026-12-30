@@ -1,9 +1,15 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Profile, ProjectRole } from "@/lib/domain/types";
+
+export const getRequestSupabaseClient = cache(async () =>
+  createServerSupabaseClient()
+);
 
 export interface AuthenticatedContext {
   userId: string;
@@ -18,32 +24,42 @@ export interface ProjectMembershipSummary {
 
 /**
  * Verifies the user's JWT directly with Supabase Auth (never trusts unverified cookies alone).
+ * Wrapped in React cache() to deduplicate repeated calls within a single request.
  */
-export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+export const getAuthenticatedContext = cache(
+  async (): Promise<AuthenticatedContext | null> => {
+    const supabase = await getRequestSupabaseClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  if (error || !user || !user.email) {
-    return null;
+    if (error || !user || !user.email) {
+      return null;
+    }
+
+    const [profileRes] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, account_role, created_at, updated_at")
+        .eq("id", user.id)
+        .maybeSingle(),
+      // Warm per-request memberships cache in parallel with profile fetch to remove a serial WAN round-trip.
+      getUserProjectMemberships(user.id),
+    ]);
+
+    return {
+      userId: user.id,
+      email: user.email,
+      profile: (profileRes.data as Profile | null) ?? null,
+    };
   }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, full_name, email, account_role, created_at, updated_at")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  return {
-    userId: user.id,
-    email: user.email,
-    profile: (profile as Profile | null) ?? null,
-  };
-}
+);
 
 export async function requireAuthenticatedPage(): Promise<AuthenticatedContext> {
+  // Defer authenticated SSR rendering to real requests so Supabase SSR's internal
+  // session load never calls Date.now() during Next.js 16 Cache Components prerendering.
+  await connection();
   const ctx = await getAuthenticatedContext();
   if (!ctx) {
     redirect("/login");
@@ -51,21 +67,21 @@ export async function requireAuthenticatedPage(): Promise<AuthenticatedContext> 
   return ctx;
 }
 
-export async function getUserProjectMemberships(
-  userId: string
-): Promise<ProjectMembershipSummary[]> {
-  const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("project_members")
-    .select("project_id, role")
-    .eq("user_id", userId);
+export const getUserProjectMemberships = cache(
+  async (userId: string): Promise<ProjectMembershipSummary[]> => {
+    const supabase = await getRequestSupabaseClient();
+    const { data, error } = await supabase
+      .from("project_members")
+      .select("project_id, role")
+      .eq("user_id", userId);
 
-  if (error || !data) {
-    return [];
+    if (error || !data) {
+      return [];
+    }
+
+    return data as ProjectMembershipSummary[];
   }
-
-  return data as ProjectMembershipSummary[];
-}
+);
 
 export async function verifyProjectRole(
   projectId: string,

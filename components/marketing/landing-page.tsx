@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   CloudRain,
   Eye,
+  EyeOff,
   Fingerprint,
   FolderKanban,
   Lock,
@@ -19,6 +20,13 @@ import {
 } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
 import { cn } from "@/lib/utils/cn";
+import {
+  LandingCursorGlow,
+  RevealOnScroll,
+  TiltCard,
+  useLandingScrollFlag,
+} from "./landing-effects";
+import "./landing-theme.css";
 
 type PreviewTab = "manager" | "worker" | "client";
 
@@ -28,9 +36,13 @@ const previewModes: Record<
   PreviewTab,
   {
     label: string;
+    mobileLabel: string;
     contextLabel: string;
     milestone: string;
     site: string;
+    overlayLabel: string;
+    overlayDetail: string;
+    overlayDot: string;
     statusLabel: string;
     statusTone: StatusTone;
     signals: Array<{ label: string; value: string; tone: StatusTone }>;
@@ -38,59 +50,107 @@ const previewModes: Record<
 > = {
   manager: {
     label: "Manager Review",
+    mobileLabel: "Manager",
     contextLabel: "Review Queue · Illustrative Preview",
     milestone: "Mounting Rail Anchoring",
     site: "Sector B Commercial Solar",
+    overlayLabel: "Manager Queue",
+    overlayDetail: "Awaiting sign-off",
+    overlayDot: "bg-[#F4B740]",
     statusLabel: "Pending Manager Decision",
     statusTone: "warning",
     signals: [
-      { label: "Location check", value: "Inside 150m site boundary", tone: "verified" },
-      { label: "Photo check", value: "No exact duplicate match", tone: "verified" },
-      { label: "Evidence link", value: "Private, sign-in required", tone: "info" },
+      {
+        label: "Location check",
+        value: "Inside 150m site boundary",
+        tone: "verified",
+      },
+      {
+        label: "Photo check",
+        value: "No exact duplicate match",
+        tone: "verified",
+      },
+      {
+        label: "Evidence link",
+        value: "Private, sign-in required",
+        tone: "info",
+      },
     ],
   },
   worker: {
     label: "Worker Capture",
+    mobileLabel: "Worker",
     contextLabel: "Field Flow · Illustrative Preview",
     milestone: "Mounting Rail Anchoring",
     site: "Sector B Commercial Solar",
+    overlayLabel: "Field Capture",
+    overlayDetail: "Live photo submitted",
+    overlayDot: "bg-[#F4B740]",
     statusLabel: "Receipt Confirmed",
     statusTone: "info",
     signals: [
-      { label: "Capture mode", value: "Live site camera photo", tone: "verified" },
-      { label: "Site context", value: "Attached to milestone", tone: "verified" },
-      { label: "Next step", value: "Awaiting Manager review", tone: "warning" },
+      {
+        label: "Capture mode",
+        value: "Live site camera photo",
+        tone: "verified",
+      },
+      {
+        label: "Site context",
+        value: "Attached to milestone",
+        tone: "verified",
+      },
+      {
+        label: "Next step",
+        value: "Awaiting Manager review",
+        tone: "warning",
+      },
     ],
   },
   client: {
     label: "Client Portal",
+    mobileLabel: "Client",
     contextLabel: "Read-Only Portal · Illustrative Preview",
     milestone: "Mounting Rail Anchoring",
     site: "Sector B Commercial Solar",
+    overlayLabel: "Client Portal",
+    overlayDetail: "Approved view only",
+    overlayDot: "bg-[#2DD4BF]",
     statusLabel: "Approved for Client",
     statusTone: "verified",
     signals: [
-      { label: "Progress rule", value: "Approved milestones only", tone: "verified" },
-      { label: "Photo access", value: "Private viewing link", tone: "info" },
-      { label: "Internal notes", value: "Hidden by default", tone: "verified" },
+      {
+        label: "Progress rule",
+        value: "Approved milestones only",
+        tone: "verified",
+      },
+      {
+        label: "Photo access",
+        value: "Private viewing link",
+        tone: "info",
+      },
+      {
+        label: "Internal notes",
+        value: "Hidden by default",
+        tone: "verified",
+      },
     ],
   },
 };
 
 function badgeClasses(tone: StatusTone) {
   if (tone === "verified") {
-    return "border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)]";
+    return "border-[var(--lt-teal-border)] bg-[var(--lt-teal-bg)] text-[var(--lt-teal-ink)]";
   }
   if (tone === "warning") {
-    return "border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-ink)]";
+    return "border-[var(--lt-amber-border)] bg-[var(--lt-amber-bg)] text-[var(--lt-amber-ink)]";
   }
-  return "border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-[var(--status-info-ink)]";
+  return "border-[#102A43]/20 bg-[#102A43]/8 text-[#102A43]";
 }
 
 function valueClasses(tone: StatusTone) {
-  if (tone === "verified") return "text-verified";
-  if (tone === "warning") return "text-warning";
-  return "text-accent";
+  if (tone === "verified") return "text-[#0F766E]";
+  if (tone === "warning") return "text-[#7A4E00]";
+  return "text-[#102A43]";
 }
 
 const workflowStages = [
@@ -123,72 +183,128 @@ const workflowStages = [
 const capabilityItems = [
   {
     icon: MapPin,
-    title: "Site-aware photo capture",
-    desc: "Keep milestone photos tied directly to each project site and its configured boundary instead of scattered chats.",
+    title: "Project-Based Photo Updates",
+    desc: "Workers upload photos directly to the correct project and work location.",
+    supporting: {
+      icon: MapPin,
+      text: "Every photo stays linked to its project.",
+    },
   },
   {
     icon: Fingerprint,
-    title: "Duplicate & similar-photo checks",
-    desc: "Flag exact repeats and visually similar uploads early so Managers can review them before sign-off.",
+    title: "Photo Checks Before Approval",
+    desc: "The system checks for repeated or similar photos so Managers can review them before approval.",
+    supporting: {
+      icon: ShieldCheck,
+      text: "Possible duplicate photos are flagged for review.",
+    },
   },
   {
     icon: ClipboardCheck,
-    title: "Recorded Manager approvals",
-    desc: "Keep approvals, rejection reasons, and optional delay records together in one clear project history.",
+    title: "Clear Manager Decisions",
+    desc: "Managers can approve or reject submitted work and record reasons or delay details.",
     supporting: {
       icon: CloudRain,
-      text: "Optional Open-Meteo rainfall records for delay review.",
+      text: "Weather information can also help Managers review delays.",
     },
   },
   {
     icon: Lock,
-    title: "Read-only client portal",
-    desc: "Share approved progress and photos with clients while pending work and internal notes stay private.",
+    title: "Simple Client Progress View",
+    desc: "Clients can view approved project photos and progress without seeing private team discussions or pending work.",
+    supporting: {
+      icon: EyeOff,
+      text: "Clients see approved updates only.",
+    },
   },
 ];
 
 const trustPillars = [
   {
     icon: Lock,
-    title: "Private evidence access",
-    desc: "Photos stay in private storage and open only through short-lived authorized links.",
+    title: "Private Project Photos",
+    desc: "Project photos are protected and only shared with people who have permission to view them.",
   },
   {
     icon: Users,
-    title: "Project-based permissions",
-    desc: "Manager, Worker, and Client access is verified on the server for every project.",
+    title: "The Right Access for Everyone",
+    desc: "Managers, Workers, and Clients can only access the project information allowed for their role.",
   },
   {
     icon: ShieldCheck,
-    title: "Manager decision log",
-    desc: "Approvals and rejection reasons remain preserved in an append-only review history.",
+    title: "Clear Review History",
+    desc: "Manager approvals and rejection reasons are saved so project decisions can be reviewed later.",
   },
 ];
 
+const TAB_ORDER: PreviewTab[] = ["manager", "worker", "client"];
+
 export function LandingPage() {
   const [activeTab, setActiveTab] = React.useState<PreviewTab>("manager");
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const tabRefs = React.useRef<Record<PreviewTab, HTMLButtonElement | null>>({
+    manager: null,
+    worker: null,
+    client: null,
+  });
   const currentPreview = previewModes[activeTab];
 
+  useLandingScrollFlag(rootRef);
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    tab: PreviewTab
+  ) => {
+    const currentIndex = TAB_ORDER.indexOf(tab);
+    let nextIndex = -1;
+
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % TAB_ORDER.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = TAB_ORDER.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    const nextTab = TAB_ORDER[nextIndex];
+    setActiveTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
+
   return (
-    <div id="top" className="flex min-h-screen flex-col bg-canvas text-ink">
+    <div
+      id="top"
+      ref={rootRef}
+      data-scrolled="false"
+      className="landing-theme flex min-h-screen flex-col"
+    >
+      <LandingCursorGlow />
       <PublicHeader />
 
       <main className="flex-1">
-        {/* 1. Hero — Product-led with one real jobsite photo + compact Illustrative Preview */}
-        <section className="border-b border-border bg-surface">
+        {/* 1. Hero — Canvas ground, Navy identity, Amber CTA & tilted solar preview */}
+        <section className="lt-hero-surface">
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
-            {/* Copy & CTAs (always first on mobile) */}
+            {/* Copy & CTAs (immediately visible above the fold) */}
             <div className="flex flex-col gap-5 lg:col-span-5">
-              <p className="inline-flex items-center gap-2 self-start rounded-full border border-[var(--status-verified-border)] bg-[var(--status-verified-bg)] px-3 py-1 text-xs font-semibold text-[var(--status-verified-ink)]">
-                <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              <p className="inline-flex items-center gap-2 self-start rounded-full border border-[var(--lt-teal-border)] bg-[var(--lt-teal-bg)] px-3.5 py-1 text-xs font-semibold text-[var(--lt-teal-ink)] shadow-2xs">
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[#0F766E]"
+                  aria-hidden="true"
+                />
                 <span>Construction &amp; solar project teams</span>
               </p>
 
-              <h1 className="font-headline text-3xl leading-[1.15] font-bold tracking-tight text-ink sm:text-5xl sm:leading-[1.08]">
+              <h1 className="font-headline text-3xl leading-[1.13] font-bold tracking-tight text-[#102A43] sm:text-5xl sm:leading-[1.06]">
                 Proof of work you can actually audit.
               </h1>
 
-              <p className="max-w-lg text-base leading-relaxed text-ink-secondary sm:text-lg">
+              <p className="max-w-lg text-base leading-relaxed text-[#334E68] sm:text-lg">
                 Capture site photos against project milestones, review location
                 and photo-check signals, and share only approved progress with
                 clients.
@@ -197,14 +313,14 @@ export function LandingPage() {
               <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
                 <Link
                   href="/signup"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-hover"
+                  className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
                 >
                   <span>Get Started</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="lt-btn-arrow h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/#how-it-works"
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-border-strong bg-surface px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle"
+                  className="lt-btn-outline inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
                 >
                   See How It Works
                 </Link>
@@ -212,299 +328,406 @@ export function LandingPage() {
 
               <ul
                 aria-label="Key workflow benefits"
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-xs font-semibold text-ink-secondary"
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#D9E2EC] pt-4 text-xs font-semibold text-[#334E68]"
               >
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-[#0F766E]"
+                    aria-hidden="true"
+                  />
                   <span>Site-aware capture</span>
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-[#0F766E]"
+                    aria-hidden="true"
+                  />
                   <span>Manager-led review</span>
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-verified" aria-hidden="true" />
+                  <CheckCircle2
+                    className="h-3.5 w-3.5 text-[#0F766E]"
+                    aria-hidden="true"
+                  />
                   <span>Approved client updates</span>
                 </li>
               </ul>
             </div>
 
-            {/* Integrated Hero Visual — 1 local photo + 1 compact HTML/CSS preview */}
+            {/* Integrated Hero Visual — 1 local WebP + interactive role preview */}
             <div id="preview" className="lg:col-span-7">
-              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-navy shadow-[var(--shadow-elevated)] ring-1 ring-slate-900/5">
-                {/* Asset 1: Properly licensed local WebP solar site photo */}
-                <div className="relative aspect-[3/2] w-full overflow-hidden">
-                  <Image
-                    src="/images/hero-solar-site.webp"
-                    alt="Two solar construction professionals in hard hats and high-visibility vests inspecting a commercial photovoltaic array on site"
-                    width={1200}
-                    height={800}
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 58vw"
-                    className="h-full w-full object-cover object-center"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/20 to-navy/25"
-                  />
+              <TiltCard maxTilt={2.6} className="rounded-2xl">
+                <div className="lt-hero-preview overflow-hidden rounded-2xl">
+                  {/* Single local WebP asset with live role overlay indicator */}
+                  <div className="relative aspect-[3/2] w-full overflow-hidden bg-[#102A43]">
+                    <Image
+                      src="/images/hero-solar-site.webp"
+                      alt="Two solar construction professionals in hard hats and high-visibility vests inspecting a commercial photovoltaic array on site"
+                      width={1200}
+                      height={800}
+                      priority
+                      fetchPriority="high"
+                      sizes="(max-width: 1024px) 100vw, 58vw"
+                      className="h-full w-full object-cover object-center"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#102A43]/85 via-[#102A43]/15 to-[#102A43]/28"
+                    />
 
-                  {/* Subtle animated site boundary marker */}
-                  <div className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-navy/80 px-3 py-1.5 text-xs font-medium text-on-navy backdrop-blur-xs">
-                    <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                      <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#5EEAD4]" />
-                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#14B8A6]" />
-                    </span>
-                    <span>Sector B Commercial Solar · 150m site boundary</span>
+                    {/* Top site boundary pill */}
+                    <div className="absolute top-3 left-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#102A43]/82 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs">
+                      <span
+                        className="relative flex h-2.5 w-2.5"
+                        aria-hidden="true"
+                      >
+                        <span className="animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#5EEAD4]" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#0F766E] ring-2 ring-[#5EEAD4]/60" />
+                      </span>
+                      <span>Sector B Commercial Solar · 150m site boundary</span>
+                    </div>
+
+                    {/* Dynamic bottom role overlay badge synced with active tab */}
+                    <div
+                      key={`overlay-${activeTab}`}
+                      className="lt-signal-swap absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#102A43]/84 px-3.5 py-2 text-xs text-white backdrop-blur-sm"
+                    >
+                      <span className="inline-flex items-center gap-2 font-semibold">
+                        <span
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            currentPreview.overlayDot
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span>{currentPreview.overlayLabel}</span>
+                      </span>
+                      <span className="telemetry text-xs text-[#D9E2EC]">
+                        {currentPreview.overlayDetail}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {/* Asset 2: Compact, genuine HTML/CSS Illustrative Preview card */}
-                <div className="animate-fade-up border-t border-navy-border bg-surface p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="telemetry text-[11px] font-medium text-ink-muted">
-                        {currentPreview.contextLabel}
-                      </p>
-                      <p className="mt-0.5 font-headline text-base font-bold text-ink">
-                        {currentPreview.milestone}
-                      </p>
+                  {/* Interactive Role Preview Panel */}
+                  <div className="animate-fade-up border-t border-[#D9E2EC] bg-white p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 border-b border-[#E6EDF4] pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="telemetry text-xs font-medium text-[#52606D]">
+                          {currentPreview.contextLabel}
+                        </p>
+                        <p className="mt-0.5 font-headline text-base font-bold text-[#102A43]">
+                          {currentPreview.milestone}
+                        </p>
+                      </div>
+
+                      <div
+                        role="tablist"
+                        aria-label="Preview workspace role"
+                        className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-1 sm:inline-flex sm:w-auto sm:items-center"
+                      >
+                        {TAB_ORDER.map((tab) => {
+                          const active = activeTab === tab;
+                          return (
+                            <button
+                              key={tab}
+                              ref={(el) => {
+                                tabRefs.current[tab] = el;
+                              }}
+                              id={`preview-tab-${tab}`}
+                              type="button"
+                              role="tab"
+                              tabIndex={active ? 0 : -1}
+                              aria-selected={active}
+                              aria-controls="preview-tabpanel"
+                              onClick={() => setActiveTab(tab)}
+                              onKeyDown={(e) => handleTabKeyDown(e, tab)}
+                              className={cn(
+                                "flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-center text-xs leading-tight font-semibold transition-all duration-200 sm:min-h-[36px] sm:px-3 sm:whitespace-nowrap",
+                                active
+                                  ? "bg-[#102A43] text-white shadow-xs"
+                                  : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
+                              )}
+                            >
+                              <span className="sm:hidden">
+                                {previewModes[tab].mobileLabel}
+                              </span>
+                              <span className="hidden sm:inline">
+                                {previewModes[tab].label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <div
-                      role="tablist"
-                      aria-label="Preview workspace role"
-                      className="grid w-full grid-cols-3 gap-1 rounded-lg bg-subtle p-1 sm:inline-flex sm:w-auto sm:items-center"
+                      id="preview-tabpanel"
+                      role="tabpanel"
+                      aria-labelledby={`preview-tab-${activeTab}`}
+                      className="mt-3.5 space-y-3"
                     >
-                      {(Object.keys(previewModes) as PreviewTab[]).map((tab) => {
-                        const active = activeTab === tab;
-                        return (
-                          <button
-                            key={tab}
-                            id={`preview-tab-${tab}`}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            aria-controls="preview-tabpanel"
-                            onClick={() => setActiveTab(tab)}
-                            className={cn(
-                              "flex min-h-[44px] items-center justify-center rounded-md px-1 py-1.5 text-center text-[11px] leading-tight font-semibold transition-colors cursor-pointer sm:min-h-[36px] sm:px-2.5 sm:py-1.5 sm:text-xs sm:whitespace-nowrap",
-                              active
-                                ? "bg-surface text-ink shadow-xs ring-1 ring-border/80"
-                                : "text-ink-secondary hover:text-ink"
-                            )}
-                          >
-                            {previewModes[tab].label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div
-                    id="preview-tabpanel"
-                    role="tabpanel"
-                    aria-labelledby={`preview-tab-${activeTab}`}
-                    className="mt-3 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
-                        <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                        <span>{currentPreview.site}</span>
-                      </span>
-                      <span
-                        key={activeTab}
-                        className={cn(
-                          "animate-badge-reveal inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                          badgeClasses(currentPreview.statusTone)
-                        )}
-                      >
-                        {currentPreview.statusLabel}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {currentPreview.signals.map((sig) => (
-                        <div
-                          key={sig.label}
-                          className="rounded-lg border border-border bg-canvas px-3 py-2"
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#334E68]">
+                          <MapPin
+                            className="h-3.5 w-3.5 text-[#0F766E]"
+                            aria-hidden="true"
+                          />
+                          <span>{currentPreview.site}</span>
+                        </span>
+                        <span
+                          key={activeTab}
+                          className={cn(
+                            "animate-badge-reveal inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+                            badgeClasses(currentPreview.statusTone)
+                          )}
                         >
-                          <p className="text-[11px] font-medium text-ink-muted">
-                            {sig.label}
-                          </p>
-                          <p className={cn("mt-0.5 text-xs font-semibold", valueClasses(sig.tone))}>
-                            {sig.value}
-                          </p>
-                        </div>
-                      ))}
+                          {currentPreview.statusLabel}
+                        </span>
+                      </div>
+
+                      <div
+                        key={`signals-${activeTab}`}
+                        className="lt-signal-swap grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                      >
+                        {currentPreview.signals.map((sig) => (
+                          <div
+                            key={sig.label}
+                            className="rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-3 py-2.5 transition-colors hover:border-[#B4C6D8]"
+                          >
+                            <p className="text-xs font-medium text-[#52606D]">
+                              {sig.label}
+                            </p>
+                            <p
+                              className={cn(
+                                "mt-0.5 text-xs font-semibold",
+                                valueClasses(sig.tone)
+                              )}
+                            >
+                              {sig.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </TiltCard>
             </div>
           </div>
         </section>
 
         {/* 2. Four-Stage Workflow */}
-        <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+        <section
+          id="how-it-works"
+          className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20"
+        >
           <div id="solution" className="sr-only" aria-hidden="true" />
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-semibold tracking-wider text-accent uppercase">
-              How It Works
-            </p>
-            <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              Four stages from project setup to client visibility
-            </h2>
-          </div>
+          <RevealOnScroll>
+            <div className="max-w-2xl space-y-2.5">
+              <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#0F766E] uppercase">
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
+                  aria-hidden="true"
+                />
+                <span>How It Works</span>
+              </p>
+              <h2 className="font-headline text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">
+                Four stages from project setup to client visibility
+              </h2>
+            </div>
+          </RevealOnScroll>
 
-          <ol className="relative mt-9 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <ol className="relative mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-9 right-10 left-10 hidden h-px bg-slate-200 lg:block"
+              className="pointer-events-none absolute top-11 right-12 left-12 hidden h-px bg-gradient-to-r from-[#D9E2EC] via-[#F4B740]/60 to-[#0F766E]/40 lg:block"
             />
-            {workflowStages.map((stage) => {
+            {workflowStages.map((stage, idx) => {
               const Icon = stage.icon;
               return (
-                <li
-                  key={stage.step}
-                  className="relative flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--status-info-border)] bg-[var(--status-info-bg)] text-accent">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="telemetry text-xs font-semibold text-ink-muted">
-                      Stage {stage.step}
-                    </span>
-                  </div>
-                  <h3 className="font-headline text-base font-bold text-ink">
-                    {stage.title}
-                  </h3>
-                  <p className="text-sm leading-6 text-ink-secondary">
-                    {stage.desc}
-                  </p>
+                <li key={stage.step} className="relative flex">
+                  <RevealOnScroll
+                    delayMs={idx * 65}
+                    className="flex w-full"
+                  >
+                    <TiltCard maxTilt={3.2} className="flex w-full rounded-xl">
+                      <div className="lt-stage-card flex h-full w-full flex-col gap-3.5 rounded-xl p-5 sm:p-6">
+                        <div className="flex items-center justify-between">
+                          <span className="lt-stage-icon relative z-10 flex h-11 w-11 items-center justify-center rounded-xl">
+                            <Icon className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <span className="lt-stage-label telemetry rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                            Stage {stage.step}
+                          </span>
+                        </div>
+                        <h3 className="font-headline text-base font-bold text-[#F4B740]">
+                          {stage.title}
+                        </h3>
+                        <p className="text-sm leading-6 text-[#F4B740]">
+                          {stage.desc}
+                        </p>
+                      </div>
+                    </TiltCard>
+                  </RevealOnScroll>
                 </li>
               );
             })}
           </ol>
         </section>
 
-        {/* 3. Core Capabilities + Compact Accountability Section */}
-        <section id="features" className="border-t border-slate-200/80 bg-surface">
-          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
-            <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                Core Capabilities
-              </p>
-              <h2 className="font-headline text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Clear verification workflows without scattered site updates
-              </h2>
-              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
-                Photos, check signals, rework feedback, and client progress stay
-                organized by milestone.
-              </p>
-            </div>
+        {/* 3. Keep Every Project Update in One Place — Navy ground, Amber heading & highlights, White cards */}
+        <section id="features" className="lt-cap-section">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+            <RevealOnScroll>
+              <div className="max-w-2xl space-y-2.5">
+                <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#F4B740] uppercase">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
+                    aria-hidden="true"
+                  />
+                  <span>Core Capabilities</span>
+                </p>
+                <h2 className="font-headline text-2xl font-bold tracking-tight text-[#F4B740] sm:text-3xl">
+                  Keep Every Project Update in One Place
+                </h2>
+                <p className="text-sm leading-relaxed text-white sm:text-base">
+                  Photos, work updates, review decisions, and client progress —
+                  all organized by project stage.
+                </p>
+              </div>
+            </RevealOnScroll>
 
-            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {capabilityItems.map((item) => {
+            <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2">
+              {capabilityItems.map((item, idx) => {
                 const Icon = item.icon;
+                const SupportIcon = item.supporting.icon;
                 return (
-                  <article
+                  <RevealOnScroll
                     key={item.title}
-                    className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-canvas/70 p-6 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300"
+                    delayMs={idx * 65}
+                    className="flex"
                   >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200/90 bg-surface text-accent shadow-xs">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <h3 className="font-headline text-base font-bold text-ink">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm leading-6 text-ink-secondary">
-                      {item.desc}
-                    </p>
-                    {item.supporting && (
-                      <p className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] leading-5 font-medium text-ink-secondary">
-                        <item.supporting.icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                    <article className="lt-cap-card flex h-full w-full flex-col gap-3 rounded-2xl p-6">
+                      <span className="lt-cap-icon flex h-11 w-11 items-center justify-center rounded-xl">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <h3 className="mt-1 font-headline text-lg font-bold text-[#102A43]">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm leading-6 text-[#334E68]">
+                        {item.desc}
+                      </p>
+                      <p className="mt-auto inline-flex items-center gap-2 border-t border-[#E6EDF4] pt-3.5 text-[13px] leading-5 font-medium text-[#334E68]">
+                        <span
+                          className="lt-cap-support-icon flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
+                          aria-hidden="true"
+                        >
+                          <SupportIcon className="h-3 w-3" />
+                        </span>
                         <span>{item.supporting.text}</span>
                       </p>
-                    )}
-                  </article>
+                    </article>
+                  </RevealOnScroll>
                 );
               })}
-            </div>
-
-            {/* Compact Trust & Accountability Band */}
-            <div
-              id="security"
-              className="mt-10 rounded-2xl border border-slate-200/90 bg-canvas/70 p-6 shadow-[var(--shadow-card)] sm:p-8"
-            >
-              <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
-                <div className="space-y-2 lg:col-span-4">
-                  <p className="text-xs font-semibold tracking-wider text-verified uppercase">
-                    Trust &amp; Accountability
-                  </p>
-                  <h2 className="font-headline text-xl font-bold tracking-tight text-ink sm:text-2xl">
-                    Evidence with context. Decisions with accountability.
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 lg:col-span-8">
-                  {trustPillars.map((pillar) => {
-                    const Icon = pillar.icon;
-                    return (
-                      <div key={pillar.title} className="space-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
-                          <Icon className="h-4 w-4 shrink-0 text-verified" aria-hidden="true" />
-                          <span>{pillar.title}</span>
-                        </span>
-                        <p className="text-sm leading-relaxed text-ink-secondary">
-                          {pillar.desc}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <p className="mt-6 border-t border-slate-200/80 pt-4 text-xs leading-relaxed text-ink-secondary">
-                Automated location and photo checks support review. They do not
-                independently prove that work was completed or that a person was
-                present. Final decisions remain with the Manager.
-              </p>
             </div>
           </div>
         </section>
 
-        {/* 4. Final CTA */}
-        <section className="relative overflow-hidden bg-navy text-on-navy">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_right,rgba(30,64,175,0.28),transparent_55%)]"
-          />
-          <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-12 sm:px-6 md:flex-row md:items-center lg:px-8 lg:py-16">
-            <div className="max-w-xl space-y-2">
-              <h2 className="font-headline text-2xl font-bold tracking-tight text-on-navy sm:text-3xl">
-                Bring clear accountability to every project.
-              </h2>
-              <p className="text-sm leading-relaxed text-on-navy-surface/90 sm:text-base">
-                Create a private account for project access, or sign in to your
-                assigned Manager, Worker, or Client workspace.
-              </p>
-            </div>
+        {/* 3b. Trust & Accountability — Original colors & visual design preserved; wording updated only */}
+        <section className="bg-white">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+            <RevealOnScroll delayMs={80}>
+              <div
+                id="security"
+                className="relative overflow-hidden rounded-2xl border border-[#D9E2EC] bg-[#F5F7FA] p-6 shadow-[var(--lt-shadow-card)] sm:p-8"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-[#102A43] via-[#0F766E] to-[#F4B740]"
+                />
+                <div className="flex flex-col gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+                  <div className="space-y-2.5 lg:col-span-4">
+                    <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#0F766E] uppercase">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
+                        aria-hidden="true"
+                      />
+                      <span>Trust &amp; Accountability</span>
+                    </p>
+                    <h2 className="font-headline text-xl font-bold tracking-tight text-[#102A43] sm:text-2xl">
+                      Every Update. Clear Records. Trusted Access.
+                    </h2>
+                  </div>
 
-            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-              <Link
-                href="/signup"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-surface px-6 py-3 text-sm font-semibold text-ink shadow-xs transition-colors hover:bg-subtle"
-              >
-                <span>Get Started</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-on-navy transition-colors hover:bg-white/10"
-              >
-                Sign In
-              </Link>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-8">
+                    {trustPillars.map((pillar) => {
+                      const Icon = pillar.icon;
+                      return (
+                        <div
+                          key={pillar.title}
+                          className="lt-card flex h-full flex-col gap-2 rounded-xl p-4"
+                        >
+                          <h3 className="inline-flex items-center gap-2 text-sm font-bold text-[#102A43]">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--lt-teal-bg)] text-[#0F766E]">
+                              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
+                            <span>{pillar.title}</span>
+                          </h3>
+                          <p className="text-sm leading-relaxed text-[#334E68]">
+                            {pillar.desc}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="mt-6 border-t border-[#D9E2EC] pt-4 text-xs leading-relaxed text-[#52606D]">
+                  Photo and location checks help identify possible issues, but
+                  they cannot guarantee that work was completed or that someone
+                  was physically present. Managers make the final decisions.
+                </p>
+              </div>
+            </RevealOnScroll>
+          </div>
+        </section>
+
+        {/* 4. Final CTA — Always visible (never gated behind scroll reveal) */}
+        <section className="lt-cta-band relative overflow-hidden text-white">
+          <div className="relative z-10 mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+            <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+              <div className="max-w-xl space-y-2.5">
+                <p className="telemetry text-xs font-semibold tracking-wider text-[#F4B740] uppercase">
+                  Ready to get started
+                </p>
+                <h2 className="font-headline text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  Bring clear accountability to every project.
+                </h2>
+                <p className="text-sm leading-relaxed text-[#D9E2EC] sm:text-base">
+                  Create a private account for project access, or sign in to
+                  your assigned Manager, Worker, or Client workspace.
+                </p>
+              </div>
+
+              <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+                <Link
+                  href="/signup"
+                  className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
+                >
+                  <span>Get Started</span>
+                  <ArrowRight
+                    className="lt-btn-arrow h-4 w-4"
+                    aria-hidden="true"
+                  />
+                </Link>
+                <Link
+                  href="/login"
+                  className="lt-btn-navy-ghost inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
+                >
+                  Sign In
+                </Link>
+              </div>
             </div>
           </div>
         </section>

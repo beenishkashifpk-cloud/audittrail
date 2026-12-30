@@ -1,15 +1,17 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { ManagerShell } from "@/components/layout/manager-shell";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { CardSkeleton } from "@/components/ui";
 import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
 import type { ProjectRole } from "@/lib/domain/types";
 import { isSupabasePublicEnvConfigured } from "@/lib/env";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getManagerPendingReviewCount } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
   title: "Account & Settings",
@@ -25,6 +27,9 @@ async function SettingsLoader({
     searchParams,
   ]);
   const memberships = await getUserProjectMemberships(ctx.userId);
+  const rolesSet = new Set(memberships.map((m) => m.role));
+  const isManagerOrAdmin =
+    rolesSet.has("manager") || ctx.profile?.account_role === "admin";
   const defaultWorkspace = resolveWorkspaceForMemberships(
     memberships,
     ctx.profile?.account_role
@@ -32,11 +37,16 @@ async function SettingsLoader({
   const supabaseConfigured = isSupabasePublicEnvConfigured();
 
   const projectIds = memberships.map((m) => m.project_id);
-  const supabase = await createServerSupabaseClient();
-  const { data: projects, error: projectsError } =
-    projectIds.length > 0
-      ? await supabase.from("projects").select("id, name").in("id", projectIds)
-      : { data: [], error: null };
+  const supabase = await getRequestSupabaseClient();
+  const [{ data: projects, error: projectsError }, pendingReviewCount] =
+    await Promise.all([
+      projectIds.length > 0
+        ? supabase.from("projects").select("id, name").in("id", projectIds)
+        : Promise.resolve({ data: [], error: null }),
+      isManagerOrAdmin
+        ? getManagerPendingReviewCount(ctx.userId)
+        : Promise.resolve(0),
+    ]);
 
   if (projectsError) {
     console.error("[settings:PROJECTS_LOAD_FAILED]", projectsError);
@@ -46,7 +56,7 @@ async function SettingsLoader({
     (projects ?? []).map((p) => [p.id as string, p.name as string])
   );
 
-  return (
+  const settingsContent = (
     <SettingsClient
       initialFullName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       email={ctx.email}
@@ -60,8 +70,30 @@ async function SettingsLoader({
       defaultWorkspace={defaultWorkspace}
       recoveryMode={params.recovery === "1"}
       supabaseConfigured={supabaseConfigured}
+      inManagerShell={isManagerOrAdmin}
     />
   );
+
+  if (isManagerOrAdmin) {
+    const authorizedRoles =
+      rolesSet.size > 0
+        ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
+        : ["Admin"];
+
+    return (
+      <ManagerShell
+        pageTitle="Profile & Account"
+        userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
+        userEmail={ctx.email}
+        authorizedRoles={authorizedRoles}
+        pendingReviewCount={pendingReviewCount}
+      >
+        {settingsContent}
+      </ManagerShell>
+    );
+  }
+
+  return settingsContent;
 }
 
 export default function SettingsPage(props: {

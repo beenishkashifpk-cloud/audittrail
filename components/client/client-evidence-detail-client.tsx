@@ -17,6 +17,8 @@ import {
   Alert,
   Badge,
   Button,
+  DuplicateStatusPill,
+  LocalDateTime,
   LocationStatusPill,
   Modal,
 } from "@/components/ui";
@@ -83,7 +85,7 @@ export function ClientEvidenceDetailClient({
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/client/evidence"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Approved Photos
@@ -213,26 +215,34 @@ export function ClientEvidenceDetailClient({
               </p>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Expected Date</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(detail.milestoneDueAt).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={detail.milestoneDueAt}
+                  variant="dateTime"
+                  timeZone={detail.siteTimezone}
+                  className="telemetry text-ink"
+                />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Photo Submitted</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(detail.receivedAt).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={detail.receivedAt}
+                  variant="dateTime"
+                  className="telemetry text-ink"
+                />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Approved On</span>
-                <span
-                  suppressHydrationWarning
-                  className="telemetry font-semibold text-verified"
-                >
-                  {detail.approvedAt
-                    ? new Date(detail.approvedAt).toLocaleString()
-                    : "Approved"}
-                </span>
+                {detail.approvedAt ? (
+                  <LocalDateTime
+                    iso={detail.approvedAt}
+                    variant="dateTime"
+                    className="telemetry font-semibold text-verified"
+                  />
+                ) : (
+                  <span className="telemetry font-semibold text-verified">
+                    Approved
+                  </span>
+                )}
               </div>
             </div>
 
@@ -252,6 +262,12 @@ export function ClientEvidenceDetailClient({
                     <span className="telemetry text-ink">
                       {formatClientDistanceCompact(detail.distanceFromSiteMeters)}
                     </span>
+                  </div>
+                )}
+                {detail.duplicateStatus !== null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-ink-secondary">Photo Reuse Check</span>
+                    <DuplicateStatusPill status={detail.duplicateStatus} />
                   </div>
                 )}
               </div>

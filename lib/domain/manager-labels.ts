@@ -99,9 +99,14 @@ export function formatWeatherSourceLabel(
 ): string {
   switch (dataSource) {
     case "era5_archive":
-      return "Confirmed weather archive";
+      return "Historical reanalysis (ERA5)";
+    case "forecast_past_days":
     case "forecast":
-      return "Recent forecast";
+      return "Forecast model (recent days)";
+    case "upcoming_forecast":
+      return "Forecast model (upcoming)";
+    case "unavailable":
+      return "Weather data unavailable";
     case null:
     case undefined:
     case "":
@@ -154,13 +159,19 @@ export function formatNotificationEventLabel(eventType: string): string {
   switch (eventType) {
     case "submission_received":
     case "evidence_submitted":
-      return "Photo submitted";
+      return "New evidence submitted";
     case "submission_approved":
     case "milestone_approved":
+    case "evidence_approved":
       return "Evidence approved";
     case "submission_rejected":
     case "milestone_rejected":
-      return "Resubmission requested";
+    case "evidence_rejected":
+      return "Evidence rejected";
+    case "penalty_applied":
+      return "Late-fee update";
+    case "weather_exemption_granted":
+      return "Weather delay accepted";
     case "penalty_assessed":
     case "delay_assessed":
       return "Delay check updated";
@@ -171,6 +182,201 @@ export function formatNotificationEventLabel(eventType: string): string {
     default:
       return humanizeToken(eventType);
   }
+}
+
+export function formatNotificationActivityMessage(params: {
+  eventType: string;
+  milestoneTitle?: string | null;
+  fallbackSubject?: string | null;
+}): string {
+  const label = formatNotificationEventLabel(params.eventType);
+  const cleanMilestone = params.milestoneTitle?.trim();
+  if (cleanMilestone) {
+    return `${label}: ${cleanMilestone}`;
+  }
+
+  const rawSubject = params.fallbackSubject?.trim() ?? "";
+  if (rawSubject) {
+    const withoutDemoPrefix = rawSubject.replace(/^\[Demo\s*->[^\]]*\]\s*/i, "");
+    const withoutProjectSuffix = withoutDemoPrefix.replace(/\s*\([^()]*\)\s*$/, "");
+    const colonIdx = withoutProjectSuffix.indexOf(":");
+    if (colonIdx !== -1 && colonIdx < withoutProjectSuffix.length - 1) {
+      const subjectDetail = withoutProjectSuffix.slice(colonIdx + 1).trim();
+      if (subjectDetail) {
+        return `${label}: ${subjectDetail}`;
+      }
+    }
+    return withoutProjectSuffix || label;
+  }
+
+  return label;
+}
+
+const SYNTHETIC_DEMO_NAME_RE = /^(?:worker|manager|client|admin)\.demo$/i;
+
+export function formatRecipientDisplayLabel(params: {
+  recipientName?: string | null;
+  recipientEmail?: string | null;
+  eventType?: string | null;
+}): string {
+  const name = params.recipientName?.trim() ?? "";
+  const email = params.recipientEmail?.trim().toLowerCase() ?? "";
+
+  if (name && !SYNTHETIC_DEMO_NAME_RE.test(name) && !name.includes("@")) {
+    return name;
+  }
+
+  const token = `${name} ${email}`.toLowerCase();
+  if (token.includes("manager")) return "Project Manager";
+  if (token.includes("worker")) return "Field Worker";
+  if (token.includes("client")) return "Client";
+  if (token.includes("admin")) return "Administrator";
+
+  if (params.eventType === "evidence_submitted") return "Project Manager";
+  if (
+    params.eventType === "evidence_approved" ||
+    params.eventType === "evidence_rejected" ||
+    params.eventType === "penalty_applied" ||
+    params.eventType === "weather_exemption_granted"
+  ) {
+    return "Field Worker";
+  }
+
+  return "Team member";
+}
+
+export function sanitizeCustomerNotificationText(
+  raw: string | null | undefined
+): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (
+    /RESEND_API_KEY|EMAIL_DEMO_OVERRIDE_TO|resend\s+api\s+key|not\s+configured/i.test(
+      trimmed
+    )
+  ) {
+    return "Email updates are not set up yet. Your team can still see updates in AuditTrail.";
+  }
+  return trimmed;
+}
+
+export interface ManagerDecisionDisplay {
+  kind:
+    | "weather_accepted"
+    | "weather_not_accepted"
+    | "amount_adjusted"
+    | "info_only"
+    | "delay_checked";
+  label: string;
+  tone: "verified" | "neutral" | "info";
+  isInformational: boolean;
+  explanation: string | null;
+  weatherDate: string | null;
+  rainfallText: string | null;
+  thresholdText: string | null;
+}
+
+export function classifyManagerDecisionDisplay(params: {
+  eventType?: string;
+  reason?: string | null;
+  previousAmount?: number | null;
+  newAmount?: number | null;
+  enforcementEnabled?: boolean;
+}): ManagerDecisionDisplay {
+  const rawReason = params.reason?.trim() ?? "";
+  const isAcceptedPrefix = /^Weather delay accepted\s*\(no deduction\)\s*:/i.test(
+    rawReason
+  );
+  const isNotAcceptedPrefix =
+    /^Weather delay not accepted\s*\(informational review\)\s*:/i.test(rawReason);
+
+  const dateMatch = rawReason.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  const rainfallMatch = rawReason.match(/(\d+(?:\.\d+)?)\s*mm\b/i);
+  const thresholdMatch = rawReason.match(
+    /(?:>=|>|<=|<|threshold(?:\s+of)?)\s*(\d+(?:\.\d+)?)\s*mm(?:\/day)?/i
+  );
+
+  if (isAcceptedPrefix) {
+    return {
+      kind: "weather_accepted",
+      label: "Weather Delay Accepted — No Deduction",
+      tone: "verified",
+      isInformational: true,
+      explanation:
+        rawReason.replace(/^Weather delay accepted\s*\(no deduction\)\s*:\s*/i, "") ||
+        null,
+      weatherDate: dateMatch?.[1] ?? null,
+      rainfallText: rainfallMatch ? `${rainfallMatch[1]} mm` : null,
+      thresholdText: thresholdMatch ? `${thresholdMatch[1]} mm/day` : null,
+    };
+  }
+
+  if (isNotAcceptedPrefix) {
+    return {
+      kind: "weather_not_accepted",
+      label: "Weather Delay Not Accepted — No Deduction",
+      tone: "neutral",
+      isInformational: true,
+      explanation:
+        rawReason.replace(
+          /^Weather delay not accepted\s*\(informational review\)\s*:\s*/i,
+          ""
+        ) || null,
+      weatherDate: dateMatch?.[1] ?? null,
+      rainfallText: rainfallMatch ? `${rainfallMatch[1]} mm` : null,
+      thresholdText: thresholdMatch ? `${thresholdMatch[1]} mm/day` : null,
+    };
+  }
+
+  if (params.eventType === "overridden") {
+    if (params.enforcementEnabled === false && (params.newAmount ?? null) === 0) {
+      return {
+        kind: "weather_accepted",
+        label: "Informational Decision — No Deduction",
+        tone: "verified",
+        isInformational: true,
+        explanation: rawReason || null,
+        weatherDate: dateMatch?.[1] ?? null,
+        rainfallText: rainfallMatch ? `${rainfallMatch[1]} mm` : null,
+        thresholdText: thresholdMatch ? `${thresholdMatch[1]} mm/day` : null,
+      };
+    }
+    return {
+      kind: "amount_adjusted",
+      label: "Amount Adjusted",
+      tone: "verified",
+      isInformational: false,
+      explanation: rawReason || null,
+      weatherDate: dateMatch?.[1] ?? null,
+      rainfallText: rainfallMatch ? `${rainfallMatch[1]} mm` : null,
+      thresholdText: thresholdMatch ? `${thresholdMatch[1]} mm/day` : null,
+    };
+  }
+
+  if (params.eventType === "disabled_unconfirmed") {
+    return {
+      kind: "info_only",
+      label: "Recorded (Late Fees Off)",
+      tone: "neutral",
+      isInformational: true,
+      explanation: rawReason || null,
+      weatherDate: null,
+      rainfallText: null,
+      thresholdText: null,
+    };
+  }
+
+  return {
+    kind: "delay_checked",
+    label: "Weather & Delay Check",
+    tone: "info",
+    isInformational: params.enforcementEnabled === false,
+    explanation: rawReason || null,
+    weatherDate: null,
+    rainfallText: null,
+    thresholdText: null,
+  };
 }
 
 function humanizeToken(raw: string): string {

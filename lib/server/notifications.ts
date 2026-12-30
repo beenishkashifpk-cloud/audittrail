@@ -5,8 +5,11 @@ import { sanitizeDatabaseError } from "@/lib/api/response";
 import { getServerEnv } from "@/lib/env";
 import type { NotificationDeliveryStatus } from "@/lib/domain/types";
 import { verifyProjectRole } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export const MAX_NOTIFICATION_RETRY_ATTEMPTS = 5;
 
 const uuidSchema = z.string().uuid();
 
@@ -37,7 +40,7 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function isRealResendKeyConfigured(apiKey: string | undefined): boolean {
+export function isRealResendKeyConfigured(apiKey: string | undefined): boolean {
   if (!apiKey) return false;
   const trimmed = apiKey.trim();
   if (!trimmed || trimmed.startsWith("re_placeholder")) return false;
@@ -159,7 +162,7 @@ export async function queueAndAttemptNotification(
         .update({
           delivery_status: "skipped_demo",
           last_error:
-            "Resend API key not configured; delivered in-app via AuditTrail Notification Center.",
+            "Email updates are not set up yet. Your team can still see updates in AuditTrail.",
           last_attempt_at: new Date().toISOString(),
         })
         .eq("id", notificationId);
@@ -407,13 +410,50 @@ export async function retryNotificationDelivery(params: {
     };
   }
 
+  if (Number(notif.attempt_count ?? 0) >= MAX_NOTIFICATION_RETRY_ATTEMPTS) {
+    return {
+      ok: false,
+      status: 429,
+      code: "RETRY_LIMIT_REACHED",
+      message: `This notification has reached the maximum retry limit (${MAX_NOTIFICATION_RETRY_ATTEMPTS} attempts).`,
+    };
+  }
+
+  const [actorRate, notifRate] = await Promise.all([
+    checkRateLimit({
+      actorKey: params.actorId,
+      endpoint: "POST:/api/manager/notifications/retry",
+      limit: 10,
+      windowSeconds: 600,
+      failClosed: true,
+    }),
+    checkRateLimit({
+      actorKey: `notif:${params.notificationId}`,
+      endpoint: "POST:/api/manager/notifications/retry:resource",
+      limit: 3,
+      windowSeconds: 600,
+      failClosed: true,
+    }),
+  ]);
+  if (!actorRate.allowed || !notifRate.allowed) {
+    const unavailable = Boolean(actorRate.unavailable || notifRate.unavailable);
+    return {
+      ok: false,
+      status: unavailable ? 503 : 429,
+      code: unavailable ? "RATE_LIMIT_UNAVAILABLE" : "RATE_LIMITED",
+      message: unavailable
+        ? "Retry check is temporarily unavailable. Please try again in a moment."
+        : "Too many retry attempts. Wait a few minutes before retrying.",
+    };
+  }
+
   if (!isRealResendKeyConfigured(env.RESEND_API_KEY)) {
     return {
       ok: false,
       status: 400,
-      code: "RESEND_NOT_CONFIGURED",
+      code: "EMAIL_NOT_CONFIGURED",
       message:
-        "Configure a live server RESEND_API_KEY (and verified domain or EMAIL_DEMO_OVERRIDE_TO) before retrying email delivery.",
+        "Email updates are not set up yet. Your team can still see updates in AuditTrail.",
     };
   }
 

@@ -122,6 +122,7 @@ export function isDateInEra5ArchiveLagWindow(
 export interface ParsedOpenMeteoDay {
   localDate: string;
   rainfallMm: number | null;
+  precipitationHours?: number | null;
   dataSource: WeatherDataSource;
   fetchStatus: WeatherFetchStatus;
 }
@@ -138,6 +139,7 @@ export function parseOpenMeteoDailyResponse(params: {
   source: "era5_archive" | "forecast_past_days";
   timeZone: string;
   referenceNowMs?: number;
+  treatFutureAsForecast?: boolean;
 }): ParsedOpenMeteoDay[] {
   const {
     payload,
@@ -146,14 +148,17 @@ export function parseOpenMeteoDailyResponse(params: {
     source,
     timeZone,
     referenceNowMs = Date.now(),
+    treatFutureAsForecast = false,
   } = params;
 
   const byDate = new Map<string, number | null>();
+  const hoursByDate = new Map<string, number | null>();
   if (payload && typeof payload === "object") {
     const daily = (payload as Record<string, unknown>).daily;
     if (daily && typeof daily === "object") {
       const times = (daily as Record<string, unknown>).time;
       const values = (daily as Record<string, unknown>)[variable];
+      const hours = (daily as Record<string, unknown>).precipitation_hours;
       if (Array.isArray(times) && Array.isArray(values)) {
         const len = Math.min(times.length, values.length);
         for (let i = 0; i < len; i++) {
@@ -165,6 +170,15 @@ export function parseOpenMeteoDailyResponse(params: {
             } else {
               byDate.set(d, null);
             }
+            if (Array.isArray(hours) && i < hours.length) {
+              const h = hours[i];
+              hoursByDate.set(
+                d,
+                typeof h === "number" && Number.isFinite(h) && h >= 0
+                  ? Math.round(h * 10) / 10
+                  : null
+              );
+            }
           }
         }
       }
@@ -173,25 +187,43 @@ export function parseOpenMeteoDailyResponse(params: {
 
   return requestedDates.map((localDate) => {
     const val = byDate.get(localDate) ?? null;
+    const hours = hoursByDate.get(localDate);
     if (val !== null) {
       return {
         localDate,
         rainfallMm: val,
+        ...(hours !== undefined ? { precipitationHours: hours } : {}),
         dataSource: source,
         fetchStatus: "success" as const,
       };
     }
 
-    const inLag = isDateInEra5ArchiveLagWindow(
-      localDate,
-      timeZone,
-      referenceNowMs
-    );
+    const inLag =
+      treatFutureAsForecast
+        ? false
+        : isDateInEra5ArchiveLagWindow(localDate, timeZone, referenceNowMs);
     return {
       localDate,
       rainfallMm: null,
+      ...(hours !== undefined ? { precipitationHours: null } : {}),
       dataSource: "unavailable" as const,
       fetchStatus: inLag ? ("pending_archive" as const) : ("failed" as const),
     };
   });
+}
+
+export function classifyWeatherThreshold(params: {
+  rainfallMm: number | null;
+  thresholdMm: number | null;
+  fetchStatus: WeatherFetchStatus | null;
+}): "threshold_exceeded" | "below_threshold" | "unavailable" | "unconfigured" {
+  if (params.fetchStatus !== "success" || params.rainfallMm === null) {
+    return "unavailable";
+  }
+  if (params.thresholdMm === null || !Number.isFinite(params.thresholdMm)) {
+    return "unconfigured";
+  }
+  return params.rainfallMm >= params.thresholdMm
+    ? "threshold_exceeded"
+    : "below_threshold";
 }

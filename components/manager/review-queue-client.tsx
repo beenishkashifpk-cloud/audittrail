@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
@@ -20,11 +21,11 @@ import {
   CardSkeleton,
   DuplicateStatusPill,
   EmptyState,
+  LocalDateTime,
   MetricCard,
   SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
-import { pluralize } from "@/lib/domain/manager-labels";
 import type { ManagerReviewQueuePayload } from "@/lib/domain/reviews";
 import type {
   DuplicateStatus,
@@ -38,7 +39,12 @@ export interface ReviewQueueClientProps {
   userEmail: string;
   authorizedRoles: string[];
   initialQueue: ManagerReviewQueuePayload;
+  initialReviewStatus?: "all" | SubmissionReviewStatus;
+  initialVerificationFilter?: "all" | "attention" | SystemVerificationStatus;
+  initialProjectId?: string;
 }
+
+type VerificationFilter = "all" | "attention" | SystemVerificationStatus;
 
 function formatCompactDistance(distanceMeters: number, radiusMeters: number): string {
   const roundedDist =
@@ -53,24 +59,59 @@ export function ReviewQueueClient({
   userEmail,
   authorizedRoles,
   initialQueue,
+  initialReviewStatus,
+  initialVerificationFilter,
+  initialProjectId,
 }: ReviewQueueClientProps) {
+  const router = useRouter();
   const [queue, setQueue] = React.useState<ManagerReviewQueuePayload>(initialQueue);
   const [search, setSearch] = React.useState("");
-  const [projectId, setProjectId] = React.useState<string>("");
+  const [projectId, setProjectId] = React.useState<string>(initialProjectId ?? "");
   const [siteId, setSiteId] = React.useState<string>("");
   const [milestoneId, setMilestoneId] = React.useState<string>("");
   const [reviewStatus, setReviewStatus] = React.useState<
     "all" | SubmissionReviewStatus
-  >(() => (initialQueue.counts.pendingReview > 0 ? "pending_review" : "all"));
-  const [verificationStatus, setVerificationStatus] = React.useState<
-    "all" | SystemVerificationStatus
-  >("all");
+  >(() =>
+    initialReviewStatus ??
+    (initialVerificationFilter && initialVerificationFilter !== "all"
+      ? "all"
+      : initialQueue.counts.pendingReview > 0
+      ? "pending_review"
+      : "all")
+  );
+  const [verificationStatus, setVerificationStatus] =
+    React.useState<VerificationFilter>(initialVerificationFilter ?? "all");
   const [duplicateStatus, setDuplicateStatus] = React.useState<
     "all" | DuplicateStatus
   >("all");
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [showMoreFilters, setShowMoreFilters] = React.useState<boolean>(
+    Boolean(initialVerificationFilter && initialVerificationFilter !== "all")
+  );
+
+  const syncUrlParams = React.useCallback(
+    (next: {
+      status?: "all" | SubmissionReviewStatus;
+      checks?: VerificationFilter;
+      projectId?: string;
+    }) => {
+      const targetStatus = next.status ?? reviewStatus;
+      const targetChecks = next.checks ?? verificationStatus;
+      const targetProject =
+        next.projectId !== undefined ? next.projectId : projectId;
+      const params = new URLSearchParams();
+      if (targetStatus !== "all") params.set("status", targetStatus);
+      if (targetChecks !== "all") params.set("checks", targetChecks);
+      if (targetProject) params.set("projectId", targetProject);
+      const qs = params.toString();
+      router.replace(qs ? `/manager/reviews?${qs}` : "/manager/reviews", {
+        scroll: false,
+      });
+    },
+    [router, reviewStatus, verificationStatus, projectId]
+  );
 
   const availableSites = React.useMemo(() => {
     if (!projectId) return queue.filters.sites;
@@ -133,6 +174,7 @@ export function ReviewQueueClient({
     setProjectId(nextProjectId);
     setSiteId("");
     setMilestoneId("");
+    syncUrlParams({ projectId: nextProjectId });
     void refreshFromServer({
       projectId: nextProjectId,
       siteId: "",
@@ -159,16 +201,22 @@ export function ReviewQueueClient({
     setReviewStatus("all");
     setVerificationStatus("all");
     setDuplicateStatus("all");
+    router.replace("/manager/reviews", { scroll: false });
     void refreshFromServer({ projectId: "", siteId: "", milestoneId: "" });
   }
 
   const filteredItems = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     return queue.items.filter((item) => {
+      if (projectId && item.projectId !== projectId) return false;
+      if (siteId && item.siteId !== siteId) return false;
+      if (milestoneId && item.milestoneId !== milestoneId) return false;
       if (reviewStatus !== "all" && item.reviewStatus !== reviewStatus) {
         return false;
       }
-      if (
+      if (verificationStatus === "attention") {
+        if (item.systemVerificationStatus === "passed") return false;
+      } else if (
         verificationStatus !== "all" &&
         item.systemVerificationStatus !== verificationStatus
       ) {
@@ -192,7 +240,20 @@ export function ReviewQueueClient({
       }
       return true;
     });
-  }, [queue.items, search, reviewStatus, verificationStatus, duplicateStatus]);
+  }, [
+    queue.items,
+    projectId,
+    siteId,
+    milestoneId,
+    search,
+    reviewStatus,
+    verificationStatus,
+    duplicateStatus,
+  ]);
+
+  const advancedFilterCount =
+    (verificationStatus !== "all" ? 1 : 0) +
+    (duplicateStatus !== "all" ? 1 : 0);
 
   const hasActiveFilters = Boolean(
     search.trim() ||
@@ -215,53 +276,120 @@ export function ReviewQueueClient({
         <Button
           size="sm"
           variant="secondary"
+          aria-label="Refresh"
           loading={loading}
           onClick={() => void refreshFromServer()}
-          className="min-h-[40px]"
+          className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3"
         >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">Refresh</span>
         </Button>
       }
     >
       <div className="flex flex-col gap-6">
-        {/* KPI Row */}
+        {/* KPI Row (synced with Dashboard counts & acts as quick filter shortcuts) */}
         <section
           aria-label="Review summary metrics"
           className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         >
-          <MetricCard
-            label="Waiting for Review"
-            value={queue.counts.pendingReview}
-            subtext="Awaiting your decision"
-            tone="warning"
-            icon={<Clock className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Flagged Checks"
-            value={queue.counts.verificationFailed}
-            subtext="Location or duplicate issues"
-            tone="danger"
-            icon={<ShieldAlert className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Similar Photos"
-            value={queue.counts.similarityFlagged}
-            subtext="Look closely before approving"
-            tone="warning"
-            icon={<AlertTriangle className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
-          <MetricCard
-            label="Approved"
-            value={queue.counts.approved}
-            subtext={`${queue.counts.rejected} rejected · ${pluralize(queue.counts.total, "total submission")}`}
-            tone="verified"
-            icon={<CheckCircle2 className="h-4 w-4" />}
-            className="flex flex-col justify-between border-slate-200/90"
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("pending_review");
+              setVerificationStatus("all");
+              setDuplicateStatus("all");
+              syncUrlParams({ status: "pending_review", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Waiting for Review"
+              value={queue.counts.pendingReview}
+              subtext="Needs your decision"
+              tone="warning"
+              icon={<Clock className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                reviewStatus === "pending_review" && verificationStatus === "all" && duplicateStatus === "all"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("all");
+              setVerificationStatus("attention");
+              setDuplicateStatus("all");
+              setShowMoreFilters(true);
+              syncUrlParams({ status: "all", checks: "attention" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Items to Check"
+              value={queue.counts.verificationNeedsAttention}
+              subtext={`${queue.counts.verificationFailed} failed · ${queue.counts.similarityFlagged} similar`}
+              tone={queue.counts.verificationFailed > 0 ? "danger" : "warning"}
+              icon={<ShieldAlert className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#B42318]",
+                verificationStatus === "attention"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("all");
+              setVerificationStatus("all");
+              setDuplicateStatus("similar_match");
+              setShowMoreFilters(true);
+              syncUrlParams({ status: "all", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Similar Photos"
+              value={queue.counts.similarityFlagged}
+              subtext="Look closely before approving"
+              tone="warning"
+              icon={<AlertTriangle className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                duplicateStatus === "similar_match"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReviewStatus("approved");
+              setVerificationStatus("all");
+              setDuplicateStatus("all");
+              syncUrlParams({ status: "approved", checks: "all" });
+            }}
+            className="text-left rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740] cursor-pointer"
+          >
+            <MetricCard
+              label="Approved"
+              value={queue.counts.approved}
+              subtext="Approved by manager"
+              tone="verified"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              className={cn(
+                "flex h-full flex-col justify-between border-t-2 border-t-[#0F766E]",
+                reviewStatus === "approved" && verificationStatus === "all" && duplicateStatus === "all"
+                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
+                  : "border-slate-200/90"
+              )}
+            />
+          </button>
         </section>
 
         {/* Status Quick-Tabs + Filters */}
@@ -304,21 +432,24 @@ export function ReviewQueueClient({
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => setReviewStatus(tab.value)}
+                    onClick={() => {
+                      setReviewStatus(tab.value);
+                      syncUrlParams({ status: tab.value });
+                    }}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                      "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
                       active
-                        ? "bg-accent text-white"
-                        : "bg-canvas text-ink-secondary hover:bg-subtle hover:text-ink"
+                        ? "bg-[#102A43] text-white"
+                        : "bg-[#F5F7FA] text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
                     )}
                   >
                     <span>{tab.label}</span>
                     <span
                       className={cn(
-                        "telemetry rounded-full px-1.5 py-0.5 text-[10px]",
+                        "telemetry rounded-full px-1.5 py-0.5 text-xs",
                         active
-                          ? "bg-white/20 text-white"
-                          : "bg-surface text-ink-muted"
+                          ? "bg-[#F4B740] text-[#102A43]"
+                          : "bg-white text-ink-muted"
                       )}
                     >
                       {tab.count}
@@ -417,63 +548,83 @@ export function ReviewQueueClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="filter-verification"
-                  className="mb-1 block text-xs font-semibold text-ink-secondary"
-                >
-                  Check Result
-                </label>
-                <select
-                  id="filter-verification"
-                  value={verificationStatus}
-                  onChange={(e) =>
-                    setVerificationStatus(
-                      e.target.value as "all" | SystemVerificationStatus
-                    )
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
-                >
-                  <option value="all">All Results</option>
-                  <option value="passed">Passed</option>
-                  <option value="needs_review">Needs Review</option>
-                  <option value="failed">Failed</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="filter-duplicate"
-                  className="mb-1 block text-xs font-semibold text-ink-secondary"
-                >
-                  Photo Reuse
-                </label>
-                <select
-                  id="filter-duplicate"
-                  value={duplicateStatus}
-                  onChange={(e) =>
-                    setDuplicateStatus(
-                      e.target.value as "all" | DuplicateStatus
-                    )
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
-                >
-                  <option value="all">All Checks</option>
-                  <option value="exact_match">Exact Duplicate Photo</option>
-                  <option value="similar_match">Similar Photo Alert</option>
-                  <option value="none">No Reuse Detected</option>
-                </select>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-expanded={showMoreFilters || advancedFilterCount > 0}
+                onClick={() => setShowMoreFilters((prev) => !prev)}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle hover:text-ink cursor-pointer"
+              >
+                <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {showMoreFilters || advancedFilterCount > 0
+                    ? "Hide Check Filters"
+                    : "More Filters"}
+                </span>
+                {advancedFilterCount > 0 && (
+                  <span className="telemetry rounded-full bg-[#102A43] px-1.5 py-0.5 text-xs text-[#F4B740]">
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </button>
+              <p className="text-xs text-ink-muted">
+                Location and photo checks assist review — you make the final decision.
+              </p>
             </div>
-          </div>
 
-          <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-            <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              Location and photo checks help review. You make the final decision.
-            </span>
-          </p>
+            {(showMoreFilters || advancedFilterCount > 0) && (
+              <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="filter-verification"
+                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                  >
+                    Check Result
+                  </label>
+                  <select
+                    id="filter-verification"
+                    value={verificationStatus}
+                    onChange={(e) => {
+                      const next = e.target.value as VerificationFilter;
+                      setVerificationStatus(next);
+                      syncUrlParams({ checks: next });
+                    }}
+                    className="h-10 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                  >
+                    <option value="all">All Results</option>
+                    <option value="attention">Needs Attention (Failed or Double-Check)</option>
+                    <option value="passed">Passed</option>
+                    <option value="needs_review">Needs Review</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="filter-duplicate"
+                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                  >
+                    Photo Reuse
+                  </label>
+                  <select
+                    id="filter-duplicate"
+                    value={duplicateStatus}
+                    onChange={(e) =>
+                      setDuplicateStatus(
+                        e.target.value as "all" | DuplicateStatus
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                  >
+                    <option value="all">All Checks</option>
+                    <option value="exact_match">Exact Duplicate Photo</option>
+                    <option value="similar_match">Similar Photo Alert</option>
+                    <option value="none">No Reuse Detected</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
         </section>
 
         {error && (
@@ -529,50 +680,44 @@ export function ReviewQueueClient({
           />
         ) : (
           <>
-            {/* Desktop / Tablet Table */}
-            <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] md:block">
-              <table className="w-full min-w-[700px] border-collapse text-left text-sm lg:min-w-0">
+            {/* Desktop / Tablet Table (fits cleanly at 1280px without clipping Action button) */}
+            <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] lg:block">
+              <table className="w-full table-auto border-collapse text-left text-sm">
                 <thead className="border-b border-slate-200/80 bg-canvas/80">
                   <tr>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
-                      Milestone
+                      Milestone &amp; Project
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
-                    >
-                      Project &amp; Site
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Worker
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Checks
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Photo Reuse
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
                     >
                       Status
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3 text-right text-xs font-semibold text-ink-secondary"
+                      className="px-2.5 py-3 text-right text-xs font-semibold text-ink-secondary"
                     >
                       Action
                     </th>
@@ -593,50 +738,40 @@ export function ReviewQueueClient({
                         key={item.submissionId}
                         className="transition-colors hover:bg-canvas/70"
                       >
-                        <td className="px-3 py-3 align-top">
+                        <td className="max-w-[260px] px-3 py-3 align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
                             className="line-clamp-2 font-semibold text-ink hover:text-accent"
                           >
                             {item.milestoneTitle}
                           </Link>
-                          <p className="mt-0.5 telemetry whitespace-nowrap text-[11px] text-ink-muted">
+                          <p
+                            title={`${item.projectName} · ${item.siteName}`}
+                            className="mt-0.5 truncate text-xs text-ink-secondary"
+                          >
+                            {item.projectName} · {item.siteName}
+                          </p>
+                          <p className="mt-0.5 telemetry whitespace-nowrap text-xs text-ink-muted">
                             #{item.attemptNumber} · #{item.shortCode}
-                          </p>
-                        </td>
-                        <td className="max-w-[160px] px-3 py-3 align-top">
-                          <p
-                            title={item.projectName}
-                            className="truncate text-xs font-semibold text-ink"
-                          >
-                            {item.projectName}
-                          </p>
-                          <p
-                            title={item.siteName}
-                            className="truncate text-xs text-ink-secondary"
-                          >
-                            {item.siteName}
                           </p>
                         </td>
                         <td className="px-3 py-3 align-top">
                           <p className="whitespace-nowrap text-xs font-medium text-ink">
                             {item.workerName}
                           </p>
-                          <p
-                            suppressHydrationWarning
-                            className="telemetry whitespace-nowrap text-[11px] text-ink-muted"
-                          >
-                            {new Date(item.receivedAt).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "2-digit",
-                            })}
+                          <p className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                            <LocalDateTime iso={item.receivedAt} variant="shortDate" />
                           </p>
                         </td>
-                        <td className="px-3 py-3 align-top">
-                          <SystemVerificationPill
-                            status={item.systemVerificationStatus}
-                            detail={gpsDetail}
-                          />
+                        <td className="px-2.5 py-3 align-top">
+                          <div className="flex flex-col items-start gap-1">
+                            <SystemVerificationPill
+                              status={item.systemVerificationStatus}
+                            />
+                            <span className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                              {gpsDetail}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-3 py-3 align-top">
                           <div className="flex flex-col items-start gap-1">
@@ -655,7 +790,12 @@ export function ReviewQueueClient({
                         <td className="px-3 py-3 text-right align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
-                            className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-[var(--status-info-bg)]"
+                            className={cn(
+                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                              item.reviewStatus === "pending_review"
+                                ? "manager-btn-amber"
+                                : "border border-border bg-white text-ink hover:bg-subtle"
+                            )}
                           >
                             <span>
                               {item.reviewStatus === "pending_review"
@@ -672,8 +812,8 @@ export function ReviewQueueClient({
               </table>
             </div>
 
-            {/* Mobile (390px) Card Stack */}
-            <div className="flex flex-col gap-3 md:hidden">
+            {/* Tablet & Mobile Card Stack (prevents cramped horizontal scrolling below lg) */}
+            <div className="flex flex-col gap-3 lg:hidden">
               {filteredItems.map((item) => {
                 const gpsDetail =
                   item.distanceFromSiteMeters !== null
@@ -690,13 +830,13 @@ export function ReviewQueueClient({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-[11px] font-semibold text-accent">
+                        <p className="truncate text-xs font-semibold text-accent">
                           {item.projectName} · {item.siteName}
                         </p>
                         <h2 className="mt-0.5 text-sm font-semibold text-ink">
                           {item.milestoneTitle}
                         </h2>
-                        <p className="telemetry text-[11px] text-ink-muted">
+                        <p className="telemetry text-xs text-ink-muted">
                           Attempt #{item.attemptNumber} · #{item.shortCode} ·{" "}
                           {item.workerName}
                         </p>
@@ -713,15 +853,19 @@ export function ReviewQueueClient({
                     </div>
 
                     <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
-                      <span
-                        suppressHydrationWarning
-                        className="telemetry text-[11px] text-ink-muted"
-                      >
-                        {new Date(item.receivedAt).toLocaleString()}
-                      </span>
+                      <LocalDateTime
+                        iso={item.receivedAt}
+                        variant="dateTime"
+                        className="telemetry text-xs text-ink-muted"
+                      />
                       <Link
                         href={`/manager/reviews/${item.submissionId}`}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                        className={cn(
+                          "inline-flex min-h-[38px] items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold",
+                          item.reviewStatus === "pending_review"
+                            ? "manager-btn-amber"
+                            : "manager-btn-navy"
+                        )}
                       >
                         <span>
                           {item.reviewStatus === "pending_review"

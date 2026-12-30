@@ -53,6 +53,7 @@ export interface ManagerReviewQueuePayload {
     rejected: number;
     superseded: number;
     verificationFailed: number;
+    verificationNeedsAttention: number;
     similarityFlagged: number;
   };
   filters: {

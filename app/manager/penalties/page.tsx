@@ -1,40 +1,35 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { z } from "zod";
 import { PenaltiesClient } from "@/components/manager/penalties-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
 import { getManagerPenaltiesOverview } from "@/lib/server/penalties";
-import { getManagerReviewQueue } from "@/lib/server/reviews";
+import { getManagerPendingReviewCount } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
   title: "Delays & Weather — Manager",
 };
 
+const uuidSchema = z.string().uuid();
+
 function PenaltiesFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="penalties" />;
 }
 
-async function ManagerPenaltiesLoader() {
+async function ManagerPenaltiesLoader({
+  searchParamsPromise,
+}: {
+  searchParamsPromise?: Promise<{ projectId?: string | string[] }>;
+}) {
+  const sp = searchParamsPromise ? await searchParamsPromise : {};
+  const rawProjectId = Array.isArray(sp.projectId)
+    ? sp.projectId[0]
+    : sp.projectId;
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
@@ -56,7 +51,7 @@ async function ManagerPenaltiesLoader() {
         description={
           memberships.length === 0
             ? "Your account has not been assigned to a project yet. Ask a Project Manager or administrator to invite you."
-            : "Only Project Managers can check delays, weather exemptions, and email updates."
+            : "Only Project Managers can check delays, weather information, and team updates."
         }
         returnHref={returnHref}
         returnLabel={returnLabel}
@@ -64,9 +59,24 @@ async function ManagerPenaltiesLoader() {
     );
   }
 
-  const [overviewRes, queueRes] = await Promise.all([
-    getManagerPenaltiesOverview(ctx.userId, undefined, { allowAdminEmpty: isAdmin }),
-    getManagerReviewQueue(ctx.userId, {}, { allowAdminEmpty: isAdmin }),
+  const validRequestedId =
+    rawProjectId && uuidSchema.safeParse(rawProjectId).success
+      ? rawProjectId
+      : undefined;
+
+  const isMemberOfRequested = validRequestedId
+    ? memberships.some(
+        (m) => m.role === "manager" && m.project_id === validRequestedId
+      )
+    : false;
+
+  const [overviewRes, pendingReviewCount] = await Promise.all([
+    getManagerPenaltiesOverview(
+      ctx.userId,
+      isMemberOfRequested ? validRequestedId : undefined,
+      { allowAdminEmpty: isAdmin, defaultToFirstProject: true }
+    ),
+    getManagerPendingReviewCount(ctx.userId),
   ]);
 
   if (!overviewRes.ok) {
@@ -80,7 +90,6 @@ async function ManagerPenaltiesLoader() {
     );
   }
 
-  const pendingReviewCount = queueRes.ok ? queueRes.data.counts.pendingReview : 0;
   const authorizedRoles =
     rolesSet.size > 0
       ? Array.from(rolesSet).map((r) => r[0].toUpperCase() + r.slice(1))
@@ -97,10 +106,14 @@ async function ManagerPenaltiesLoader() {
   );
 }
 
-export default function ManagerPenaltiesPage() {
+export default function ManagerPenaltiesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ projectId?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<PenaltiesFallback />}>
-      <ManagerPenaltiesLoader />
+      <ManagerPenaltiesLoader searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

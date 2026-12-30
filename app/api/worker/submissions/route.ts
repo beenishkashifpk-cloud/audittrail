@@ -88,19 +88,26 @@ export async function POST(request: Request) {
     return apiError("UNAUTHORIZED", "Authentication required.", 401);
   }
 
-  // Sliding-window server-side rate limit: 20 evidence uploads / 10 minutes per worker
+  // Sliding-window server-side rate limit: 20 evidence uploads / 10 minutes per worker (fail closed)
   const rate = await checkRateLimit({
     actorKey: ctx.userId,
     endpoint: "POST:/api/worker/submissions",
     limit: 20,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!rate.allowed) {
-    return apiError(
-      "RATE_LIMITED",
-      "Too many upload attempts. Wait a few minutes before retrying.",
-      429
-    );
+    return rate.unavailable
+      ? apiError(
+          "RATE_LIMIT_UNAVAILABLE",
+          "Upload check is temporarily unavailable. Please try again in a moment.",
+          503
+        )
+      : apiError(
+          "RATE_LIMITED",
+          "Too many upload attempts. Wait a few minutes before retrying.",
+          429
+        );
   }
 
   let formData: FormData;

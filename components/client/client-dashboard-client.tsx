@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  LocalDateTime,
   MetricCard,
   ProgressBar,
 } from "@/components/ui";
@@ -223,7 +224,7 @@ export function ClientDashboardClient({
                 )}
                 tone="default"
                 icon={<FolderKanban className="h-4 w-4" />}
-                className="flex flex-col justify-between border-slate-200/90"
+                className="flex flex-col justify-between border-t-2 border-t-[#102A43]"
               />
               <MetricCard
                 label="Completed"
@@ -231,7 +232,7 @@ export function ClientDashboardClient({
                 subtext="Approved by manager"
                 tone="verified"
                 icon={<CheckCircle2 className="h-4 w-4" />}
-                className="flex flex-col justify-between border-slate-200/90"
+                className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
               />
               <MetricCard
                 label="Remaining"
@@ -239,7 +240,7 @@ export function ClientDashboardClient({
                 subtext="In progress or awaiting approval"
                 tone="warning"
                 icon={<Clock className="h-4 w-4" />}
-                className="flex flex-col justify-between border-slate-200/90"
+                className="flex flex-col justify-between border-t-2 border-t-[#F4B740]"
               />
               <MetricCard
                 label="Approved Photos"
@@ -247,7 +248,7 @@ export function ClientDashboardClient({
                 subtext="Ready to view"
                 tone="verified"
                 icon={<ImageIcon className="h-4 w-4" />}
-                className="flex flex-col justify-between border-slate-200/90"
+                className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
               />
             </section>
 
@@ -265,11 +266,17 @@ export function ClientDashboardClient({
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div
+                className={
+                  overview.projects.length === 1
+                    ? "grid max-w-2xl grid-cols-1 gap-4"
+                    : "grid grid-cols-1 gap-4 md:grid-cols-2"
+                }
+              >
                 {overview.projects.map((p) => (
                   <article
                     key={p.id}
-                    className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]"
+                    className="client-card flex flex-col justify-between gap-4 border-t-2 border-t-[#0F766E] p-5"
                   >
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -305,7 +312,7 @@ export function ClientDashboardClient({
                           {p.sites.map((s) => (
                             <span
                               key={s.id}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-canvas px-2 py-1 text-[11px] text-ink-secondary"
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-canvas px-2 py-1 text-xs text-ink-secondary"
                             >
                               <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
                               <span>{s.name}</span>
@@ -325,12 +332,12 @@ export function ClientDashboardClient({
                       </span>
                       <div className="flex items-center gap-3">
                         {p.nextMilestoneDueAt && (
-                          <span className="telemetry text-[11px] text-ink-muted">
-                            Expected{" "}
-                            <span suppressHydrationWarning>
-                              {new Date(p.nextMilestoneDueAt).toLocaleDateString()}
-                            </span>
-                          </span>
+                          <LocalDateTime
+                            iso={p.nextMilestoneDueAt}
+                            variant="date"
+                            prefix="Expected "
+                            className="telemetry text-xs text-ink-muted"
+                          />
                         )}
                         <button
                           type="button"
@@ -378,7 +385,7 @@ export function ClientDashboardClient({
                     <Link
                       key={item.submissionId}
                       href={`/client/evidence/${item.submissionId}`}
-                      className="group flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-accent"
+                      className="client-card-interactive group flex flex-col overflow-hidden"
                     >
                       <div className="relative h-44 w-full overflow-hidden bg-canvas">
                         {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
@@ -402,7 +409,7 @@ export function ClientDashboardClient({
                       </div>
                       <div className="flex flex-1 flex-col justify-between gap-2 p-4">
                         <div>
-                          <p className="text-[11px] font-semibold text-accent">
+                          <p className="text-xs font-semibold text-accent">
                             {item.projectName} · {item.siteName}
                           </p>
                           <h3 className="mt-0.5 text-sm font-semibold text-ink group-hover:text-accent">
@@ -414,14 +421,11 @@ export function ClientDashboardClient({
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Approved
                           </Badge>
-                          <span
-                            suppressHydrationWarning
-                            className="telemetry text-[11px] text-ink-muted"
-                          >
-                            {new Date(
-                              item.approvedAt ?? item.receivedAt
-                            ).toLocaleDateString()}
-                          </span>
+                          <LocalDateTime
+                            iso={item.approvedAt ?? item.receivedAt}
+                            variant="date"
+                            className="telemetry text-xs text-ink-muted"
+                          />
                         </div>
                       </div>
                     </Link>
@@ -482,11 +486,8 @@ export function ClientDashboardClient({
                             <td className="px-4 py-3 text-ink-secondary">
                               {m.projectName} · {m.siteName}
                             </td>
-                            <td
-                              suppressHydrationWarning
-                              className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted"
-                            >
-                              {new Date(m.dueAt).toLocaleDateString()}
+                            <td className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted">
+                              <LocalDateTime iso={m.dueAt} variant="date" />
                             </td>
                             <td className="px-4 py-3">
                               {m.status === "approved" ? (
@@ -532,14 +533,15 @@ export function ClientDashboardClient({
                           <p className="text-xs font-semibold text-ink group-hover:text-accent">
                             {act.milestoneTitle}
                           </p>
-                          <p className="text-[11px] text-ink-secondary">
+                          <p className="text-xs text-ink-secondary">
                             {act.projectName} · {act.siteName}
                           </p>
-                          <p className="telemetry mt-0.5 text-[11px] text-verified">
-                            Approved{" "}
-                            <span suppressHydrationWarning>
-                              {new Date(act.approvedAt).toLocaleString()}
-                            </span>
+                          <p className="telemetry mt-0.5 text-xs text-verified">
+                            <LocalDateTime
+                              iso={act.approvedAt}
+                              variant="dateTime"
+                              prefix="Approved "
+                            />
                           </p>
                         </Link>
                       </li>

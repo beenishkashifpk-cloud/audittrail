@@ -10,6 +10,7 @@ import {
   getAuthenticatedContext,
   getUserProjectMemberships,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -164,6 +165,27 @@ export async function POST(request: Request) {
       "Only authorized Project Managers or workspace administrators can create projects.",
       403
     );
+  }
+
+  const rate = await checkRateLimit({
+    actorKey: ctx.userId,
+    endpoint: "POST:/api/projects",
+    limit: 10,
+    windowSeconds: 3600,
+    failClosed: true,
+  });
+  if (!rate.allowed) {
+    return rate.unavailable
+      ? apiError(
+          "RATE_LIMIT_UNAVAILABLE",
+          "Service is temporarily busy. Please try again in a moment.",
+          503
+        )
+      : apiError(
+          "RATE_LIMITED",
+          "Too many project creation requests. Wait a while before trying again.",
+          429
+        );
   }
 
   let body: unknown;

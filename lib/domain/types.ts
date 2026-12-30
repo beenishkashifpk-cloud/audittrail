@@ -66,6 +66,10 @@ export interface PenaltyDayBreakdown {
   weatherVariable: "precipitation_sum" | "rain_sum" | null;
   dataSource: WeatherDataSource | null;
   fetchStatus: WeatherFetchStatus | null;
+  precipitationHours?: number | null;
+  dataKind?: "historical_reanalysis" | "recent_forecast" | "upcoming_forecast" | "unavailable";
+  datasetLabel?: string | null;
+  retrievedAt?: string | null;
   reason: string;
 }
 

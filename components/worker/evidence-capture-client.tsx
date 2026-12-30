@@ -20,6 +20,7 @@ import {
   Button,
   DuplicateStatusPill,
   EmptyState,
+  LocalDateTime,
   MilestoneStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
@@ -129,25 +130,32 @@ export function EvidenceCaptureClient({
     [milestones, submittedMilestoneIds]
   );
 
-  const requestedBlockedReason = React.useMemo(() => {
+  const requestedMilestone = React.useMemo(() => {
     if (!initialMilestoneId) return null;
-    const requested = milestones.find(
-      (m) => m.milestone_id === initialMilestoneId
+    return (
+      milestones.find((m) => m.milestone_id === initialMilestoneId) ?? null
     );
-    if (!requested) return null;
-    const check = canSubmitForMilestone({
-      status: requested.status,
-      submissionCount: requested.submission_count,
-      maxResubmissions: requested.max_resubmissions,
-    });
-    return check.allowed ? null : (check.reason ?? null);
   }, [initialMilestoneId, milestones]);
 
-  const defaultId =
-    eligibleMilestones.find((m) => m.milestone_id === initialMilestoneId)
-      ?.milestone_id ??
-    eligibleMilestones[0]?.milestone_id ??
-    "";
+  const requestedBlockedReason = React.useMemo(() => {
+    if (!requestedMilestone) return null;
+    const check = canSubmitForMilestone({
+      status: requestedMilestone.status,
+      submissionCount: requestedMilestone.submission_count,
+      maxResubmissions: requestedMilestone.max_resubmissions,
+    });
+    return check.allowed ? null : (check.reason ?? null);
+  }, [requestedMilestone]);
+
+  const [dismissedBlocked, setDismissedBlocked] = React.useState(false);
+
+  // Never silently fall back to another task/project when a link targets a blocked milestone.
+  const defaultId = requestedBlockedReason
+    ? ""
+    : eligibleMilestones.find((m) => m.milestone_id === initialMilestoneId)
+        ?.milestone_id ??
+      eligibleMilestones[0]?.milestone_id ??
+      "";
 
   const [selectedId, setSelectedId] = React.useState<string>(defaultId);
   const selectedMilestone =
@@ -599,9 +607,11 @@ export function EvidenceCaptureClient({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Time Received</span>
-                <span suppressHydrationWarning className="telemetry text-ink">
-                  {new Date(receipt.received_at).toLocaleString()}
-                </span>
+                <LocalDateTime
+                  iso={receipt.received_at}
+                  variant="dateTime"
+                  className="telemetry text-ink"
+                />
               </div>
             </div>
 
@@ -638,10 +648,68 @@ export function EvidenceCaptureClient({
 
             <Link
               href="/worker"
-              className="flex min-h-[48px] items-center justify-center rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+              className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
             >
               Back to My Tasks
             </Link>
+          </section>
+        ) : requestedMilestone && requestedBlockedReason && !dismissedBlocked ? (
+          <section
+            aria-label="Task unavailable for photo upload"
+            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <MilestoneStatusPill status={requestedMilestone.status} />
+              <Badge tone="neutral">{requestedMilestone.project_name}</Badge>
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-headline text-lg font-semibold text-ink">
+                {requestedMilestone.status === "approved"
+                  ? "Task Already Approved"
+                  : requestedMilestone.status === "submitted"
+                  ? "Already Sent for Review"
+                  : "Photo Upload Not Available"}
+              </h2>
+              <p className="text-sm font-medium text-ink">
+                {requestedMilestone.title}
+              </p>
+              <p className="text-xs text-ink-secondary">
+                {requestedMilestone.site_name}
+              </p>
+            </div>
+            <Alert tone="info">{requestedBlockedReason}</Alert>
+            <div className="flex flex-col gap-2">
+              {eligibleMilestones.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="field"
+                  fullWidth
+                  onClick={() => {
+                    const nextId = eligibleMilestones[0]?.milestone_id ?? "";
+                    setDismissedBlocked(true);
+                    setSelectedId(nextId);
+                    if (nextId) setGps({ status: "waiting" });
+                    router.replace("/worker/capture", { scroll: false });
+                  }}
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  Choose Another Task
+                </Button>
+              )}
+              <Link
+                href="/worker/submissions"
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-slate-100"
+              >
+                View History
+              </Link>
+              <Link
+                href="/worker"
+                className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
+              >
+                Back to My Tasks
+              </Link>
+            </div>
           </section>
         ) : !selectedMilestone ? (
           <EmptyState
@@ -694,7 +762,7 @@ export function EvidenceCaptureClient({
             <section className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
               {eligibleMilestones.length > 1 && (
                 <label className="space-y-1">
-                  <span className="block text-[11px] font-semibold tracking-wide text-ink-secondary uppercase">
+                  <span className="block text-xs font-semibold tracking-wide text-ink-secondary uppercase">
                     Choose Task
                   </span>
                   <select
@@ -723,13 +791,11 @@ export function EvidenceCaptureClient({
                   {selectedMilestone.project_name}
                 </span>
                 <Badge tone="warning">
-                  Due{" "}
-                  <span suppressHydrationWarning>
-                    {new Date(selectedMilestone.due_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "2-digit",
-                    })}
-                  </span>
+                  <LocalDateTime
+                    iso={selectedMilestone.due_at}
+                    variant="shortDate"
+                    prefix="Due "
+                  />
                 </Badge>
               </div>
 
@@ -837,7 +903,7 @@ export function EvidenceCaptureClient({
 
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3">
                 <div>
-                  <span className="text-[11px] text-ink-secondary">
+                  <span className="text-xs text-ink-secondary">
                     Estimated Distance
                   </span>
                   <p
@@ -856,14 +922,14 @@ export function EvidenceCaptureClient({
                   </p>
                 </div>
                 <div>
-                  <span className="text-[11px] text-ink-secondary">
+                  <span className="text-xs text-ink-secondary">
                     GPS Accuracy
                   </span>
                   <p className="telemetry mt-0.5 text-sm font-semibold text-ink">
                     {gps.status === "locked" ? `±${gps.accuracyMeters}m` : "—"}
                   </p>
                 </div>
-                <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200/80 pt-2 text-[11px]">
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200/80 pt-2 text-xs">
                   <span className="telemetry text-ink-secondary">
                     {gps.status === "locked"
                       ? formatCoordinates(gps.latitude, gps.longitude)
@@ -972,7 +1038,7 @@ export function EvidenceCaptureClient({
                       className="h-56 w-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-ink-secondary">
+                  <div className="flex items-center justify-between text-xs text-ink-secondary">
                     <span className="telemetry">
                       {camera.width}×{camera.height}px ·{" "}
                       {Math.round(camera.blob.size / 1024)} KB JPEG
@@ -986,10 +1052,14 @@ export function EvidenceCaptureClient({
                 <div className="flex h-44 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-300 bg-canvas p-4 text-center">
                   <Camera className="h-7 w-7 text-ink-muted" aria-hidden="true" />
                   <p className="max-w-xs text-xs leading-relaxed text-ink-secondary">
-                    Take a fresh photo using your camera. Saved gallery photos
-                    are not allowed.
+                    Take a fresh photo using your camera (JPEG, PNG, or WebP,
+                    up to 5 MB). Saved gallery photos are not allowed.
                   </p>
-                  <Button size="sm" onClick={startLiveCamera}>
+                  <Button
+                    size="sm"
+                    onClick={startLiveCamera}
+                    className="worker-btn-amber min-h-[40px] border-0 text-[#102A43]"
+                  >
                     <Camera className="h-4 w-4" aria-hidden="true" />
                     Open Camera
                   </Button>

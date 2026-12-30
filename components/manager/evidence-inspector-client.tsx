@@ -24,6 +24,7 @@ import {
   Badge,
   Button,
   DuplicateStatusPill,
+  LocalDateTime,
   LocationStatusPill,
   Modal,
   SubmissionReviewStatusPill,
@@ -318,14 +319,14 @@ export function EvidenceInspectorClient({
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                 Location &amp; Photo Checks
               </span>
               <SystemVerificationPill status={detail.systemVerificationStatus} />
             </div>
-            <div className="hidden h-8 w-px bg-slate-200 sm:block" aria-hidden="true" />
+            <div className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
             <div className="flex flex-col items-start gap-1 sm:items-end">
-              <span className="text-[10px] font-semibold tracking-wide text-ink-muted uppercase">
+              <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                 Manager Review
               </span>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
@@ -419,7 +420,7 @@ export function EvidenceInspectorClient({
 
               {detail.workerNotes && (
                 <div className="rounded-lg border border-slate-200/80 bg-canvas px-3.5 py-2.5">
-                  <p className="text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
+                  <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
                     Worker Notes
                   </p>
                   <p className="mt-1 text-sm text-ink">{detail.workerNotes}</p>
@@ -516,12 +517,11 @@ export function EvidenceInspectorClient({
                       </p>
                       {detail.integrity.matchedEvidence.receivedAt && (
                         <p className="telemetry text-ink-muted">
-                          Received:{" "}
-                          <span suppressHydrationWarning>
-                            {new Date(
-                              detail.integrity.matchedEvidence.receivedAt
-                            ).toLocaleString()}
-                          </span>
+                          <LocalDateTime
+                            iso={detail.integrity.matchedEvidence.receivedAt}
+                            variant="dateTime"
+                            prefix="Received: "
+                          />
                         </p>
                       )}
                       {detail.integrity.matchedEvidence.matchedSubmissionId && (
@@ -617,32 +617,36 @@ export function EvidenceInspectorClient({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Photo Taken</span>
-                  <span
-                    suppressHydrationWarning
-                    className="telemetry text-right text-ink"
-                  >
-                    {detail.telemetry.capturedAt
-                      ? new Date(detail.telemetry.capturedAt).toLocaleString()
-                      : "Not provided"}
-                  </span>
+                  {detail.telemetry.capturedAt ? (
+                    <LocalDateTime
+                      iso={detail.telemetry.capturedAt}
+                      variant="dateTime"
+                      className="telemetry text-right text-ink"
+                    />
+                  ) : (
+                    <span className="telemetry text-right text-ink">
+                      Not provided
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Received</span>
-                  <span
-                    suppressHydrationWarning
+                  <LocalDateTime
+                    iso={detail.telemetry.receivedAt}
+                    variant="dateTime"
                     className="telemetry text-right font-semibold text-ink"
-                  >
-                    {new Date(detail.telemetry.receivedAt).toLocaleString()}
-                  </span>
+                  />
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Milestone Due</span>
                   <span className="telemetry text-right text-ink">
-                    <span suppressHydrationWarning>
-                      {new Date(detail.milestone.dueAt).toLocaleString()}
-                    </span>{" "}
+                    <LocalDateTime
+                      iso={detail.milestone.dueAt}
+                      variant="dateTime"
+                      timeZone={detail.site.timezone}
+                    />{" "}
                     ({detail.site.timezone})
                   </span>
                 </div>
@@ -745,7 +749,7 @@ export function EvidenceInspectorClient({
                 )}
               </div>
 
-              <p className="border-t border-slate-200/80 pt-3 text-[11px] leading-relaxed text-ink-muted">
+              <p className="border-t border-border pt-3 text-xs leading-relaxed text-ink-muted">
                 Location and photo checks help verify where and when a photo was
                 taken, not work quality. Final approval always requires your
                 review.
@@ -807,9 +811,11 @@ export function EvidenceInspectorClient({
                       {detail.milestone.reviewedByName ?? "Project Manager"}
                     </span>{" "}
                     on{" "}
-                    <span suppressHydrationWarning className="telemetry">
-                      {new Date(detail.milestone.reviewedAt).toLocaleString()}
-                    </span>
+                    <LocalDateTime
+                      iso={detail.milestone.reviewedAt}
+                      variant="dateTime"
+                      className="telemetry"
+                    />
                     .
                   </p>
                 )}
@@ -850,6 +856,7 @@ export function EvidenceInspectorClient({
                     variant="primary"
                     disabled={submitting}
                     onClick={() => setApproveModalOpen(true)}
+                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     Approve Photo
@@ -890,7 +897,16 @@ export function EvidenceInspectorClient({
                   return (
                     <li
                       key={entry.id}
-                      className="space-y-1.5 rounded-lg border border-slate-200/80 bg-canvas p-3"
+                      className={cn(
+                        "space-y-1.5 rounded-lg border border-border border-l-[3px] bg-canvas p-3",
+                        entry.newStatus === "approved"
+                          ? "border-l-[#0F766E]"
+                          : entry.newStatus === "rejected"
+                          ? "border-l-[#B42318]"
+                          : entry.newStatus === "submitted"
+                          ? "border-l-[#F4B740]"
+                          : "border-l-[#BCCCDC]"
+                      )}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -901,12 +917,11 @@ export function EvidenceInspectorClient({
                             {entry.actorName}
                           </span>
                         </div>
-                        <span
-                          suppressHydrationWarning
-                          className="telemetry text-[11px] text-ink-muted"
-                        >
-                          {new Date(entry.createdAt).toLocaleString()}
-                        </span>
+                        <LocalDateTime
+                          iso={entry.createdAt}
+                          variant="dateTime"
+                          className="telemetry text-xs text-ink-muted"
+                        />
                       </div>
 
                       <p className="text-xs text-ink-secondary">
@@ -1069,7 +1084,7 @@ export function EvidenceInspectorClient({
           </p>
 
           <Textarea
-            label="Reason for Rejection"
+            label="Reason for Rejection (Visible to Worker)"
             required
             rows={4}
             value={rejectModalReason}
@@ -1078,6 +1093,7 @@ export function EvidenceInspectorClient({
               if (rejectReasonError) setRejectReasonError(null);
             }}
             error={rejectReasonError ?? undefined}
+            hint="Shared with the assigned Worker so they know what to fix. Never shown in the Client Portal."
             placeholder="Explain clearly what needs to be fixed or photographed again..."
           />
         </div>

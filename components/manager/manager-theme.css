@@ -1,0 +1,157 @@
+/* Scoped AuditTrail Manager Portal Design System
+ * Preserves the approved Navy / Amber / Canvas / White / Teal palette
+ * strictly inside `.manager-portal` without altering globals.css,
+ * Landing, Auth, Worker, or Client surfaces.
+ */
+
+.manager-portal {
+  --navy: #102a43;
+  --on-navy: #f8fafc;
+  --navy-surface: #1b3a57;
+  --on-navy-surface: #d9e2ec;
+  --navy-border: #2c4e6e;
+
+  --manager-amber: #f4b740;
+  --manager-amber-hover: #e5a72e;
+  --manager-amber-soft: #fef6df;
+  --manager-amber-ink: #102a43;
+
+  --surface-canvas: #f5f7fa;
+  --surface-card: #ffffff;
+  --surface-subtle: #edf2f7;
+  --surface-elevated: #ffffff;
+  --border-subtle: #d9e2ec;
+  --border-strong: #bcccdc;
+
+  --ink-primary: #102a43;
+  --ink-secondary: #334e68;
+  --ink-muted: #52677d;
+
+  /* Interactive accent harmonizes with approved Navy + Teal palette */
+  --brand-slate: #102a43;
+  --brand-slate-hover: #1b3a57;
+  --brand-primary: #0f766e;
+  --brand-primary-hover: #0b5f59;
+  --brand-primary-soft: #e6f4f2;
+  --brand-primary-ink: #0b5f59;
+
+  --status-verified: #0f766e;
+  --status-verified-bg: #e6f4f2;
+  --status-verified-ink: #0b5f59;
+  --status-verified-border: #b2dfd9;
+
+  --status-warning: #a16207;
+  --status-warning-bg: #fef7e0;
+  --status-warning-ink: #78350f;
+  --status-warning-border: #f4d685;
+
+  --status-danger: #b42318;
+  --status-danger-bg: #feeceb;
+  --status-danger-ink: #8a1b12;
+  --status-danger-border: #f6c2be;
+
+  --status-info: #102a43;
+  --status-info-bg: #edf2f7;
+  --status-info-ink: #102a43;
+  --status-info-border: #cbd5e1;
+
+  --shadow-card: 0 1px 2px rgba(16, 42, 67, 0.05), 0 1px 3px rgba(16, 42, 67, 0.03);
+  --shadow-elevated: 0 8px 24px rgba(16, 42, 67, 0.09);
+
+  color: var(--ink-primary);
+  background-color: var(--surface-canvas);
+}
+
+.manager-portal :focus-visible {
+  outline: 2px solid var(--manager-amber);
+  outline-offset: 2px;
+}
+
+.manager-card {
+  background-color: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+}
+
+.manager-card-interactive {
+  background-color: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.manager-card-interactive:hover {
+  border-color: #bcccdc;
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-1px);
+}
+
+.manager-btn-amber {
+  background-color: #f4b740;
+  color: #102a43;
+  font-weight: 600;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.manager-btn-amber:hover:not(:disabled) {
+  background-color: #e5a72e;
+}
+
+.manager-btn-navy {
+  background-color: #102a43;
+  color: #ffffff;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.manager-btn-navy:hover:not(:disabled) {
+  background-color: #1b3a57;
+}
+
+.manager-progress-track {
+  background-color: #edf2f7;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.manager-nav-active {
+  background-color: #f4b740;
+  color: #102a43;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.manager-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.75rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.manager-switch-thumb {
+  display: inline-block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.25);
+  transition: transform 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manager-card-interactive,
+  .manager-switch,
+  .manager-switch-thumb {
+    transition: none;
+  }
+
+  .manager-card-interactive:hover {
+    transform: none;
+  }
+}

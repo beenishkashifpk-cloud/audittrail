@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { z } from "zod";
 import { ProjectWorkspaceClient } from "@/components/manager/project-workspace-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import type {
   Milestone,
   Project,
@@ -11,11 +12,10 @@ import type {
   Site,
 } from "@/lib/domain/types";
 import {
+  getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
-  verifyProjectRole,
 } from "@/lib/server/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Project Workspace",
@@ -24,26 +24,7 @@ export const metadata: Metadata = {
 const uuidSchema = z.string().uuid();
 
 function WorkspaceFallback() {
-  return (
-    <div className="flex min-h-screen bg-canvas">
-      <div className="hidden w-64 shrink-0 border-r border-white/10 bg-navy lg:block" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-16 border-b border-slate-200/80 bg-surface" />
-        <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6">
-          <CardSkeleton />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <CardSkeleton />
-            </div>
-            <div className="lg:col-span-5">
-              <CardSkeleton />
-            </div>
-          </div>
-          <CardSkeleton />
-        </div>
-      </div>
-    </div>
-  );
+  return <ManagerContentSkeleton variant="workspace" />;
 }
 
 async function ProjectWorkspaceLoader({
@@ -51,8 +32,10 @@ async function ProjectWorkspaceLoader({
 }: {
   params: Promise<{ projectId: string }>;
 }) {
-  const ctx = await requireAuthenticatedPage();
-  const { projectId } = await params;
+  const [ctx, { projectId }] = await Promise.all([
+    requireAuthenticatedPage(),
+    params,
+  ]);
 
   if (!uuidSchema.safeParse(projectId).success) {
     return (
@@ -65,8 +48,12 @@ async function ProjectWorkspaceLoader({
     );
   }
 
-  const role = await verifyProjectRole(projectId, ctx.userId, ["manager"]);
-  if (!role) {
+  // Single cached memberships read replaces a redundant verifyProjectRole round-trip
+  const memberships = await getUserProjectMemberships(ctx.userId);
+  const hasManagerRole = memberships.some(
+    (m) => m.project_id === projectId && m.role === "manager"
+  );
+  if (!hasManagerRole) {
     return (
       <UnauthorizedState
         title="You don't have access to this project"
@@ -77,12 +64,11 @@ async function ProjectWorkspaceLoader({
     );
   }
 
-  const memberships = await getUserProjectMemberships(ctx.userId);
   const authorizedRoles = Array.from(new Set(memberships.map((m) => m.role))).map(
     (r) => r[0].toUpperCase() + r.slice(1)
   );
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getRequestSupabaseClient();
   const [projectRes, policyRes, sitesRes, milestonesRes, membersRes, assignmentsRes] =
     await Promise.all([
       supabase.from("projects").select("*").eq("id", projectId).single(),

@@ -9,6 +9,7 @@ const mockGetUserProjectMemberships = vi.fn();
 const mockVerifyProjectRole = vi.fn();
 const mockCreateServerSupabaseClient = vi.fn();
 const mockCreateAdminSupabaseClient = vi.fn();
+const mockCheckRateLimit = vi.fn();
 
 vi.mock("@/lib/server/auth", async () => {
   const actual = await vi.importActual<typeof import("@/lib/server/auth")>(
@@ -30,6 +31,10 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminSupabaseClient: () => mockCreateAdminSupabaseClient(),
+}));
+
+vi.mock("@/lib/server/rate-limit", () => ({
+  checkRateLimit: (...args: unknown[]) => mockCheckRateLimit(...args),
 }));
 
 import { GET as authMeRoute } from "@/app/api/auth/me/route";
@@ -71,6 +76,12 @@ function makeCtx(userId: string, accountRole: "member" | "admin" = "member") {
 describe("Option A: Strict Role Provisioning, Routing, API & RPC Authorization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCheckRateLimit.mockResolvedValue({
+      allowed: true,
+      remaining: 9,
+      limit: 10,
+      windowSeconds: 3600,
+    });
   });
 
   it("routes each role and unassigned/admin account to the exact authorized workspace", async () => {
@@ -264,6 +275,47 @@ describe("Option A: Strict Role Provisioning, Routing, API & RPC Authorization",
     mockGetUserProjectMemberships.mockResolvedValueOnce([]);
     expect((await createProjectRoute(reqBody())).status).toBe(201);
     expect(rpc).toHaveBeenCalledTimes(2);
+
+    // Rate-limited Manager -> 429 RATE_LIMITED (RPC not called)
+    mockGetAuthenticatedContext.mockResolvedValueOnce(
+      makeCtx(USER_MANAGER, "member")
+    );
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "manager" },
+    ]);
+    mockCheckRateLimit.mockResolvedValueOnce({
+      allowed: false,
+      remaining: 0,
+      limit: 10,
+      windowSeconds: 3600,
+    });
+    const limitedRes = await createProjectRoute(reqBody());
+    expect(limitedRes.status).toBe(429);
+    expect(rpc).toHaveBeenCalledTimes(2);
+
+    // Rate-limit service unavailable -> 503 fail-closed (RPC not called)
+    mockGetAuthenticatedContext.mockResolvedValueOnce(
+      makeCtx(USER_MANAGER, "member")
+    );
+    mockGetUserProjectMemberships.mockResolvedValueOnce([
+      { project_id: PROJECT_A, role: "manager" },
+    ]);
+    mockCheckRateLimit.mockResolvedValueOnce({
+      allowed: false,
+      unavailable: true,
+      remaining: 0,
+      limit: 10,
+      windowSeconds: 3600,
+    });
+    const unavailableRes = await createProjectRoute(reqBody());
+    expect(unavailableRes.status).toBe(503);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(mockCheckRateLimit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endpoint: "POST:/api/projects",
+        failClosed: true,
+      })
+    );
   });
 
   it("removes all memberships.length > 0 bypasses and fabricated badges from dashboard pages", () => {
