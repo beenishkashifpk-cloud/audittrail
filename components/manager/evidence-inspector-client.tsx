@@ -1084,7 +1084,7 @@ export function EvidenceInspectorClient({
           </p>
 
           <Textarea
-            label="Reason for Rejection"
+            label="Reason for Rejection (Visible to Worker)"
             required
             rows={4}
             value={rejectModalReason}
@@ -1093,6 +1093,7 @@ export function EvidenceInspectorClient({
               if (rejectReasonError) setRejectReasonError(null);
             }}
             error={rejectReasonError ?? undefined}
+            hint="Shared with the assigned Worker so they know what to fix. Never shown in the Client Portal."
             placeholder="Explain clearly what needs to be fixed or photographed again..."
           />
         </div>

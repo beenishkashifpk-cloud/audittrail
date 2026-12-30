@@ -73,4 +73,15 @@ describe("Master overhaul regression guards", () => {
     expect(src).toContain("Choose Another Task");
     expect(src).toContain('router.replace("/worker/capture", { scroll: false });');
   });
+
+  it("clearly labels rejection reasons as Worker-visible and Client-hidden without exposing Manager history to Workers or Clients", () => {
+    const inspector = readRepoFile("components/manager/evidence-inspector-client.tsx");
+    const workerPage = readRepoFile("app/worker/page.tsx");
+    const clientPortal = readRepoFile("lib/server/client-portal.ts");
+    expect(inspector).toContain("Reason for Rejection (Visible to Worker)");
+    expect(inspector).toContain("Never shown in the Client Portal.");
+    expect(workerPage).not.toContain("milestone_status_history");
+    expect(clientPortal).not.toContain("review_notes");
+    expect(clientPortal).not.toContain("milestone_status_history");
+  });
 });
