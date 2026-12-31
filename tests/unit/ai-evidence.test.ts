@@ -6,8 +6,11 @@ import {
   DEFAULT_AI_MODEL_ID,
   estimateNeuronsForModel,
   extractAndValidateAiJson,
+  getApproveModalAiWarning,
+  hasRejectionLikeNoteWording,
   resolveAllowedAiModelId,
   resolveDailyCallLimit,
+  type AiAnalysisResult,
 } from "@/lib/domain/ai-evidence";
 import {
   buildAiInputFingerprint,
@@ -15,7 +18,7 @@ import {
   sanitizeImageForAi,
 } from "@/lib/server/ai-evidence";
 
-const VALID_AI_OBJECT = {
+const VALID_AI_OBJECT: AiAnalysisResult = {
   milestone_match: "partial_match",
   observed_scene_type: "rooftop with solar mounting racks",
   observed_elements: ["aluminum rails", "concrete ballast blocks"],
@@ -159,5 +162,87 @@ describe("AI Evidence domain validation & sanitization", () => {
     expect(meta.exif).toBeUndefined();
     expect(sanitized.dataUri.startsWith("data:image/jpeg;base64,")).toBe(true);
     expect(sanitized.sha256).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("flags AI concerns and retake-like note wording in the Approve modal without blocking", () => {
+    const baseSummary = {
+      configured: true,
+      enabled: true,
+      activeModelId: DEFAULT_AI_MODEL_ID,
+      dailyLimit: 40,
+      dailyUsed: 1,
+      dailyRemaining: 39,
+      unavailableReason: null,
+      limitationsNote: "note",
+      history: [],
+    };
+    expect(
+      getApproveModalAiWarning({
+        ...baseSummary,
+        current: {
+          id: "1",
+          submissionId: "s",
+          runNumber: 1,
+          isCurrent: true,
+          triggerSource: "manager_manual",
+          provider: "cloudflare_workers_ai",
+          modelId: DEFAULT_AI_MODEL_ID,
+          promptVersion: "inspector-v1",
+          status: "completed",
+          result: {
+            ...VALID_AI_OBJECT,
+            milestone_match: "match",
+            image_quality: "good",
+            prompt_injection_suspected: false,
+          },
+          errorCode: null,
+          inputTokens: 1,
+          outputTokens: 1,
+          reasoningTokens: null,
+          measuredNeurons: 1,
+          estimatedNeurons: 1,
+          latencyMs: 100,
+          createdAt: "2026-12-31T00:00:00Z",
+          completedAt: "2026-12-31T00:00:01Z",
+        },
+      })
+    ).toBeNull();
+
+    const mismatchWarn = getApproveModalAiWarning({
+      ...baseSummary,
+      current: {
+        id: "2",
+        submissionId: "s",
+        runNumber: 1,
+        isCurrent: true,
+        triggerSource: "manager_manual",
+        provider: "cloudflare_workers_ai",
+        modelId: DEFAULT_AI_MODEL_ID,
+        promptVersion: "inspector-v1",
+        status: "completed",
+        result: {
+          ...VALID_AI_OBJECT,
+          milestone_match: "mismatch",
+          image_quality: "poor",
+          prompt_injection_suspected: false,
+        },
+        errorCode: null,
+        inputTokens: 1,
+        outputTokens: 1,
+        reasoningTokens: null,
+        measuredNeurons: 1,
+        estimatedNeurons: 1,
+        latencyMs: 100,
+        createdAt: "2026-12-31T00:00:00Z",
+        completedAt: "2026-12-31T00:00:01Z",
+      },
+    });
+    expect(mismatchWarn?.tone).toBe("danger");
+    expect(mismatchWarn?.message).toContain("Mismatch");
+    expect(mismatchWarn?.message).toContain("Image: Poor");
+
+    expect(hasRejectionLikeNoteWording("retake photo this site and snd me again")).toBe(true);
+    expect(hasRejectionLikeNoteWording("Verified clear inverter serial label")).toBe(false);
+    expect(hasRejectionLikeNoteWording("")).toBe(false);
   });
 });

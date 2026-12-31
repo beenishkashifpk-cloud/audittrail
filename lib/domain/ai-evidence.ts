@@ -270,3 +270,63 @@ export function formatAiErrorMessage(errorCode: string | null): string {
       return "AI inspection could not be completed. Review the photo manually or try again.";
   }
 }
+
+export interface ApproveModalAiWarning {
+  tone: "warning" | "danger";
+  title: string;
+  message: string;
+}
+
+/**
+ * Produces a non-blocking warning inside the Manager's Approve confirmation modal
+ * when AI Visual Inspection flagged a mismatch, uncertainty, poor quality, or
+ * possible prompt injection. Never prevents a human Manager from approving.
+ */
+export function getApproveModalAiWarning(
+  summary: AiEvidenceSummary | undefined
+): ApproveModalAiWarning | null {
+  const current = summary?.current;
+  if (!current || current.status !== "completed" || !current.result) {
+    return null;
+  }
+  const { milestone_match, image_quality, prompt_injection_suspected } =
+    current.result;
+  if (
+    !prompt_injection_suspected &&
+    milestone_match === "match" &&
+    image_quality !== "poor"
+  ) {
+    return null;
+  }
+  const reasons: string[] = [];
+  if (milestone_match !== "match") {
+    reasons.push(formatAiMatchLabel(milestone_match));
+  }
+  if (image_quality === "poor") {
+    reasons.push("Image: Poor");
+  }
+  if (prompt_injection_suspected) {
+    reasons.push("Possible prompt-injection text inside image");
+  }
+  const isDanger = milestone_match === "mismatch" || prompt_injection_suspected;
+  return {
+    tone: isDanger ? "danger" : "warning",
+    title: isDanger
+      ? "AI Inspection Flagged Concerns"
+      : "AI Inspection Needs Careful Review",
+    message: `AI visual inspection reported: ${reasons.join(" · ")}. Confirm you personally inspected this photo before approving.`,
+  };
+}
+
+const REJECTION_NOTE_HINT_PATTERN =
+  /\b(retake|re-?upload|re-?submit|reject(?:ed)?|wrong photo|mismatch|not visible|blurry|too dark|resend|send\s+(?:me\s+)?again|snd\s+(?:me\s+)?again)\b/i;
+
+/**
+ * Non-blocking safeguard against accidental approval when the Manager's note
+ * reads like a rejection or retake request.
+ */
+export function hasRejectionLikeNoteWording(note: string): boolean {
+  const trimmed = note.trim();
+  if (!trimmed) return false;
+  return REJECTION_NOTE_HINT_PATTERN.test(trimmed);
+}

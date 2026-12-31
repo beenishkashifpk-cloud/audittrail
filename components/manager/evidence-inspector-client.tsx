@@ -32,6 +32,10 @@ import {
   SystemVerificationPill,
   Textarea,
 } from "@/components/ui";
+import {
+  getApproveModalAiWarning,
+  hasRejectionLikeNoteWording,
+} from "@/lib/domain/ai-evidence";
 import { formatCoordinates } from "@/lib/domain/geofence";
 import {
   formatImageFormatLabel,
@@ -1045,6 +1049,26 @@ export function EvidenceInspectorClient({
                   ). Please confirm you reviewed this photo before approving.
                 </span>
               </div>
+            </Alert>
+          )}
+
+          {(() => {
+            const aiWarning = getApproveModalAiWarning(detail.aiEvidence);
+            return aiWarning ? (
+              <Alert tone={aiWarning.tone} title={aiWarning.title}>
+                {aiWarning.message}
+              </Alert>
+            ) : null;
+          })()}
+
+          {hasRejectionLikeNoteWording(managerNote) && (
+            <Alert
+              tone="warning"
+              title="Note Sounds Like a Retake or Rejection Request"
+            >
+              Your note mentions a retake, rejection, or photo issue. Double-check
+              whether you meant to click <strong>Reject Photo</strong> instead of
+              approving this milestone.
             </Alert>
           )}
 
