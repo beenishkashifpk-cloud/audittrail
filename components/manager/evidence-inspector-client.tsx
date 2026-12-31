@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
+import { AiEvidencePanel } from "@/components/manager/ai-evidence-panel";
 import {
   Alert,
   Badge,
@@ -755,6 +756,14 @@ export function EvidenceInspectorClient({
                 review.
               </p>
             </div>
+
+            <AiEvidencePanel
+              submissionId={detail.submissionId}
+              initialSummary={detail.aiEvidence}
+              onSummaryChange={(nextAi) =>
+                setDetail((prev) => ({ ...prev, aiEvidence: nextAi }))
+              }
+            />
           </div>
         </section>
 
