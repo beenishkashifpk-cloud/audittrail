@@ -149,7 +149,15 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(dashboard).toContain("manager-ai-header");
     expect(dashboard).toContain("manager-support-card");
     expect(dashboard).toContain("Advice only");
-    expect(dashboard).toContain("Verified Checks");
+    expect(dashboard).toContain("Automated Checks");
+    expect(dashboard).not.toContain("Verified Checks");
+    // No sub-12px text on the Dashboard; project/review/AI titles use semantic h3
+    expect(dashboard).not.toMatch(/text-\[(?:9|10|11)px\]/);
+    expect(dashboard).toContain('<h3 className="text-sm leading-snug font-bold');
+    // KPI hover must not override the semantic top accent color
+    expect(theme).not.toMatch(
+      /\.manager-kpi-card-interactive:hover\s*\{[^}]*\bborder-color:/
+    );
     expect(dashboard).toContain("Review submission");
     expect(dashboard).toContain("View submission");
     expect(aiPanel).toContain("manager-ai-card");

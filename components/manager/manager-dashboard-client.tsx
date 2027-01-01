@@ -565,7 +565,7 @@ export function ManagerDashboardClient({
                     className="py-6"
                   />
                 ) : (
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
+                  <div className="grid grid-cols-1 gap-3.5">
                     {projects.map((project) => {
                       const pct =
                         project.totalMilestones > 0
@@ -588,14 +588,16 @@ export function ManagerDashboardClient({
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <Link
-                                    href={`/manager/projects/${project.id}`}
-                                    className="font-headline text-[15px] leading-snug font-bold text-[#102A43] transition-colors hover:text-[#0F766E]"
-                                  >
-                                    {project.name}
-                                  </Link>
+                                  <h3 className="min-w-0 font-headline text-[15px] leading-snug font-bold text-[#102A43]">
+                                    <Link
+                                      href={`/manager/projects/${project.id}`}
+                                      className="break-words transition-colors hover:text-[#0F766E]"
+                                    >
+                                      {project.name}
+                                    </Link>
+                                  </h3>
                                   {project.code && (
-                                    <span className="telemetry shrink-0 rounded border border-[#CBD5E1] bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-semibold text-[#334E68]">
+                                    <span className="telemetry shrink-0 rounded border border-[#CBD5E1] bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#334E68]">
                                       {project.code}
                                     </span>
                                   )}
@@ -682,7 +684,7 @@ export function ManagerDashboardClient({
                               {pendingCount > 0 && (
                                 <Link
                                   href={`/manager/reviews?status=pending_review&projectId=${project.id}`}
-                                  className="inline-flex items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
+                                  className="inline-flex items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-xs font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
                                 >
                                   {pluralize(pendingCount, "photo")} to review
                                 </Link>
@@ -858,7 +860,7 @@ export function ManagerDashboardClient({
                                 className={`h-2 w-2 rounded-full ${indicator.dotClass}`}
                               />
                             </span>
-                            <p className="text-[13px] leading-snug font-medium text-[#102A43]">
+                            <p className="text-sm leading-snug font-medium text-[#102A43]">
                               {formatDashboardActivityMessage({
                                 actorName: act.actorName,
                                 isCurrentUser: act.isCurrentUser,
@@ -925,7 +927,7 @@ export function ManagerDashboardClient({
                     className="py-5"
                   />
                 ) : (
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
+                  <div className="grid grid-cols-1 gap-3.5">
                     {reviewItems.map((item) => {
                       const gpsDetail =
                         item.distanceFromSiteMeters !== null &&
@@ -945,12 +947,14 @@ export function ManagerDashboardClient({
                           <div className="space-y-3 p-4">
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
-                                <Link
-                                  href={`/manager/reviews/${item.id}`}
-                                  className="block truncate text-sm font-bold text-[#102A43] transition-colors hover:text-[#0F766E]"
-                                >
-                                  {item.milestoneTitle}
-                                </Link>
+                                <h3 className="text-sm leading-snug font-bold text-[#102A43]">
+                                  <Link
+                                    href={`/manager/reviews/${item.id}`}
+                                    className="line-clamp-2 break-words transition-colors hover:text-[#0F766E]"
+                                  >
+                                    {item.milestoneTitle}
+                                  </Link>
+                                </h3>
                                 <p className="mt-0.5 truncate text-xs font-medium text-[#486581]">
                                   {item.projectName} · {item.siteName}
                                 </p>
@@ -961,9 +965,13 @@ export function ManagerDashboardClient({
                             </div>
 
                             {/* Verified System Checks Box */}
-                            <div className="space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
-                              <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
-                                Verified Checks
+                            <div
+                              role="group"
+                              aria-label="Automated location and photo checks"
+                              className="space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2"
+                            >
+                              <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
+                                Automated Checks
                               </p>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <SystemVerificationPill
@@ -987,7 +995,7 @@ export function ManagerDashboardClient({
                                 />
                                 {item.workerName}
                               </span>
-                              <span className="telemetry block text-[11px] text-[#486581]">
+                              <span className="telemetry block text-xs text-[#486581]">
                                 Attempt #{item.attemptNumber} ·{" "}
                                 <LocalDateTime
                                   iso={item.receivedAt}
@@ -1063,15 +1071,15 @@ export function ManagerDashboardClient({
                           <Badge tone={getAiMatchTone(insight.milestoneMatch)}>
                             {formatAiMatchLabel(insight.milestoneMatch)}
                           </Badge>
-                          <span className="telemetry rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#334E68]">
+                          <span className="telemetry rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#334E68]">
                             Image: {formatAiQualityLabel(insight.imageQuality)}
                           </span>
                         </div>
 
                         <div>
-                          <p className="truncate text-sm font-bold text-[#102A43]">
+                          <h3 className="truncate text-sm font-bold text-[#102A43]">
                             {insight.milestoneTitle}
-                          </p>
+                          </h3>
                           <p className="truncate text-xs text-[#486581]">
                             {insight.projectName}
                           </p>
@@ -1135,43 +1143,43 @@ export function ManagerDashboardClient({
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Weather Checks
                     </p>
                     <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
                       {effectiveWeather.evaluatedCount}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#486581]">
+                    <p className="mt-1 text-xs text-[#486581]">
                       Evaluated records
                     </p>
                   </div>
 
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Rain-Exempt Days
                     </p>
                     <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#0F766E]">
                       {effectiveWeather.rainExemptDays}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#486581]">
+                    <p className="mt-1 text-xs text-[#486581]">
                       Above rain threshold
                     </p>
                   </div>
 
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Needs Decision
                     </p>
                     <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
                       {effectiveWeather.awaitingReviewCount}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#486581]">
+                    <p className="mt-1 text-xs text-[#486581]">
                       Pending review
                     </p>
                   </div>
 
                   <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Late-Fee Rules
                     </p>
                     <p className="mt-1.5 text-sm leading-tight font-bold text-[#102A43]">
@@ -1179,7 +1187,7 @@ export function ManagerDashboardClient({
                         ? "Enabled"
                         : "Disabled"}
                     </p>
-                    <p className="mt-1 text-[11px] text-[#486581]">
+                    <p className="mt-1 text-xs text-[#486581]">
                       {effectiveWeather.lateFeeEnabledProjects > 0
                         ? "Active on select projects"
                         : "Off across projects"}

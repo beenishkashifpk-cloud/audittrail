@@ -143,10 +143,17 @@
     transform 150ms ease;
 }
 
+/* Hover darkens side/bottom borders only so the semantic top accent stays visible */
 .manager-kpi-card-interactive:hover {
-  border-color: #94a3b8;
+  border-right-color: #94a3b8;
+  border-bottom-color: #94a3b8;
+  border-left-color: #94a3b8;
   box-shadow: var(--shadow-elevated);
   transform: translateY(-1px);
+}
+
+.manager-kpi-card-interactive:active {
+  transform: translateY(0);
 }
 
 .manager-kpi-footer {

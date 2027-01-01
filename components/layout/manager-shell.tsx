@@ -388,7 +388,7 @@ function ManagerShellFrame({
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="truncate font-headline text-lg font-bold tracking-tight text-[#102A43] sm:text-xl">
+            <h1 className="truncate font-headline text-base font-bold tracking-tight text-[#102A43] sm:text-xl">
               {pageTitle}
             </h1>
           </div>
