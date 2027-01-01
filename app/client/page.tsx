@@ -30,8 +30,20 @@ function ClientFallback() {
   );
 }
 
-async function ClientDashboardLoader() {
+async function ClientDashboardLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[] }>;
+}) {
   const ctx = await requireAuthenticatedPage();
+  const params = await searchParams;
+  const rawProjectId =
+    typeof params.projectId === "string"
+      ? params.projectId.trim() || undefined
+      : Array.isArray(params.projectId)
+      ? params.projectId[0]?.trim() || undefined
+      : undefined;
+
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
 
@@ -60,14 +72,36 @@ async function ClientDashboardLoader() {
     );
   }
 
-  const overviewRes = await getClientPortalOverview(ctx.userId);
+  const overviewRes = await getClientPortalOverview(ctx.userId, rawProjectId);
   if (!overviewRes.ok) {
+    const isForbiddenProject = overviewRes.code === "FORBIDDEN_PROJECT";
+    const isInvalidProject = overviewRes.code === "INVALID_PROJECT_ID";
     return (
       <UnauthorizedState
-        title="Couldn't Load Your Projects"
-        description={overviewRes.message}
-        returnHref={rolesSet.has("manager") ? "/manager" : "/worker"}
-        returnLabel="Return to Your Workspace"
+        title={
+          isForbiddenProject
+            ? "Project Access Denied"
+            : isInvalidProject
+            ? "Project Not Found"
+            : "Couldn't Load Your Projects"
+        }
+        description={
+          isInvalidProject
+            ? "We could not find that project. Return to My Projects to continue."
+            : overviewRes.message
+        }
+        returnHref={
+          isForbiddenProject || isInvalidProject
+            ? "/client"
+            : rolesSet.has("manager")
+            ? "/manager"
+            : "/worker"
+        }
+        returnLabel={
+          isForbiddenProject || isInvalidProject
+            ? "Back to My Projects"
+            : "Return to Your Workspace"
+        }
       />
     );
   }
@@ -78,6 +112,7 @@ async function ClientDashboardLoader() {
 
   return (
     <ClientDashboardClient
+      key={rawProjectId ?? "my-projects"}
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
@@ -86,10 +121,14 @@ async function ClientDashboardLoader() {
   );
 }
 
-export default function ClientDashboardPage() {
+export default function ClientDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<ClientFallback />}>
-      <ClientDashboardLoader />
+      <ClientDashboardLoader searchParams={searchParams} />
     </Suspense>
   );
 }

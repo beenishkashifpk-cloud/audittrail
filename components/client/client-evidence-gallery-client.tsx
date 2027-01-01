@@ -32,6 +32,7 @@ export interface ClientEvidenceGalleryClientProps {
     sites: Array<{ id: string; name: string }>;
   }>;
   initialEvidence: ClientApprovedEvidenceItem[];
+  initialProjectId?: string;
 }
 
 export function ClientEvidenceGalleryClient({
@@ -40,9 +41,10 @@ export function ClientEvidenceGalleryClient({
   authorizedRoles,
   projects,
   initialEvidence,
+  initialProjectId = "",
 }: ClientEvidenceGalleryClientProps) {
   const [evidence, setEvidence] = React.useState(initialEvidence);
-  const [projectId, setProjectId] = React.useState("");
+  const [projectId, setProjectId] = React.useState(initialProjectId);
   const [siteId, setSiteId] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -179,7 +181,7 @@ export function ClientEvidenceGalleryClient({
                 }}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
               >
-                <option value="">All Projects</option>
+                <option value="">My Projects</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}

@@ -122,7 +122,7 @@ export function ClientDashboardClient({
                 onChange={(e) => void handleSelectProject(e.target.value)}
                 className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent sm:flex-none"
               >
-                <option value="">All Projects</option>
+                <option value="">My Projects</option>
                 {overview.projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -175,7 +175,7 @@ export function ClientDashboardClient({
                 <h2 className="font-headline text-2xl font-bold text-ink">
                   {isSingleProjectFocused && focusedProject
                     ? focusedProject.name
-                    : `All Projects (${overview.aggregate.assignedProjects})`}
+                    : `My Projects (${overview.aggregate.assignedProjects})`}
                 </h2>
                 <p className="text-sm leading-relaxed text-ink-secondary">
                   <span className="telemetry font-semibold text-ink">
