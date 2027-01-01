@@ -140,7 +140,7 @@ export function AiEvidencePanel({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
+    <div className="manager-ai-card space-y-3 p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">

@@ -70,14 +70,14 @@
 .manager-card {
   background-color: #ffffff;
   border: 1px solid #d9e2ec;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   box-shadow: var(--shadow-card);
 }
 
 .manager-card-interactive {
   background-color: #ffffff;
   border: 1px solid #d9e2ec;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   box-shadow: var(--shadow-card);
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
@@ -86,6 +86,96 @@
   border-color: #bcccdc;
   box-shadow: var(--shadow-elevated);
   transform: translateY(-1px);
+}
+
+/* Tier 1 — KPI / Statistics Cards (Subtle Glass-Lite Surface) */
+.manager-kpi-card,
+.manager-kpi-card-interactive {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.82) 100%
+  );
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(217, 226, 236, 0.95);
+  border-radius: 0.875rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(16, 42, 67, 0.04),
+    0 4px 12px rgba(16, 42, 67, 0.03);
+}
+
+.manager-kpi-card-interactive {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+
+.manager-kpi-card-interactive:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(255, 255, 255, 0.9) 100%
+  );
+  border-color: #bcccdc;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 8px 20px rgba(16, 42, 67, 0.08);
+  transform: translateY(-1px);
+}
+
+/* Tier 2 — Project Cards (Clean Solid Surface) */
+.manager-project-card {
+  background-color: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 3px rgba(16, 42, 67, 0.05), 0 2px 6px rgba(16, 42, 67, 0.025);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.manager-project-card:hover {
+  border-color: #bcccdc;
+  box-shadow: 0 6px 18px rgba(16, 42, 67, 0.07);
+}
+
+/* Tier 3 — Evidence Review Cards (High-Clarity Surface + Separated Action Zone) */
+.manager-review-card {
+  background-color: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 3px rgba(16, 42, 67, 0.05);
+  overflow: hidden;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.manager-review-card:hover {
+  border-color: #bcccdc;
+  box-shadow: 0 6px 16px rgba(16, 42, 67, 0.07);
+}
+
+.manager-review-card-footer {
+  background-color: #f8fafc;
+  border-top: 1px solid #e6ecf2;
+}
+
+/* Tier 4 — AI / Insight Cards (Restrained Advisory Surface) */
+.manager-ai-card {
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f6fa 100%);
+  border: 1px solid #cbd5e1;
+  border-left: 3px solid #102a43;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.04);
+}
+
+/* Tier 5 — Activity / Weather / Supporting Cards (Minimal Calm Surface) */
+.manager-support-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.03);
 }
 
 .manager-btn-amber {
@@ -146,12 +236,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .manager-card-interactive,
+  .manager-kpi-card-interactive,
+  .manager-project-card,
+  .manager-review-card,
   .manager-switch,
   .manager-switch-thumb {
     transition: none;
   }
 
-  .manager-card-interactive:hover {
+  .manager-card-interactive:hover,
+  .manager-kpi-card-interactive:hover {
     transform: none;
   }
 }

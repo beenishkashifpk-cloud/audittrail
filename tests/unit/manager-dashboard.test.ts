@@ -111,4 +111,39 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(page).toContain("id !== ctx.userId");
     expect(page).toContain("deriveSystemVerificationStatus");
   });
+
+  it("applies the 5-tier Manager card design system while preserving the Navy/Amber/Canvas theme", () => {
+    const theme = readRepoFile("components/manager/manager-theme.css");
+    const dashboard = readRepoFile(
+      "components/manager/manager-dashboard-client.tsx"
+    );
+    const aiPanel = readRepoFile("components/manager/ai-evidence-panel.tsx");
+
+    // Theme tokens locked
+    expect(theme).toContain("--navy: #102a43;");
+    expect(theme).toContain("--manager-amber: #f4b740;");
+    expect(theme).toContain("--surface-canvas: #f5f7fa;");
+    expect(theme).toContain("--brand-primary: #0f766e;");
+
+    // All 5 card surface classes defined in manager-theme.css
+    expect(theme).toContain(".manager-kpi-card-interactive");
+    expect(theme).toContain("backdrop-filter: blur(10px)");
+    expect(theme).toContain(".manager-project-card");
+    expect(theme).toContain(".manager-review-card");
+    expect(theme).toContain(".manager-review-card-footer");
+    expect(theme).toContain(".manager-ai-card");
+    expect(theme).toContain(".manager-support-card");
+
+    // All 5 card tiers applied cleanly on the Manager Dashboard + reusable AI panel
+    expect(dashboard).toContain("manager-kpi-card-interactive");
+    expect(dashboard).toContain("manager-project-card");
+    expect(dashboard).toContain("manager-review-card");
+    expect(dashboard).toContain("manager-review-card-footer");
+    expect(dashboard).toContain("manager-ai-card");
+    expect(dashboard).toContain("manager-support-card");
+    expect(dashboard).toContain("Advice only");
+    expect(dashboard).toContain("Inspect &amp; approve");
+    expect(dashboard).toContain("Ask for retake");
+    expect(aiPanel).toContain("manager-ai-card");
+  });
 });

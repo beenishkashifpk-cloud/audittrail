@@ -820,33 +820,35 @@ export function ReviewQueueClient({
                 return (
                   <article
                     key={item.submissionId}
-                    className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] space-y-3"
+                    className="manager-review-card flex flex-col justify-between"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-accent">
-                          {item.projectName} · {item.siteName}
-                        </p>
-                        <h2 className="mt-0.5 text-sm font-semibold text-ink">
-                          {item.milestoneTitle}
-                        </h2>
-                        <p className="telemetry text-xs text-ink-muted">
-                          Attempt #{item.attemptNumber} · #{item.shortCode} ·{" "}
-                          {item.workerName}
-                        </p>
+                    <div className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-accent">
+                            {item.projectName} · {item.siteName}
+                          </p>
+                          <h2 className="mt-0.5 text-sm font-semibold text-ink">
+                            {item.milestoneTitle}
+                          </h2>
+                          <p className="telemetry text-xs text-ink-muted">
+                            Attempt #{item.attemptNumber} · #{item.shortCode} ·{" "}
+                            {item.workerName}
+                          </p>
+                        </div>
+                        <SubmissionReviewStatusPill status={item.reviewStatus} />
                       </div>
-                      <SubmissionReviewStatusPill status={item.reviewStatus} />
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <SystemVerificationPill
+                          status={item.systemVerificationStatus}
+                          detail={gpsDetail}
+                        />
+                        <DuplicateStatusPill status={item.duplicateStatus} />
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <SystemVerificationPill
-                        status={item.systemVerificationStatus}
-                        detail={gpsDetail}
-                      />
-                      <DuplicateStatusPill status={item.duplicateStatus} />
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
+                    <div className="manager-review-card-footer flex items-center justify-between px-4 py-3">
                       <LocalDateTime
                         iso={item.receivedAt}
                         variant="dateTime"

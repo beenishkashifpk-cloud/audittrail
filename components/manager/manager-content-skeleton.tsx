@@ -29,21 +29,36 @@ export function ManagerContentSkeleton({
       {variant === "dashboard" && (
         <>
           <div className="h-5 w-64 max-w-full animate-pulse rounded-md bg-subtle" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
+          </div>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            <div className="xl:col-span-7">
+              <CardSkeleton />
+            </div>
+            <div className="xl:col-span-5">
+              <CardSkeleton />
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-7">
               <CardSkeleton />
             </div>
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-5">
               <CardSkeleton />
             </div>
           </div>
-          <CardSkeleton />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <CardSkeleton />
+            </div>
+            <div className="lg:col-span-5">
+              <CardSkeleton />
+            </div>
+          </div>
         </>
       )}
 

@@ -801,7 +801,10 @@ export function EvidenceInspectorClient({
 
         {/* Bottom Decision Card + Decision History */}
         <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
+          <div
+            id="decision-controls"
+            className="scroll-mt-24 space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-headline text-base font-semibold text-ink">
