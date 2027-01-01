@@ -336,13 +336,41 @@ export function EvidenceInspectorClient({
               </span>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
             </div>
+            {detail.policy.canDecide && !detail.policy.selfApprovalBlocked && (
+              <>
+                <div className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    disabled={submitting}
+                    onClick={openRejectDialog}
+                  >
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
+                    Ask for retake
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    disabled={submitting}
+                    onClick={() => setApproveModalOpen(true)}
+                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Approve
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
         {/* Primary Split Panel */}
         <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left: Photo Viewer & Comparison */}
-          <div className="flex flex-col gap-4 lg:col-span-7">
+          {/* Left: Sticky Photo Viewer & Comparison */}
+          <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:col-span-7">
             <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
               <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-navy/5">
                 {detail.signedImageUrl && !imageBroken ? (
@@ -845,13 +873,42 @@ export function EvidenceInspectorClient({
               </div>
             ) : (
               <>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink-secondary">
+                    Quick retake reasons
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["Blurry", "Too dark", "Wrong item", "Too far"] as const).map(
+                      (reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() =>
+                            setManagerNote((prev) => {
+                              const clean = prev.trim();
+                              if (!clean) return `${reason} — please retake.`;
+                              if (clean.toLowerCase().includes(reason.toLowerCase())) {
+                                return prev;
+                              }
+                              return `${clean} ${reason} — please retake.`;
+                            })
+                          }
+                          className="min-h-[32px] rounded-full border border-[#D9E2EC] bg-canvas px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-[#102A43] hover:bg-subtle cursor-pointer"
+                        >
+                          + {reason}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+
                 <Textarea
                   label="Review Note or Rejection Reason"
                   rows={3}
                   value={managerNote}
                   onChange={(e) => setManagerNote(e.target.value)}
-                  placeholder="Optional when approving. Required when rejecting (for example, 'Photo is blurry — please retake with mounting bolts clearly visible')."
-                  hint="Your note is saved permanently in the decision history."
+                  placeholder="Optional when approving. Required when asking for a retake."
+                  hint="Saved permanently in the decision history."
                 />
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
@@ -862,7 +919,7 @@ export function EvidenceInspectorClient({
                     onClick={openRejectDialog}
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Reject Photo
+                    Ask for retake
                   </Button>
                   <Button
                     type="button"
@@ -872,7 +929,7 @@ export function EvidenceInspectorClient({
                     className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Approve Photo
+                    Approve
                   </Button>
                 </div>
               </>

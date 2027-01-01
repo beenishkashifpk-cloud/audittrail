@@ -209,15 +209,9 @@ export function ProjectsListClient({
         )}
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="font-headline text-lg font-semibold text-ink">
-              Your Projects
-            </h2>
-            <p className="text-xs text-ink-secondary">
-              Open a project to manage sites, milestones, team members, and
-              project settings.
-            </p>
-          </div>
+          <h2 className="font-headline text-lg font-semibold text-ink">
+            Your Projects
+          </h2>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="relative flex items-center sm:w-56">
@@ -272,11 +266,15 @@ export function ProjectsListClient({
             title={
               projects.length === 0
                 ? "No projects yet"
+                : statusFilter === "archived" && !search.trim()
+                ? "No archived projects"
                 : "No matching projects"
             }
             description={
               projects.length === 0
                 ? "Create your first project to add sites, set due dates, and invite your team."
+                : statusFilter === "archived" && !search.trim()
+                ? "Archived projects keep all photos and history here."
                 : "Try clearing your search or choosing another status filter."
             }
             action={
@@ -350,13 +348,9 @@ export function ProjectsListClient({
                       >
                         {p.name}
                       </Link>
-                      {p.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                      {p.description && (
+                        <p className="mt-1 line-clamp-1 text-sm leading-relaxed text-ink-secondary">
                           {p.description}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-ink-muted">
-                          No description added yet.
                         </p>
                       )}
                     </div>
@@ -489,7 +483,7 @@ export function ProjectsListClient({
             }}
           />
           <Input
-            label="Project Code (Optional)"
+            label="Short code (optional)"
             value={editCode}
             onChange={(e) => setEditCode(e.target.value)}
             placeholder="e.g. SG-250"

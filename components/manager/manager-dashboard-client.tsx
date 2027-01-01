@@ -152,10 +152,22 @@ export function ManagerDashboardClient({
     >
       <div className="flex flex-col gap-6">
         {/* Section A — Dashboard Header */}
-        <section aria-label="Dashboard introduction">
+        <section
+          aria-label="Dashboard introduction"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
           <p className="text-sm text-[#334E68]">
             A quick view of your projects and tasks.
           </p>
+          {!loadErrors?.milestones && metrics.needsReview > 0 && (
+            <Link
+              href="/manager/reviews?status=pending_review"
+              className="manager-btn-amber inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-[#102A43]"
+            >
+              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Review {pluralize(metrics.needsReview, "photo")}</span>
+            </Link>
+          )}
         </section>
 
         {hasLoadError && (
@@ -502,13 +514,18 @@ export function ManagerDashboardClient({
 
         {/* Section E — Recent Activity */}
         <section className="manager-card p-5">
-          <div className="space-y-0.5">
+          <div className="flex items-center justify-between gap-3">
             <h2 className="font-headline text-lg font-semibold text-[#102A43]">
               Recent Activity
             </h2>
-            <p className="text-xs text-[#52677D]">
-              Latest updates from your project team.
-            </p>
+            {recentActivity.length > 0 && (
+              <Link
+                href="/manager/reviews"
+                className="text-xs font-semibold text-[#0F766E] hover:underline"
+              >
+                View all
+              </Link>
+            )}
           </div>
 
           {loadErrors?.history ? (
@@ -523,7 +540,7 @@ export function ManagerDashboardClient({
             </p>
           ) : (
             <ul className="mt-4 divide-y divide-[#EDF2F7]">
-              {recentActivity.map((act) => (
+              {recentActivity.slice(0, 5).map((act) => (
                 <li
                   key={act.id}
                   className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"

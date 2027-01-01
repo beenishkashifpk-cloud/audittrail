@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { Alert, Badge, Button, LocalDateTime, type BadgeTone } from "@/components/ui";
 import {
-  AI_LIMITATIONS_NOTE,
   formatAiErrorMessage,
   formatAiIssueLabel,
   formatAiMatchLabel,
@@ -143,18 +142,13 @@ export function AiEvidencePanel({
   return (
     <div className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="flex items-center gap-1.5 font-headline text-sm font-semibold text-ink">
-              <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
-              AI Visual Inspection
-            </h3>
-            <Badge tone="info">Decision Support Only</Badge>
-          </div>
-          <p className="text-xs text-ink-secondary">
-            Compares visible work in this photo against the milestone requirements.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="flex items-center gap-1.5 font-headline text-sm font-semibold text-ink">
+            <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+            AI photo check
+          </h3>
+          <Badge tone="info">Advice only</Badge>
         </div>
 
         {summary && (
@@ -217,101 +211,90 @@ export function AiEvidencePanel({
           </div>
 
           {completedResult.prompt_injection_suspected && (
-            <Alert tone="danger" title="Suspicious text detected inside photo">
-              The photo appeared to contain text attempting to influence the AI
-              assessment. The model was instructed to ignore it — inspect this
-              image carefully yourself.
+            <Alert tone="danger" title="Suspicious text inside photo">
+              This photo has text that may mislead the AI. Check it yourself.
             </Alert>
           )}
 
-          {/* Scene + Explanation */}
-          <div className="space-y-1">
-            <p className="font-semibold text-ink">
-              Visible scene:{" "}
-              <span className="font-normal text-ink-secondary">
-                {completedResult.observed_scene_type}
-              </span>
-            </p>
-            <p className="leading-relaxed text-ink">
-              {completedResult.explanation}
-            </p>
-          </div>
+          {/* Concise Explanation + Suggested Retake */}
+          <p className="text-sm leading-relaxed text-ink">
+            {completedResult.explanation}
+          </p>
 
-          {/* Observed vs Unverified */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div className="rounded-md border border-slate-200/80 bg-surface p-2.5">
-              <p className="mb-1 flex items-center gap-1 font-semibold text-[#0F766E]">
-                <Eye className="h-3 w-3" aria-hidden="true" />
-                Observed in Photo
-              </p>
-              {completedResult.observed_elements.length === 0 ? (
-                <p className="text-ink-muted">No milestone elements clearly visible.</p>
-              ) : (
-                <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
-                  {completedResult.observed_elements.map((item, idx) => (
-                    <li key={`obs-${idx}`}>{item}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-md border border-slate-200/80 bg-surface p-2.5">
-              <p className="mb-1 flex items-center gap-1 font-semibold text-ink">
-                <ShieldAlert className="h-3 w-3 text-[#F4B740]" aria-hidden="true" />
-                Not Verified / Unclear
-              </p>
-              {completedResult.unverified_elements.length === 0 ? (
-                <p className="text-ink-muted">No missing items noted.</p>
-              ) : (
-                <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
-                  {completedResult.unverified_elements.map((item, idx) => (
-                    <li key={`unv-${idx}`}>{item}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          {/* Image quality issue chips */}
-          {completedResult.image_quality_issues.length > 0 &&
-            !(
-              completedResult.image_quality_issues.length === 1 &&
-              completedResult.image_quality_issues[0] === "none"
-            ) && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-semibold text-ink-secondary">Quality flags:</span>
-                {completedResult.image_quality_issues
-                  .filter((i) => i !== "none")
-                  .map((issue) => (
-                    <Badge key={issue} tone="warning">
-                      {formatAiIssueLabel(issue)}
-                    </Badge>
-                  ))}
+          {completedResult.additional_evidence_recommended &&
+            completedResult.recommended_photo && (
+              <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5 text-[var(--status-warning-ink)]">
+                <strong>Suggested retake:</strong>{" "}
+                {completedResult.recommended_photo}
               </div>
             )}
 
-          {/* Evidence gaps & recommended follow-up */}
-          {(completedResult.evidence_gaps.length > 0 ||
-            (completedResult.additional_evidence_recommended &&
-              completedResult.recommended_photo)) && (
-            <div className="space-y-1 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5 text-[var(--status-warning-ink)]">
-              <p className="font-semibold">Evidence Gaps &amp; Suggested Photo</p>
+          {/* Collapsible detailed breakdown */}
+          <details className="rounded-md border border-slate-200/80 bg-surface px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-semibold text-accent hover:underline">
+              Show details
+            </summary>
+            <div className="mt-2.5 space-y-2.5 border-t border-slate-200/80 pt-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-md border border-slate-200/80 bg-canvas p-2.5">
+                  <p className="mb-1 flex items-center gap-1 font-semibold text-[#0F766E]">
+                    <Eye className="h-3 w-3" aria-hidden="true" />
+                    AI can see
+                  </p>
+                  {completedResult.observed_elements.length === 0 ? (
+                    <p className="text-ink-muted">No task items clearly visible.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
+                      {completedResult.observed_elements.map((item, idx) => (
+                        <li key={`obs-${idx}`}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="rounded-md border border-slate-200/80 bg-canvas p-2.5">
+                  <p className="mb-1 flex items-center gap-1 font-semibold text-ink">
+                    <ShieldAlert className="h-3 w-3 text-[#F4B740]" aria-hidden="true" />
+                    AI can&apos;t confirm
+                  </p>
+                  {completedResult.unverified_elements.length === 0 ? (
+                    <p className="text-ink-muted">No missing items noted.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
+                      {completedResult.unverified_elements.map((item, idx) => (
+                        <li key={`unv-${idx}`}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              {completedResult.image_quality_issues.length > 0 &&
+                !(
+                  completedResult.image_quality_issues.length === 1 &&
+                  completedResult.image_quality_issues[0] === "none"
+                ) && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-ink-secondary">Photo problems:</span>
+                    {completedResult.image_quality_issues
+                      .filter((i) => i !== "none")
+                      .map((issue) => (
+                        <Badge key={issue} tone="warning">
+                          {formatAiIssueLabel(issue)}
+                        </Badge>
+                      ))}
+                  </div>
+                )}
+
               {completedResult.evidence_gaps.length > 0 && (
-                <ul className="list-disc space-y-0.5 pl-4">
+                <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
                   {completedResult.evidence_gaps.map((gap, idx) => (
                     <li key={`gap-${idx}`}>{gap}</li>
                   ))}
                 </ul>
               )}
-              {completedResult.additional_evidence_recommended &&
-                completedResult.recommended_photo && (
-                  <p className="pt-0.5">
-                    <strong>Suggested retake:</strong>{" "}
-                    {completedResult.recommended_photo}
-                  </p>
-                )}
             </div>
-          )}
+          </details>
         </div>
       )}
 
@@ -331,15 +314,15 @@ export function AiEvidencePanel({
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           {isProcessing
-            ? "Analyzing Photo..."
+            ? "Checking..."
             : completedResult
-            ? "Re-run AI Inspection"
-            : "Run AI Inspection"}
+            ? "Run again"
+            : "Check photo"}
         </Button>
 
         {summary && summary.dailyRemaining === 0 && summary.enabled && (
           <span className="text-xs font-medium text-[var(--status-warning-ink)]">
-            Daily cap reached — resets 00:00 UTC
+            No AI checks left today. Review the photo yourself.
           </span>
         )}
       </div>
@@ -348,7 +331,7 @@ export function AiEvidencePanel({
       {summary && summary.history.length > 0 && (
         <details className="rounded-lg border border-slate-200/80 bg-canvas px-3 py-2 text-xs">
           <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">
-            AI Technical Details &amp; History ({summary.history.length})
+            Technical details ({summary.history.length})
           </summary>
           <div className="mt-2 space-y-2 border-t border-slate-200/80 pt-2">
             {current && (
@@ -367,26 +350,9 @@ export function AiEvidencePanel({
                 </div>
                 {current.latencyMs !== null && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">Latency</span>
+                    <span className="text-ink-secondary">Time taken</span>
                     <span className="telemetry text-right text-ink">
                       {(current.latencyMs / 1000).toFixed(2)}s
-                    </span>
-                  </div>
-                )}
-                {(current.measuredNeurons !== null ||
-                  current.estimatedNeurons !== null) && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">
-                      {current.measuredNeurons !== null
-                        ? "Neurons (measured)"
-                        : "Neurons (est.)"}
-                    </span>
-                    <span className="telemetry text-right text-ink">
-                      {(
-                        current.measuredNeurons ??
-                        current.estimatedNeurons ??
-                        0
-                      ).toFixed(2)}
                     </span>
                   </div>
                 )}
@@ -416,9 +382,9 @@ export function AiEvidencePanel({
         </details>
       )}
 
-      {/* Server-authored independence disclaimer (always visible) */}
+      {/* Concise independence disclaimer (always visible) */}
       <p className="border-t border-border pt-2.5 text-xs leading-relaxed text-ink-muted">
-        {summary?.limitationsNote ?? AI_LIMITATIONS_NOTE}
+        AI only checks what&apos;s visible. It does not verify location, originality, or completion. You decide.
       </p>
     </div>
   );

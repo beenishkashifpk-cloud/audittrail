@@ -114,10 +114,10 @@ export default function SettingsPage(props: {
           aria-busy="true"
         >
           <span className="sr-only">Loading account settings…</span>
-          <header className="border-b border-border bg-surface">
+          <header className="border-b border-[#2C4E6E] bg-[#102A43]">
             <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-              <div className="h-5 w-28 animate-pulse rounded bg-subtle" />
-              <div className="h-8 w-24 animate-pulse rounded-lg bg-subtle" />
+              <div className="h-5 w-28 animate-pulse rounded bg-[#1B3A57]" />
+              <div className="h-8 w-24 animate-pulse rounded-lg bg-[#1B3A57]" />
             </div>
           </header>
           <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">

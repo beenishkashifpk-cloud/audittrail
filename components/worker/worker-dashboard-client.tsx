@@ -299,10 +299,23 @@ export function WorkerDashboardClient({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3">
                       <MilestoneStatusPill status={m.status} />
-                      <span className="text-xs font-semibold text-accent">
-                        {isPendingCapture ? "Take Photo →" : "Check Status →"}
+                      <span
+                        className={
+                          isPendingCapture
+                            ? "worker-btn-amber inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-[#102A43]"
+                            : "inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-border bg-canvas px-3.5 py-2 text-xs font-semibold text-ink"
+                        }
+                      >
+                        {isPendingCapture ? (
+                          <>
+                            <Camera className="h-4 w-4" aria-hidden="true" />
+                            Take Photo
+                          </>
+                        ) : (
+                          "Check Status →"
+                        )}
                       </span>
                     </div>
                   </Link>

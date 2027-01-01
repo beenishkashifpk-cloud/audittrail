@@ -62,6 +62,26 @@ export function ClientEvidenceGalleryClient({
     );
   }, [evidence, search]);
 
+  const groupedEvidence = React.useMemo(() => {
+    const groups = new Map<
+      string,
+      { projectId: string; projectName: string; items: ClientApprovedEvidenceItem[] }
+    >();
+    for (const item of visibleEvidence) {
+      const existing = groups.get(item.projectId);
+      if (existing) {
+        existing.items.push(item);
+      } else {
+        groups.set(item.projectId, {
+          projectId: item.projectId,
+          projectName: item.projectName,
+          items: [item],
+        });
+      }
+    }
+    return Array.from(groups.values());
+  }, [visibleEvidence]);
+
   const availableSites = React.useMemo(() => {
     if (!projectId) {
       return projects.flatMap((p) => p.sites);
@@ -278,63 +298,77 @@ export function ClientEvidenceGalleryClient({
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleEvidence.map((item) => (
-              <Link
-                key={item.submissionId}
-                href={`/client/evidence/${item.submissionId}`}
-                className="client-card-interactive group flex flex-col overflow-hidden"
-              >
-                <div className="relative h-52 w-full overflow-hidden bg-canvas">
-                  {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={item.signedImageUrl}
-                      alt={`Approved photo for ${item.milestoneTitle}`}
-                      onError={() =>
-                        setBrokenImageIds((prev) => ({
-                          ...prev,
-                          [item.submissionId]: true,
-                        }))
-                      }
-                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                      Tap to load photo
-                    </div>
-                  )}
+          <div className="space-y-6">
+            {groupedEvidence.map((group) => (
+              <section key={group.projectId} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                  <h2 className="font-headline text-base font-semibold text-ink">
+                    {group.projectName}
+                  </h2>
+                  <span className="telemetry text-xs text-ink-muted">
+                    {formatClientPlural(group.items.length, "photo")}
+                  </span>
                 </div>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.submissionId}
+                      href={`/client/evidence/${item.submissionId}`}
+                      className="client-card-interactive group flex flex-col overflow-hidden"
+                    >
+                      <div className="relative h-52 w-full overflow-hidden bg-canvas">
+                        {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.signedImageUrl}
+                            alt={`Approved photo for ${item.milestoneTitle}`}
+                            onError={() =>
+                              setBrokenImageIds((prev) => ({
+                                ...prev,
+                                [item.submissionId]: true,
+                              }))
+                            }
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
+                            Tap to load photo
+                          </div>
+                        )}
+                      </div>
 
-                <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-accent">
-                      {item.projectName} · {item.siteName}
-                    </p>
-                    <h2 className="font-headline text-base font-semibold text-ink group-hover:text-accent">
-                      {item.milestoneTitle}
-                    </h2>
-                    <p className="telemetry text-xs text-ink-muted">
-                      <LocalDateTime
-                        iso={item.approvedAt ?? item.receivedAt}
-                        variant="date"
-                        prefix="Approved "
-                      />
-                    </p>
-                  </div>
+                      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-accent">
+                            {item.siteName}
+                          </p>
+                          <h3 className="font-headline text-base font-semibold text-ink group-hover:text-accent">
+                            {item.milestoneTitle}
+                          </h3>
+                          <p className="telemetry text-xs text-ink-muted">
+                            <LocalDateTime
+                              iso={item.approvedAt ?? item.receivedAt}
+                              variant="date"
+                              prefix="Approved "
+                            />
+                          </p>
+                        </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
-                    <Badge tone="verified">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      Approved
-                    </Badge>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-                      View Photo
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </div>
+                        <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
+                          <Badge tone="verified">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            Approved
+                          </Badge>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                            View Photo
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
-              </Link>
+              </section>
             ))}
           </div>
         )}

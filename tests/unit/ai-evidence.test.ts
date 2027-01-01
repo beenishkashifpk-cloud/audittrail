@@ -238,7 +238,7 @@ describe("AI Evidence domain validation & sanitization", () => {
       },
     });
     expect(mismatchWarn?.tone).toBe("danger");
-    expect(mismatchWarn?.message).toContain("Mismatch");
+    expect(mismatchWarn?.message).toContain("Doesn’t match");
     expect(mismatchWarn?.message).toContain("Image: Poor");
 
     expect(hasRejectionLikeNoteWording("retake photo this site and snd me again")).toBe(true);

@@ -61,6 +61,7 @@ export function ClientDashboardClient({
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [brokenImageIds, setBrokenImageIds] = React.useState<Record<string, boolean>>({});
+  const [activeBottomTab, setActiveBottomTab] = React.useState<"timeline" | "updates">("timeline");
 
   async function handleSelectProject(nextProjectId: string) {
     setSelectedProjectId(nextProjectId);
@@ -437,14 +438,43 @@ export function ClientDashboardClient({
               )}
             </section>
 
-            {/* Timeline & Recent Updates */}
-            <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-              <div className="space-y-3 lg:col-span-8">
-                <h2 className="font-headline text-lg font-semibold text-ink">
-                  Timeline
-                </h2>
+            {/* Timeline & Recent Updates Tabs */}
+            <section className="space-y-4">
+              <div
+                role="tablist"
+                aria-label="Project schedule and updates"
+                className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-2"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBottomTab === "timeline"}
+                  onClick={() => setActiveBottomTab("timeline")}
+                  className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                    activeBottomTab === "timeline"
+                      ? "bg-[#102A43] text-white"
+                      : "bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                  }`}
+                >
+                  Timeline ({overview.milestones.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBottomTab === "updates"}
+                  onClick={() => setActiveBottomTab("updates")}
+                  className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                    activeBottomTab === "updates"
+                      ? "bg-[#102A43] text-white"
+                      : "bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                  }`}
+                >
+                  Recent Updates ({overview.recentActivity.length})
+                </button>
+              </div>
 
-                {overview.milestones.length === 0 ? (
+              {activeBottomTab === "timeline" ? (
+                overview.milestones.length === 0 ? (
                   <EmptyState
                     icon={<CalendarClock className="h-5 w-5" />}
                     title="No tasks scheduled yet"
@@ -504,7 +534,7 @@ export function ClientDashboardClient({
                               ) : (
                                 <Badge tone="warning">
                                   <Clock className="h-3 w-3" aria-hidden="true" />
-                                  In Progress
+                                  In progress
                                 </Badge>
                               )}
                             </td>
@@ -513,45 +543,41 @@ export function ClientDashboardClient({
                       </tbody>
                     </table>
                   </div>
-                )}
-              </div>
-
-              <div className="space-y-3 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-4">
-                <h2 className="font-headline text-base font-semibold text-ink">
-                  Recent Updates
-                </h2>
-                {overview.recentActivity.length === 0 ? (
-                  <p className="text-xs leading-relaxed text-ink-secondary">
-                    Updates appear here as soon as your Project Manager approves
-                    completed work.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-slate-200/80">
-                    {overview.recentActivity.map((act) => (
-                      <li key={act.id} className="py-2.5 first:pt-0 last:pb-0">
-                        <Link
-                          href={`/client/evidence/${act.submissionId}`}
-                          className="group block"
-                        >
-                          <p className="text-xs font-semibold text-ink group-hover:text-accent">
-                            {act.milestoneTitle}
-                          </p>
-                          <p className="text-xs text-ink-secondary">
-                            {act.projectName} · {act.siteName}
-                          </p>
-                          <p className="telemetry mt-0.5 text-xs text-verified">
-                            <LocalDateTime
-                              iso={act.approvedAt}
-                              variant="dateTime"
-                              prefix="Approved "
-                            />
-                          </p>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+                )
+              ) : (
+                <div className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
+                  {overview.recentActivity.length === 0 ? (
+                    <p className="text-sm leading-relaxed text-ink-secondary">
+                      Updates appear here once your manager approves finished work.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-slate-200/80">
+                      {overview.recentActivity.map((act) => (
+                        <li key={act.id} className="py-3 first:pt-0 last:pb-0">
+                          <Link
+                            href={`/client/evidence/${act.submissionId}`}
+                            className="group block"
+                          >
+                            <p className="text-sm font-semibold text-ink group-hover:text-accent">
+                              {act.milestoneTitle}
+                            </p>
+                            <p className="text-xs text-ink-secondary">
+                              {act.projectName} · {act.siteName}
+                            </p>
+                            <p className="telemetry mt-0.5 text-xs text-verified">
+                              <LocalDateTime
+                                iso={act.approvedAt}
+                                variant="dateTime"
+                                prefix="Approved "
+                              />
+                            </p>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </section>
           </>
         )}

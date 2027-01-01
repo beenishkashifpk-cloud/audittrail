@@ -292,7 +292,7 @@ export function SettingsClient({
           <CardHeader>
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>
-              Update your name shown on submissions, reviews, and project team lists.
+              Your team sees this name.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -307,14 +307,12 @@ export function SettingsClient({
                 label="Registered Email"
                 value={email}
                 disabled
-                hint="Your sign-in email is verified and locked for account security."
+                hint="Email can’t be changed."
               />
               <Button
                 type="submit"
                 loading={saving}
-                className={
-                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
-                }
+                className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
               >
                 Save Changes
               </Button>
@@ -325,11 +323,11 @@ export function SettingsClient({
         <Card id="password" className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
+              <KeyRound className="h-4 w-4 text-[#102A43]" aria-hidden="true" />
               Password &amp; Account
             </CardTitle>
             <CardDescription>
-              Set a new password (8–128 characters) after a reset email or anytime while signed in.
+              Change your password.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -359,11 +357,13 @@ export function SettingsClient({
                   disabled={!supabaseConfigured}
                   placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
                 />
-                <PasswordPolicyChecklist
-                  id="settings-password-policy"
-                  password={newPassword}
-                  showErrors={passwordStatus?.tone === "danger"}
-                />
+                {(newPassword.length > 0 || passwordStatus?.tone === "danger") && (
+                  <PasswordPolicyChecklist
+                    id="settings-password-policy"
+                    password={newPassword}
+                    showErrors={passwordStatus?.tone === "danger"}
+                  />
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -387,9 +387,7 @@ export function SettingsClient({
                 type="submit"
                 loading={updatingPassword}
                 disabled={!supabaseConfigured}
-                className={
-                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
-                }
+                className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
               >
                 Update Password
               </Button>
@@ -400,11 +398,7 @@ export function SettingsClient({
 
       <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
         <CardHeader>
-          <CardTitle>Your Project Access</CardTitle>
-          <CardDescription>
-            Access roles apply per project and are assigned by project
-            managers.
-          </CardDescription>
+          <CardTitle>Your projects</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {projectLoadWarning && (
@@ -454,24 +448,25 @@ export function SettingsClient({
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href={defaultWorkspace}>
-            <BrandLogo size="sm" />
+    <div className="min-h-screen bg-[#F5F7FA]">
+      <header className="sticky top-0 z-30 border-b border-[#2C4E6E] bg-[#102A43] text-white">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href={defaultWorkspace} className="shrink-0">
+            <BrandLogo size="sm" tone="dark" />
           </Link>
           <div className="flex items-center gap-3">
             <Link
               href={defaultWorkspace}
-              className="text-xs font-semibold text-accent hover:underline"
+              className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-semibold text-[#F4B740] transition-colors hover:bg-[#1B3A57]"
             >
-              Return to Workspace
+              Back to Workspace
             </Link>
             <Button
               variant="secondary"
               size="sm"
               loading={signingOut}
               onClick={handleSignOut}
+              className="border-[#2C4E6E] bg-[#1B3A57] text-white hover:bg-[#244B6E]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               Sign Out

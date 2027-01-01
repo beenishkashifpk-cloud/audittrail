@@ -846,9 +846,14 @@ export function EvidenceCaptureClient({
             {/* Step 2: Your Location Card */}
             <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-ink">
-                  Your Location
-                </span>
+                <div>
+                  <span className="text-sm font-semibold text-ink">
+                    Your Location
+                  </span>
+                  <p className="text-xs text-ink-muted">
+                    We use location to confirm you&apos;re at the site.
+                  </p>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <SystemVerificationPill
                     status={

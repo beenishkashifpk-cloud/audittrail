@@ -201,14 +201,14 @@ export function extractAndValidateAiJson(
 export function formatAiMatchLabel(match: AiMilestoneMatch): string {
   switch (match) {
     case "match":
-      return "Visual Match";
+      return "Looks right";
     case "partial_match":
-      return "Partial Match";
+      return "Partly right";
     case "mismatch":
-      return "Mismatch";
+      return "Doesn’t match";
     case "uncertain":
     default:
-      return "Uncertain";
+      return "Not sure";
   }
 }
 
