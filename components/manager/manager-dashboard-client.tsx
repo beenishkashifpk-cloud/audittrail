@@ -11,12 +11,14 @@ import {
   CloudRain,
   FolderKanban,
   FolderPlus,
+  History,
   Inbox,
   MapPin,
   Plus,
   RefreshCw,
   SearchCheck,
   Sparkles,
+  User,
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
@@ -137,6 +139,7 @@ export interface ManagerDashboardClientProps {
   metrics: {
     needsReview: number;
     itemsToCheck: number;
+    hasFailedChecks?: boolean;
     approvedSubmissions: number;
     activeProjects: number;
   };
@@ -155,21 +158,42 @@ const getClientMinuteMs = () => Math.floor(Date.now() / 60_000) * 60_000;
 const getServerMinuteMs = () => null;
 
 const deadlineBadgeClasses: Record<DeadlineStatus, string> = {
-  overdue: "border border-[#F6C2BE] bg-[#FEECEB] text-[#8A1B12]",
-  due_soon: "border border-[#F4D685] bg-[#FEF7E0] text-[#78350F]",
-  upcoming: "border border-[#D9E2EC] bg-[#EDF2F7] text-[#334E68]",
+  overdue: "border border-[#F5B7B1] bg-[#FEECEB] text-[#8A1B12]",
+  due_soon: "border border-[#F3CF7A] bg-[#FEF7E0] text-[#78350F]",
+  upcoming: "border border-[#CBD5E1] bg-[#EDF2F7] text-[#334E68]",
 };
 
-function getActivityDotClass(status: string): string {
+const deadlineIndicatorClasses: Record<DeadlineStatus, string> = {
+  overdue: "bg-[#B42318]",
+  due_soon: "bg-[#F4B740]",
+  upcoming: "bg-[#64748B]",
+};
+
+function getActivityIndicator(status: string): {
+  dotClass: string;
+  ringClass: string;
+} {
   switch (status) {
     case "approved":
-      return "bg-[#0F766E]";
+      return {
+        dotClass: "bg-[#0F766E]",
+        ringClass: "border-[#99DFD7] bg-[#E6F4F2]",
+      };
     case "rejected":
-      return "bg-[#B42318]";
+      return {
+        dotClass: "bg-[#B42318]",
+        ringClass: "border-[#F5B7B1] bg-[#FEECEB]",
+      };
     case "submitted":
-      return "bg-[#F4B740]";
+      return {
+        dotClass: "bg-[#D97706]",
+        ringClass: "border-[#F3CF7A] bg-[#FEF7E0]",
+      };
     default:
-      return "bg-[#102A43]/50";
+      return {
+        dotClass: "bg-[#102A43]",
+        ringClass: "border-[#CBD5E1] bg-[#EDF2F7]",
+      };
   }
 }
 
@@ -225,6 +249,16 @@ export function ManagerDashboardClient({
     lateFeeEnabledProjects: 0,
   };
 
+  const hasVerificationFailure =
+    metrics.hasFailedChecks ??
+    reviewItems.some((item) => item.systemVerificationStatus === "failed");
+  const itemsToCheckAccentClass =
+    !loadErrors?.submissions && metrics.itemsToCheck > 0
+      ? hasVerificationFailure
+        ? "manager-kpi-accent-danger"
+        : "manager-kpi-accent-warning"
+      : "manager-kpi-accent-neutral";
+
   return (
     <ManagerShell
       pageTitle="Manager Dashboard"
@@ -237,31 +271,43 @@ export function ManagerDashboardClient({
           size="sm"
           onClick={() => setCreateOpen(true)}
           aria-label="New Project"
-          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
+          className="manager-btn-amber h-10 min-w-[40px] rounded-lg px-3 text-xs text-[#102A43] sm:px-4 sm:text-sm"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
+          <Plus className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
         </Button>
       }
     >
-      <div className="flex flex-col gap-6">
-        {/* Section A — Dashboard Header */}
+      <div className="flex flex-col gap-5 sm:gap-6">
+        {/* Section A — Workspace Summary Strip */}
         <section
           aria-label="Dashboard introduction"
-          className="flex flex-wrap items-center justify-between gap-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:px-5"
         >
-          <p className="text-sm text-[#334E68]">
-            A quick view of your projects and tasks.
-          </p>
-          {!loadErrors?.milestones && metrics.needsReview > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span
+              aria-hidden="true"
+              className="hidden h-2 w-2 rounded-full bg-[#0F766E] sm:inline-block"
+            />
+            <p className="text-sm font-medium text-[#334E68]">
+              A quick view of your projects and tasks.
+            </p>
+          </div>
+
+          {!loadErrors?.milestones && metrics.needsReview > 0 ? (
             <Link
               href="/manager/reviews?status=pending_review"
-              className="manager-btn-amber inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-[#102A43]"
+              className="manager-btn-amber inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-[#102A43] sm:text-sm"
             >
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               <span>Review {pluralize(metrics.needsReview, "photo")}</span>
             </Link>
-          )}
+          ) : !loadErrors?.milestones ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              All submitted photos reviewed
+            </span>
+          ) : null}
         </section>
 
         {hasLoadError && (
@@ -284,794 +330,879 @@ export function ManagerDashboardClient({
           </Alert>
         )}
 
-        {/* Section B — KPI / Statistics Cards (Glass-Lite Equal-Height System) */}
+        {/* Section B — KPI / Statistics Cards (Semantic Accents + Tinted Action Footers) */}
         <section
           aria-label="Overview summary"
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
-          {/* KPI 1: Needs Your Review */}
+          {/* KPI 1: Needs Your Review — Amber Accent */}
           <Link
             href="/manager/reviews?status=pending_review"
-            className="manager-kpi-card-interactive group flex h-full flex-col justify-between p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]"
+            className="manager-kpi-card-interactive manager-kpi-accent-amber group flex h-full flex-col justify-between"
           >
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold tracking-wide text-[#334E68] uppercase">
-                  Needs Your Review
-                </h2>
+            <div className="p-5 pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                    Needs Your Review
+                  </h2>
+                  <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
+                    {loadErrors?.milestones ? "—" : metrics.needsReview}
+                  </p>
+                </div>
                 <span
                   aria-hidden="true"
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
-                    !loadErrors?.milestones && metrics.needsReview > 0
-                      ? "border-[#F4D685] bg-[#FEF6DF] text-[#78350F]"
-                      : "border-[#D9E2EC] bg-[#EDF2F7] text-[#52677D]"
-                  }`}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#F3CF7A] bg-[#FEF6DF] text-[#92400E]"
                 >
-                  <ClipboardCheck className="h-4 w-4" />
+                  <ClipboardCheck className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
               </div>
-              <p className="telemetry mt-3 text-3xl font-bold tracking-tight text-[#102A43]">
-                {loadErrors?.milestones ? "—" : metrics.needsReview}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#52677D]">
-                Submitted photos ready for review
+              <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
+                Submitted photos waiting for review
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-[#E6ECF2]/90 pt-3">
+            <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
                 Review now
               </span>
               <ArrowRight
-                className="h-3.5 w-3.5 text-[#52677D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
                 aria-hidden="true"
               />
             </div>
           </Link>
 
-          {/* KPI 2: Items to Check */}
+          {/* KPI 2: Items to Check — Dynamic Warning / Error Accent */}
           <Link
             href="/manager/reviews?checks=attention"
-            className="manager-kpi-card-interactive group flex h-full flex-col justify-between p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]"
+            className={`manager-kpi-card-interactive ${itemsToCheckAccentClass} group flex h-full flex-col justify-between`}
           >
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold tracking-wide text-[#334E68] uppercase">
-                  Items to Check
-                </h2>
+            <div className="p-5 pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                    Items to Check
+                  </h2>
+                  <p
+                    className={`telemetry text-3xl leading-none font-bold tracking-tight ${
+                      !loadErrors?.submissions && metrics.itemsToCheck > 0
+                        ? hasVerificationFailure
+                          ? "text-[#8A1B12]"
+                          : "text-[#78350F]"
+                        : "text-[#102A43]"
+                    }`}
+                  >
+                    {loadErrors?.submissions ? "—" : metrics.itemsToCheck}
+                  </p>
+                </div>
                 <span
                   aria-hidden="true"
-                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
                     !loadErrors?.submissions && metrics.itemsToCheck > 0
-                      ? "border-[#F4D685] bg-[#FEF6DF] text-[#78350F]"
-                      : "border-[#D9E2EC] bg-[#EDF2F7] text-[#52677D]"
+                      ? hasVerificationFailure
+                        ? "border-[#F5B7B1] bg-[#FEECEB] text-[#B42318]"
+                        : "border-[#F3CF7A] bg-[#FEF7E0] text-[#B45309]"
+                      : "border-[#CBD5E1] bg-[#EDF2F7] text-[#486581]"
                   }`}
                 >
-                  <SearchCheck className="h-4 w-4" />
+                  <SearchCheck className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
               </div>
-              <p className="telemetry mt-3 text-3xl font-bold tracking-tight text-[#102A43]">
-                {loadErrors?.submissions ? "—" : metrics.itemsToCheck}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#52677D]">
+              <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
                 Location or photo checks flagged
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-[#E6ECF2]/90 pt-3">
+            <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
                 View checks
               </span>
               <ArrowRight
-                className="h-3.5 w-3.5 text-[#52677D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
                 aria-hidden="true"
               />
             </div>
           </Link>
 
-          {/* KPI 3: Approved Submissions */}
+          {/* KPI 3: Approved Submissions — Teal Accent */}
           <Link
             href="/manager/reviews?status=approved"
-            className="manager-kpi-card-interactive group flex h-full flex-col justify-between p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]"
+            className="manager-kpi-card-interactive manager-kpi-accent-teal group flex h-full flex-col justify-between"
           >
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold tracking-wide text-[#334E68] uppercase">
-                  Approved Submissions
-                </h2>
+            <div className="p-5 pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                    Approved Submissions
+                  </h2>
+                  <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
+                    {loadErrors?.milestones ? "—" : metrics.approvedSubmissions}
+                  </p>
+                </div>
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#B2DFD9] bg-[#E6F4F2] text-[#0F766E]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#99DFD7] bg-[#E6F4F2] text-[#0F766E]"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
               </div>
-              <p className="telemetry mt-3 text-3xl font-bold tracking-tight text-[#102A43]">
-                {loadErrors?.milestones ? "—" : metrics.approvedSubmissions}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#52677D]">
+              <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
                 Completed milestones you verified
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-[#E6ECF2]/90 pt-3">
+            <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
                 View approved
               </span>
               <ArrowRight
-                className="h-3.5 w-3.5 text-[#52677D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
                 aria-hidden="true"
               />
             </div>
           </Link>
 
-          {/* KPI 4: Active Projects */}
+          {/* KPI 4: Active Projects — Navy Accent */}
           <Link
             href="/manager/projects"
-            className="manager-kpi-card-interactive group flex h-full flex-col justify-between p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F4B740]"
+            className="manager-kpi-card-interactive manager-kpi-accent-navy group flex h-full flex-col justify-between"
           >
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xs font-semibold tracking-wide text-[#334E68] uppercase">
-                  Active Projects
-                </h2>
+            <div className="p-5 pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2">
+                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                    Active Projects
+                  </h2>
+                  <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
+                    {loadErrors?.projects ? "—" : metrics.activeProjects}
+                  </p>
+                </div>
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#EDF2F7] text-[#102A43]"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#BCCCDC] bg-[#EDF2F7] text-[#102A43]"
                 >
-                  <FolderKanban className="h-4 w-4" />
+                  <FolderKanban className="h-[18px] w-[18px] stroke-[2]" />
                 </span>
               </div>
-              <p className="telemetry mt-3 text-3xl font-bold tracking-tight text-[#102A43]">
-                {loadErrors?.projects ? "—" : metrics.activeProjects}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#52677D]">
+              <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
                 Workspaces currently in progress
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-[#E6ECF2]/90 pt-3">
+            <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
                 View projects
               </span>
               <ArrowRight
-                className="h-3.5 w-3.5 text-[#52677D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
                 aria-hidden="true"
               />
             </div>
           </Link>
         </section>
 
-        {/* Section C — Primary Operational Cards: Project Cards + Evidence Review Cards */}
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          {/* Project Cards Column */}
-          <div className="flex flex-col gap-3.5 xl:col-span-7">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <h2 className="font-headline text-base font-semibold text-[#102A43]">
-                  Project Progress
-                </h2>
-                {!loadErrors?.projects && projects.length > 0 && (
-                  <span className="telemetry rounded-full bg-[#EDF2F7] px-2 py-0.5 text-xs font-semibold text-[#334E68]">
-                    {projects.length}
+        {/* Section C — Balanced Two-Column Enterprise Workspace Grid (No Stretched Empty Boxes) */}
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          {/* LEFT COLUMN (xl:col-span-7): Project Progress + Milestones Needing Attention + Recent Activity */}
+          <div className="flex flex-col gap-6 xl:col-span-7">
+            {/* 1. Project Progress Panel */}
+            <section className="manager-section-panel">
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+                  >
+                    <FolderKanban className="h-4 w-4" />
                   </span>
-                )}
-              </div>
-              {projects.length > 0 && (
-                <Link
-                  href="/manager/projects"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
-                >
-                  <span>View all</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-
-            {loadErrors?.projects || loadErrors?.milestones ? (
-              <div className="manager-project-card p-5">
-                <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#52677D]">
-                  Project progress could not be loaded right now. Use Refresh
-                  above to try again.
-                </p>
-              </div>
-            ) : projects.length === 0 ? (
-              <div className="manager-project-card p-5">
-                <EmptyState
-                  icon={<FolderPlus className="h-5 w-5" />}
-                  title="No active projects yet."
-                  description="Create a project to start tracking milestones and photo evidence."
-                  action={
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => setCreateOpen(true)}
-                        className="manager-btn-amber border-0 text-[#102A43]"
-                      >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        New Project
-                      </Button>
-                      {hasAnyProjects && (
-                        <Link
-                          href="/manager/projects"
-                          className="inline-flex min-h-[34px] items-center rounded-lg border border-[#D9E2EC] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
-                        >
-                          View projects
-                        </Link>
-                      )}
-                    </div>
-                  }
-                  className="py-6"
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
-                {projects.map((project) => {
-                  const pct =
-                    project.totalMilestones > 0
-                      ? Math.round(
-                          (project.completedMilestones /
-                            project.totalMilestones) *
-                            100
-                        )
-                      : 0;
-                  const projectStatus = project.status ?? "active";
-                  const pendingCount = project.pendingReviewCount ?? 0;
-
-                  return (
-                    <article
-                      key={project.id}
-                      className="manager-project-card flex h-full flex-col justify-between p-4 sm:p-5"
-                    >
-                      <div className="space-y-3.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Link
-                                href={`/manager/projects/${project.id}`}
-                                className="font-headline truncate text-base font-semibold text-[#102A43] transition-colors hover:text-[#0F766E]"
-                              >
-                                {project.name}
-                              </Link>
-                              {project.code && (
-                                <span className="telemetry shrink-0 rounded-md bg-[#EDF2F7] px-2 py-0.5 text-xs font-medium text-[#334E68]">
-                                  {project.code}
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#52677D]">
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin
-                                  className="h-3.5 w-3.5 text-[#52677D]"
-                                  aria-hidden="true"
-                                />
-                                {pluralize(project.siteCount, "site")}
-                              </span>
-                              {project.nextDueAt ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <CalendarClock
-                                    className="h-3.5 w-3.5 text-[#52677D]"
-                                    aria-hidden="true"
-                                  />
-                                  <LocalDateTime
-                                    iso={project.nextDueAt}
-                                    variant="shortDate"
-                                    prefix="Next due "
-                                    className="telemetry"
-                                  />
-                                </span>
-                              ) : project.totalMilestones > 0 ? (
-                                <span className="font-medium text-[#0F766E]">
-                                  All milestones approved
-                                </span>
-                              ) : (
-                                <span>No milestones scheduled</span>
-                              )}
-                            </p>
-                          </div>
-
-                          <Badge
-                            tone={
-                              projectStatus === "active"
-                                ? "verified"
-                                : projectStatus === "completed"
-                                ? "info"
-                                : "neutral"
-                            }
-                          >
-                            {formatProjectStatusLabel(projectStatus)}
-                          </Badge>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-3 text-xs">
-                            <span className="font-medium text-[#334E68]">
-                              {project.completedMilestones} of{" "}
-                              {pluralize(project.totalMilestones, "milestone")}{" "}
-                              completed
-                            </span>
-                            <span className="telemetry font-semibold text-[#102A43]">
-                              {pct}%
-                            </span>
-                          </div>
-
-                          <div
-                            role="progressbar"
-                            aria-label={`${project.name} progress`}
-                            aria-valuenow={pct}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            className="manager-progress-track h-2 w-full"
-                          >
-                            <div
-                              className="h-full rounded-full bg-[#0F766E] transition-all duration-300"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF2F7] pt-3">
-                        {pendingCount > 0 ? (
-                          <Link
-                            href={`/manager/reviews?status=pending_review&projectId=${project.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#F4D685] bg-[#FEF7E0] px-2.5 py-0.5 text-xs font-semibold text-[#78350F] transition-colors hover:bg-[#FEF0C7]"
-                          >
-                            <span>
-                              {pluralize(pendingCount, "submission")} to review
-                            </span>
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-[#52677D]">
-                            No pending reviews
-                          </span>
-                        )}
-
-                        <Link
-                          href={`/manager/projects/${project.id}`}
-                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg border border-[#D9E2EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
-                        >
-                          <span>View project</span>
-                          <ArrowRight
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Evidence Review Cards Column */}
-          <div className="flex flex-col gap-3.5 xl:col-span-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <h2 className="font-headline text-base font-semibold text-[#102A43]">
-                  Submissions for Review
-                </h2>
-                {!loadErrors?.submissions && metrics.needsReview > 0 && (
-                  <span className="telemetry rounded-full border border-[#F4D685] bg-[#FEF7E0] px-2 py-0.5 text-xs font-semibold text-[#78350F]">
-                    {metrics.needsReview} pending
-                  </span>
-                )}
-              </div>
-              <Link
-                href="/manager/reviews"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
-              >
-                <span>Open all</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-
-            {loadErrors?.submissions ? (
-              <div className="manager-review-card p-5">
-                <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#52677D]">
-                  Recent submissions could not be loaded right now. Use Refresh
-                  above to try again.
-                </p>
-              </div>
-            ) : reviewItems.length === 0 ? (
-              <div className="manager-review-card p-5">
-                <EmptyState
-                  icon={<Inbox className="h-5 w-5" />}
-                  title="No photo submissions yet."
-                  description="When assigned workers upload milestone photos, they appear here for review."
-                  className="py-6"
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
-                {reviewItems.map((item) => {
-                  const gpsDetail =
-                    item.distanceFromSiteMeters !== null &&
-                    item.siteRadiusMeters !== null
-                      ? formatHumanDistanceAway(
-                          item.distanceFromSiteMeters,
-                          item.siteRadiusMeters
-                        )
-                      : formatWorkerLocationLabel(item.locationStatus);
-
-                  return (
-                    <article
-                      key={item.id}
-                      className="manager-review-card flex h-full flex-col justify-between"
-                    >
-                      {/* Information Zone */}
-                      <div className="space-y-3 p-4">
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-[#0F766E]">
-                              {item.projectName} · {item.siteName}
-                            </p>
-                            <Link
-                              href={`/manager/reviews/${item.id}`}
-                              className="mt-0.5 block truncate text-sm font-semibold text-[#102A43] transition-colors hover:text-[#0F766E]"
-                            >
-                              {item.milestoneTitle}
-                            </Link>
-                          </div>
-                          <SubmissionReviewStatusPill
-                            status={item.reviewStatus}
-                          />
-                        </div>
-
-                        <p className="telemetry text-xs text-[#52677D]">
-                          Attempt #{item.attemptNumber} · #{item.shortCode} ·{" "}
-                          {item.workerName}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <SystemVerificationPill
-                            status={item.systemVerificationStatus}
-                            detail={gpsDetail}
-                          />
-                          <DuplicateStatusPill status={item.duplicateStatus} />
-                        </div>
-                      </div>
-
-                      {/* Visually Separated Action Zone */}
-                      <div className="manager-review-card-footer flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                        <LocalDateTime
-                          iso={item.receivedAt}
-                          variant="shortDate"
-                          prefix="Sent "
-                          className="telemetry text-xs text-[#52677D]"
-                        />
-
-                        {item.reviewStatus === "pending_review" ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              href={`/manager/reviews/${item.id}#decision-controls`}
-                              className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D9E2EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
-                            >
-                              Ask for retake
-                            </Link>
-                            <Link
-                              href={`/manager/reviews/${item.id}`}
-                              className="manager-btn-amber inline-flex min-h-[36px] items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#102A43]"
-                            >
-                              <span>Inspect &amp; approve</span>
-                              <ArrowRight
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          </div>
-                        ) : (
-                          <Link
-                            href={`/manager/reviews/${item.id}`}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#D9E2EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
-                          >
-                            <span>View submission</span>
-                            <ArrowRight
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Section D — Deadlines Supporting Card + Restrained AI Insight Card */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Supporting Card: Milestones Needing Attention */}
-          <div className="manager-support-card flex h-full flex-col justify-between gap-4 p-5 lg:col-span-7">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-headline text-base font-semibold text-[#102A43]">
-                  Milestones Needing Attention
-                </h2>
-                {milestonesNeedingAttention.length > 0 && (
+                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                    Project Progress
+                  </h2>
+                  {!loadErrors?.projects && projects.length > 0 && (
+                    <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-2 py-0.5 text-xs font-semibold text-[#334E68]">
+                      {projects.length}
+                    </span>
+                  )}
+                </div>
+                {projects.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="text-xs font-semibold text-[#0F766E] hover:underline"
-                  >
-                    View all milestones
-                  </Link>
-                )}
-              </div>
-
-              {loadErrors?.milestones ? (
-                <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#52677D]">
-                  Milestone deadlines could not be loaded right now. Use Refresh
-                  above to try again.
-                </p>
-              ) : milestonesNeedingAttention.length === 0 ? (
-                <EmptyState
-                  icon={<CalendarClock className="h-5 w-5" />}
-                  title="No milestones need attention right now."
-                  description="Upcoming project deadlines will appear here when milestones are added."
-                  className="py-6"
-                />
-              ) : (
-                <div className="divide-y divide-[#EDF2F7]">
-                  {milestonesNeedingAttention.map((milestone) => {
-                    const deadlineStatus =
-                      nowMs !== null
-                        ? classifyMilestoneDeadline(milestone.dueAt, nowMs)
-                        : null;
-
-                    return (
-                      <div
-                        key={milestone.id}
-                        className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                      >
-                        <div className="min-w-0">
-                          <Link
-                            href={`/manager/projects/${milestone.projectId}`}
-                            className="block truncate text-sm font-semibold text-[#102A43] transition-colors hover:text-[#0F766E]"
-                          >
-                            {milestone.title}
-                          </Link>
-                          <p className="mt-0.5 truncate text-xs text-[#52677D]">
-                            {milestone.projectName}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 flex-wrap items-center gap-2">
-                          <LocalDateTime
-                            iso={milestone.dueAt}
-                            variant="shortDate"
-                            prefix="Due "
-                            className="telemetry text-xs text-[#334E68]"
-                          />
-                          {deadlineStatus && (
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${deadlineBadgeClasses[deadlineStatus]}`}
-                            >
-                              {formatDeadlineStatusLabel(deadlineStatus)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* AI / Insight Card: Subtly Distinguished Advisory Notes */}
-          <div className="manager-ai-card flex h-full flex-col justify-between gap-4 p-5 lg:col-span-5">
-            <div className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles
-                    className="h-4 w-4 text-[#102A43]"
-                    aria-hidden="true"
-                  />
-                  <h2 className="font-headline text-base font-semibold text-[#102A43]">
-                    AI Photo Insights
-                  </h2>
-                </div>
-                <Badge tone="info">Advice only</Badge>
-              </div>
-
-              {aiInsights.length === 0 ? (
-                <div className="rounded-lg border border-[#D9E2EC] bg-white/85 p-3.5 text-xs leading-relaxed text-[#334E68]">
-                  <p className="font-semibold text-[#102A43]">
-                    No saved AI photo checks yet
-                  </p>
-                  <p className="mt-1 text-[#52677D]">
-                    Open any photo in Evidence Review to run an optional AI
-                    visual check comparing visible site work against task
-                    details.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {aiInsights.map((insight) => (
-                    <div
-                      key={insight.id}
-                      className="rounded-lg border border-[#D9E2EC] bg-white/90 p-3.5 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Badge tone={getAiMatchTone(insight.milestoneMatch)}>
-                          {formatAiMatchLabel(insight.milestoneMatch)}
-                        </Badge>
-                        <span className="telemetry text-xs text-[#52677D]">
-                          Image: {formatAiQualityLabel(insight.imageQuality)}
-                        </span>
-                      </div>
-
-                      <div>
-                        <p className="truncate text-xs font-semibold text-[#102A43]">
-                          {insight.milestoneTitle}
-                        </p>
-                        <p className="truncate text-xs text-[#52677D]">
-                          {insight.projectName}
-                        </p>
-                      </div>
-
-                      <p className="line-clamp-2 text-xs leading-relaxed text-[#334E68]">
-                        {insight.explanation}
-                      </p>
-
-                      <div className="flex items-center justify-between border-t border-[#EDF2F7] pt-2">
-                        <LocalDateTime
-                          iso={insight.createdAt}
-                          variant="shortDate"
-                          prefix="Checked "
-                          className="telemetry text-xs text-[#52677D]"
-                        />
-                        <Link
-                          href={`/manager/reviews/${insight.submissionId}`}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
-                        >
-                          <span>Inspect photo</span>
-                          <ArrowRight
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <p className="border-t border-[#D9E2EC] pt-3 text-xs leading-relaxed text-[#52677D]">
-              AI notes summarize visible photo details only and are kept separate
-              from verified GPS, repeat-photo checks, and your approval decision.
-            </p>
-          </div>
-        </section>
-
-        {/* Section E — Supporting Cards: Recent Activity + Weather & Delay Summary */}
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Supporting Card: Recent Activity */}
-          <div className="manager-support-card flex h-full flex-col justify-between p-5 lg:col-span-7">
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-headline text-base font-semibold text-[#102A43]">
-                  Recent Activity
-                </h2>
-                {recentActivity.length > 0 && (
-                  <Link
-                    href="/manager/reviews"
-                    className="text-xs font-semibold text-[#0F766E] hover:underline"
+                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
                   >
                     View all
                   </Link>
                 )}
               </div>
 
-              {loadErrors?.history ? (
-                <p className="mt-4 rounded-lg bg-[#F5F7FA] px-4 py-5 text-center text-sm text-[#52677D]">
-                  Recent activity could not be loaded right now. Use Refresh
-                  above to try again.
-                </p>
-              ) : recentActivity.length === 0 ? (
-                <p className="mt-4 text-sm text-[#52677D]">
-                  No recent activity yet. Updates will appear here once your
-                  team submits or reviews evidence.
-                </p>
-              ) : (
-                <ul className="mt-3.5 divide-y divide-[#EDF2F7]">
-                  {recentActivity.slice(0, 5).map((act) => (
-                    <li
-                      key={act.id}
-                      className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className={`h-2 w-2 shrink-0 rounded-full ${getActivityDotClass(
-                            act.newStatus
-                          )}`}
-                        />
-                        <p className="text-sm text-[#102A43]">
-                          {formatDashboardActivityMessage({
-                            actorName: act.actorName,
-                            isCurrentUser: act.isCurrentUser,
-                            milestoneTitle: act.milestoneTitle,
-                            oldStatus: act.oldStatus,
-                            newStatus: act.newStatus,
-                          })}
-                        </p>
+              <div className="p-4 sm:p-5">
+                {loadErrors?.projects || loadErrors?.milestones ? (
+                  <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#486581]">
+                    Project progress could not be loaded right now. Use Refresh
+                    above to try again.
+                  </p>
+                ) : projects.length === 0 ? (
+                  <EmptyState
+                    icon={<FolderPlus className="h-5 w-5" />}
+                    title="No active projects yet."
+                    description="Create a project to start tracking milestones and photo evidence."
+                    action={
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => setCreateOpen(true)}
+                          className="manager-btn-amber text-[#102A43]"
+                        >
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                          New Project
+                        </Button>
+                        {hasAnyProjects && (
+                          <Link
+                            href="/manager/projects"
+                            className="inline-flex h-8 items-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
+                          >
+                            View projects
+                          </Link>
+                        )}
                       </div>
-                      <LocalDateTime
-                        iso={act.createdAt}
-                        variant="dateTime"
-                        className="telemetry shrink-0 pl-4.5 text-xs text-[#52677D] sm:pl-0"
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+                    }
+                    className="py-6"
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
+                    {projects.map((project) => {
+                      const pct =
+                        project.totalMilestones > 0
+                          ? Math.round(
+                              (project.completedMilestones /
+                                project.totalMilestones) *
+                                100
+                            )
+                          : 0;
+                      const projectStatus = project.status ?? "active";
+                      const pendingCount = project.pendingReviewCount ?? 0;
+
+                      return (
+                        <article
+                          key={project.id}
+                          className="manager-project-card flex flex-col justify-between p-4"
+                        >
+                          <div className="space-y-3">
+                            {/* Title + Code + Status */}
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Link
+                                    href={`/manager/projects/${project.id}`}
+                                    className="font-headline text-[15px] leading-snug font-bold text-[#102A43] transition-colors hover:text-[#0F766E]"
+                                  >
+                                    {project.name}
+                                  </Link>
+                                  {project.code && (
+                                    <span className="telemetry shrink-0 rounded border border-[#CBD5E1] bg-[#F1F5F9] px-1.5 py-0.5 text-[11px] font-semibold text-[#334E68]">
+                                      {project.code}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <Badge
+                                tone={
+                                  projectStatus === "active"
+                                    ? "verified"
+                                    : projectStatus === "completed"
+                                    ? "info"
+                                    : "neutral"
+                                }
+                              >
+                                {formatProjectStatusLabel(projectStatus)}
+                              </Badge>
+                            </div>
+
+                            {/* Recessed Progress Box */}
+                            <div className="space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+                              <div className="flex items-center justify-between gap-3 text-xs">
+                                <span className="font-medium text-[#334E68]">
+                                  {project.completedMilestones} of{" "}
+                                  {pluralize(
+                                    project.totalMilestones,
+                                    "milestone"
+                                  )}{" "}
+                                  completed
+                                </span>
+                                <span className="telemetry text-sm font-bold text-[#102A43]">
+                                  {pct}%
+                                </span>
+                              </div>
+
+                              <div
+                                role="progressbar"
+                                aria-label={`${project.name} progress`}
+                                aria-valuenow={pct}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                className="manager-progress-track h-2.5 w-full"
+                              >
+                                <div
+                                  className="h-full rounded-full bg-[#0F766E] transition-all duration-300"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Compact Metadata + View Project Action */}
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#486581]">
+                              <span className="inline-flex items-center gap-1 font-medium">
+                                <MapPin
+                                  className="h-3.5 w-3.5 text-[#486581]"
+                                  aria-hidden="true"
+                                />
+                                {pluralize(project.siteCount, "site")}
+                              </span>
+
+                              {project.nextDueAt ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <CalendarClock
+                                    className="h-3.5 w-3.5 text-[#486581]"
+                                    aria-hidden="true"
+                                  />
+                                  <LocalDateTime
+                                    iso={project.nextDueAt}
+                                    variant="shortDate"
+                                    prefix="Next due "
+                                    className="telemetry font-medium text-[#334E68]"
+                                  />
+                                </span>
+                              ) : project.totalMilestones > 0 ? (
+                                <span className="font-semibold text-[#0F766E]">
+                                  All milestones approved
+                                </span>
+                              ) : (
+                                <span>No milestones scheduled</span>
+                              )}
+
+                              {pendingCount > 0 && (
+                                <Link
+                                  href={`/manager/reviews?status=pending_review&projectId=${project.id}`}
+                                  className="inline-flex items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-[11px] font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
+                                >
+                                  {pluralize(pendingCount, "photo")} to review
+                                </Link>
+                              )}
+                            </div>
+
+                            <Link
+                              href={`/manager/projects/${project.id}`}
+                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#F1F5F9]"
+                            >
+                              <span>View project</span>
+                              <ArrowRight
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* 2. Milestones Needing Attention (Sized strictly to actual content — zero blank void) */}
+            <section className="manager-support-card">
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+                  >
+                    <CalendarClock className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                    Milestones Needing Attention
+                  </h2>
+                </div>
+                {milestonesNeedingAttention.length > 0 && (
+                  <Link
+                    href="/manager/projects"
+                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                  >
+                    View all milestones
+                  </Link>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {loadErrors?.milestones ? (
+                  <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#486581]">
+                    Milestone deadlines could not be loaded right now. Use
+                    Refresh above to try again.
+                  </p>
+                ) : milestonesNeedingAttention.length === 0 ? (
+                  <EmptyState
+                    icon={<CalendarClock className="h-5 w-5" />}
+                    title="No milestones need attention right now."
+                    description="Upcoming project deadlines will appear here when milestones are added."
+                    className="py-5"
+                  />
+                ) : (
+                  <div className="divide-y divide-[#E2E8F0]">
+                    {milestonesNeedingAttention.map((milestone) => {
+                      const deadlineStatus =
+                        nowMs !== null
+                          ? classifyMilestoneDeadline(milestone.dueAt, nowMs)
+                          : null;
+
+                      return (
+                        <div
+                          key={milestone.id}
+                          className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                          <div className="flex min-w-0 items-start gap-3">
+                            <span
+                              aria-hidden="true"
+                              className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                                deadlineStatus
+                                  ? deadlineIndicatorClasses[deadlineStatus]
+                                  : "bg-[#64748B]"
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <Link
+                                href={`/manager/projects/${milestone.projectId}`}
+                                className="block truncate text-sm font-semibold text-[#102A43] transition-colors hover:text-[#0F766E]"
+                              >
+                                {milestone.title}
+                              </Link>
+                              <p className="mt-0.5 truncate text-xs text-[#486581]">
+                                {milestone.projectName}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2 pl-5.5 sm:pl-0">
+                            <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5">
+                              <LocalDateTime
+                                iso={milestone.dueAt}
+                                variant="shortDate"
+                                prefix="Due "
+                                className="telemetry text-xs font-medium text-[#334E68]"
+                              />
+                            </span>
+                            {deadlineStatus && (
+                              <span
+                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${deadlineBadgeClasses[deadlineStatus]}`}
+                              >
+                                {formatDeadlineStatusLabel(deadlineStatus)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* 3. Recent Activity (Compact Semantic Timeline) */}
+            <section className="manager-support-card">
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+                  >
+                    <History className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                    Recent Activity
+                  </h2>
+                </div>
+                {recentActivity.length > 0 && (
+                  <Link
+                    href="/manager/reviews"
+                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                  >
+                    View all
+                  </Link>
+                )}
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {loadErrors?.history ? (
+                  <p className="rounded-lg bg-[#F5F7FA] px-4 py-5 text-center text-sm text-[#486581]">
+                    Recent activity could not be loaded right now. Use Refresh
+                    above to try again.
+                  </p>
+                ) : recentActivity.length === 0 ? (
+                  <p className="text-sm text-[#486581]">
+                    No recent activity yet. Updates will appear here once your
+                    team submits or reviews evidence.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[#E2E8F0]">
+                    {recentActivity.slice(0, 5).map((act) => {
+                      const indicator = getActivityIndicator(act.newStatus);
+                      return (
+                        <li
+                          key={act.id}
+                          className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        >
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${indicator.ringClass}`}
+                            >
+                              <span
+                                className={`h-2 w-2 rounded-full ${indicator.dotClass}`}
+                              />
+                            </span>
+                            <p className="text-[13px] leading-snug font-medium text-[#102A43]">
+                              {formatDashboardActivityMessage({
+                                actorName: act.actorName,
+                                isCurrentUser: act.isCurrentUser,
+                                milestoneTitle: act.milestoneTitle,
+                                oldStatus: act.oldStatus,
+                                newStatus: act.newStatus,
+                              })}
+                            </p>
+                          </div>
+                          <LocalDateTime
+                            iso={act.createdAt}
+                            variant="dateTime"
+                            className="telemetry shrink-0 pl-7.5 text-xs text-[#486581] sm:pl-0"
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </section>
           </div>
 
-          {/* Supporting Card: Weather & Delay Checks */}
-          <div className="manager-support-card flex h-full flex-col justify-between gap-4 p-5 lg:col-span-5">
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
+          {/* RIGHT COLUMN (xl:col-span-5): Submissions for Review + AI Photo Insights + Weather & Delays */}
+          <div className="flex flex-col gap-6 xl:col-span-5">
+            {/* 1. Submissions for Review Panel */}
+            <section className="manager-section-panel">
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+                  >
+                    <ClipboardCheck className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                    Submissions for Review
+                  </h2>
+                  {!loadErrors?.submissions && metrics.needsReview > 0 && (
+                    <span className="telemetry rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-xs font-semibold text-[#78350F]">
+                      {metrics.needsReview} pending
+                    </span>
+                  )}
+                </div>
+                <Link
+                  href="/manager/reviews"
+                  className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                >
+                  Open all
+                </Link>
+              </div>
+
+              <div className="p-4 sm:p-5">
+                {loadErrors?.submissions ? (
+                  <p className="rounded-lg bg-[#F5F7FA] px-4 py-6 text-center text-sm text-[#486581]">
+                    Recent submissions could not be loaded right now. Use
+                    Refresh above to try again.
+                  </p>
+                ) : reviewItems.length === 0 ? (
+                  <EmptyState
+                    icon={<Inbox className="h-5 w-5" />}
+                    title="No photo submissions yet."
+                    description="When assigned workers upload milestone photos, they appear here for review."
+                    className="py-5"
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
+                    {reviewItems.map((item) => {
+                      const gpsDetail =
+                        item.distanceFromSiteMeters !== null &&
+                        item.siteRadiusMeters !== null
+                          ? formatHumanDistanceAway(
+                              item.distanceFromSiteMeters,
+                              item.siteRadiusMeters
+                            )
+                          : formatWorkerLocationLabel(item.locationStatus);
+
+                      return (
+                        <article
+                          key={item.id}
+                          className="manager-review-card flex flex-col justify-between"
+                        >
+                          {/* Group 1 & 2: Project/Milestone Identity + Verified System Checks */}
+                          <div className="space-y-3 p-4">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0 flex-1">
+                                <Link
+                                  href={`/manager/reviews/${item.id}`}
+                                  className="block truncate text-sm font-bold text-[#102A43] transition-colors hover:text-[#0F766E]"
+                                >
+                                  {item.milestoneTitle}
+                                </Link>
+                                <p className="mt-0.5 truncate text-xs font-medium text-[#486581]">
+                                  {item.projectName} · {item.siteName}
+                                </p>
+                              </div>
+                              <SubmissionReviewStatusPill
+                                status={item.reviewStatus}
+                              />
+                            </div>
+
+                            {/* Verified System Checks Box */}
+                            <div className="space-y-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                              <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                                Verified Checks
+                              </p>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <SystemVerificationPill
+                                  status={item.systemVerificationStatus}
+                                  detail={gpsDetail}
+                                />
+                                <DuplicateStatusPill
+                                  status={item.duplicateStatus}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Group 3: Worker/Attempt Metadata + One Clear Primary Action */}
+                          <div className="manager-review-card-footer flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                            <div className="min-w-0 text-xs text-[#486581]">
+                              <span className="inline-flex items-center gap-1 font-medium text-[#334E68]">
+                                <User
+                                  className="h-3.5 w-3.5 text-[#486581]"
+                                  aria-hidden="true"
+                                />
+                                {item.workerName}
+                              </span>
+                              <span className="telemetry block text-[11px] text-[#486581]">
+                                Attempt #{item.attemptNumber} ·{" "}
+                                <LocalDateTime
+                                  iso={item.receivedAt}
+                                  variant="shortDate"
+                                />
+                              </span>
+                            </div>
+
+                            <Link
+                              href={`/manager/reviews/${item.id}`}
+                              className={
+                                item.reviewStatus === "pending_review"
+                                  ? "manager-btn-amber inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
+                                  : "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#EDF2F7]"
+                              }
+                            >
+                              <span>
+                                {item.reviewStatus === "pending_review"
+                                  ? "Review submission"
+                                  : "View submission"}
+                              </span>
+                              <ArrowRight
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* 2. AI Photo Insights (Restrained Navy Header + Slate-Tinted Advisory Body) */}
+            <section className="manager-ai-card">
+              <div className="manager-ai-header flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <CloudRain
-                    className="h-4 w-4 text-[#0F766E]"
+                  <Sparkles
+                    className="h-4 w-4 text-[#F4B740]"
                     aria-hidden="true"
                   />
-                  <h2 className="font-headline text-base font-semibold text-[#102A43]">
+                  <h2 className="font-headline text-base font-bold text-white">
+                    AI Photo Insights
+                  </h2>
+                </div>
+                <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-[#F8FAFC]">
+                  Advice only
+                </span>
+              </div>
+
+              <div className="space-y-3.5 p-4 sm:p-5">
+                {aiInsights.length === 0 ? (
+                  <div className="rounded-lg border border-[#CBD5E1] bg-white p-4 text-xs leading-relaxed text-[#334E68]">
+                    <p className="font-semibold text-[#102A43]">
+                      No saved AI photo checks yet
+                    </p>
+                    <p className="mt-1 text-[#486581]">
+                      Open any photo in Evidence Review to run an optional AI
+                      visual check comparing visible site work against task
+                      details.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {aiInsights.map((insight) => (
+                      <article
+                        key={insight.id}
+                        className="space-y-2.5 rounded-lg border border-[#CBD5E1] bg-white p-3.5 shadow-[0_1px_2px_rgba(16,42,67,0.04)]"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Badge tone={getAiMatchTone(insight.milestoneMatch)}>
+                            {formatAiMatchLabel(insight.milestoneMatch)}
+                          </Badge>
+                          <span className="telemetry rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-medium text-[#334E68]">
+                            Image: {formatAiQualityLabel(insight.imageQuality)}
+                          </span>
+                        </div>
+
+                        <div>
+                          <p className="truncate text-sm font-bold text-[#102A43]">
+                            {insight.milestoneTitle}
+                          </p>
+                          <p className="truncate text-xs text-[#486581]">
+                            {insight.projectName}
+                          </p>
+                        </div>
+
+                        <p className="line-clamp-2 text-xs leading-relaxed text-[#334E68]">
+                          {insight.explanation}
+                        </p>
+
+                        <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2.5">
+                          <LocalDateTime
+                            iso={insight.createdAt}
+                            variant="shortDate"
+                            prefix="Checked "
+                            className="telemetry text-xs text-[#486581]"
+                          />
+                          <Link
+                            href={`/manager/reviews/${insight.submissionId}`}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                          >
+                            <span>Inspect photo</span>
+                            <ArrowRight
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                <p className="border-t border-[#CBD5E1] pt-3 text-xs leading-relaxed text-[#334E68]">
+                  Advisory visual summary only. Verified GPS, repeat-photo
+                  checks, and final approval decisions remain with the Manager.
+                </p>
+              </div>
+            </section>
+
+            {/* 3. Weather & Delays Supporting Card */}
+            <section className="manager-support-card">
+              <div className="manager-section-header flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#99DFD7] bg-[#E6F4F2] text-[#0F766E]"
+                  >
+                    <CloudRain className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-headline text-base font-bold text-[#102A43]">
                     Weather &amp; Delays
                   </h2>
                 </div>
-                <span className="rounded-full bg-[#EDF2F7] px-2.5 py-0.5 text-xs font-medium text-[#334E68]">
+                <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
                   {effectiveWeather.lateFeeEnabledProjects > 0
                     ? `${pluralize(effectiveWeather.lateFeeEnabledProjects, "project")} with late fees`
                     : "Informational mode"}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border border-[#EDF2F7] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#52677D]">Weather checks</p>
-                  <p className="telemetry mt-1 text-lg font-bold text-[#102A43]">
-                    {effectiveWeather.evaluatedCount}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#EDF2F7] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#52677D]">Rain-exempt days</p>
-                  <p className="telemetry mt-1 text-lg font-bold text-[#0F766E]">
-                    {effectiveWeather.rainExemptDays}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#EDF2F7] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#52677D]">Needs decision</p>
-                  <p className="telemetry mt-1 text-lg font-bold text-[#102A43]">
-                    {effectiveWeather.awaitingReviewCount}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[#EDF2F7] bg-[#F8FAFC] p-3">
-                  <p className="text-xs text-[#52677D]">Late-fee rules</p>
-                  <p className="mt-1 text-xs font-semibold text-[#334E68]">
-                    {effectiveWeather.lateFeeEnabledProjects > 0
-                      ? "Enabled on select projects"
-                      : "Off across projects"}
-                  </p>
+              <div className="p-4 sm:p-5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Weather Checks
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
+                      {effectiveWeather.evaluatedCount}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#486581]">
+                      Evaluated records
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Rain-Exempt Days
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#0F766E]">
+                      {effectiveWeather.rainExemptDays}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#486581]">
+                      Above rain threshold
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Needs Decision
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
+                      {effectiveWeather.awaitingReviewCount}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#486581]">
+                      Pending review
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-[11px] font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Late-Fee Rules
+                    </p>
+                    <p className="mt-1.5 text-sm leading-tight font-bold text-[#102A43]">
+                      {effectiveWeather.lateFeeEnabledProjects > 0
+                        ? "Enabled"
+                        : "Disabled"}
+                    </p>
+                    <p className="mt-1 text-[11px] text-[#486581]">
+                      {effectiveWeather.lateFeeEnabledProjects > 0
+                        ? "Active on select projects"
+                        : "Off across projects"}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-between border-t border-[#EDF2F7] pt-3">
-              <span className="text-xs text-[#52677D]">
-                Rainfall &amp; delay assessments
-              </span>
-              <Link
-                href="/manager/penalties"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline"
-              >
-                <span>Open Delays &amp; Weather</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
+              <div className="manager-kpi-footer flex items-center justify-between px-5 py-3">
+                <span className="text-xs font-medium text-[#486581]">
+                  Rainfall &amp; delay assessments
+                </span>
+                <Link
+                  href="/manager/penalties"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                >
+                  <span>Open Delays &amp; Weather</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
           </div>
-        </section>
+        </div>
       </div>
 
       <CreateProjectModal

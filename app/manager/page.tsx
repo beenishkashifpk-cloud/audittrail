@@ -251,17 +251,25 @@ async function ManagerDashboardLoader() {
 
   // Combine location and photo-check issues (both "failed" and "needs_review")
   // into a single "Items to Check" count without labeling flags as fraud.
-  const itemsToCheck = submissionsList.filter((s) => {
+  let itemsToCheck = 0;
+  let hasFailedChecks = false;
+  for (const s of submissionsList) {
     const verificationStatus = deriveSystemVerificationStatus({
       locationStatus: s.location_status as LocationStatus,
       duplicateStatus: s.duplicate_status as DuplicateStatus,
     });
-    return verificationStatus !== "passed";
-  }).length;
+    if (verificationStatus !== "passed") {
+      itemsToCheck += 1;
+      if (verificationStatus === "failed") {
+        hasFailedChecks = true;
+      }
+    }
+  }
 
   const metrics = {
     needsReview: milestonesList.filter((m) => m.status === "submitted").length,
     itemsToCheck,
+    hasFailedChecks,
     approvedSubmissions: milestonesList.filter((m) => m.status === "approved")
       .length,
     activeProjects: activeProjectsList.length,

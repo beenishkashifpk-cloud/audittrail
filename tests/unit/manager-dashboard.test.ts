@@ -125,25 +125,33 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(theme).toContain("--surface-canvas: #f5f7fa;");
     expect(theme).toContain("--brand-primary: #0f766e;");
 
-    // All 5 card surface classes defined in manager-theme.css
+    // All 5 card surface classes + semantic KPI accents defined without glass blur
     expect(theme).toContain(".manager-kpi-card-interactive");
-    expect(theme).toContain("backdrop-filter: blur(10px)");
+    expect(theme).not.toContain("backdrop-filter:");
+    expect(theme).toContain(".manager-kpi-accent-amber");
+    expect(theme).toContain(".manager-kpi-accent-teal");
+    expect(theme).toContain(".manager-kpi-accent-navy");
+    expect(theme).toContain(".manager-section-panel");
     expect(theme).toContain(".manager-project-card");
     expect(theme).toContain(".manager-review-card");
     expect(theme).toContain(".manager-review-card-footer");
     expect(theme).toContain(".manager-ai-card");
+    expect(theme).toContain(".manager-ai-header");
     expect(theme).toContain(".manager-support-card");
 
-    // All 5 card tiers applied cleanly on the Manager Dashboard + reusable AI panel
+    // All card tiers + single clear review action + AI boundary applied on Dashboard
     expect(dashboard).toContain("manager-kpi-card-interactive");
+    expect(dashboard).toContain("manager-section-panel");
     expect(dashboard).toContain("manager-project-card");
     expect(dashboard).toContain("manager-review-card");
     expect(dashboard).toContain("manager-review-card-footer");
     expect(dashboard).toContain("manager-ai-card");
+    expect(dashboard).toContain("manager-ai-header");
     expect(dashboard).toContain("manager-support-card");
     expect(dashboard).toContain("Advice only");
-    expect(dashboard).toContain("Inspect &amp; approve");
-    expect(dashboard).toContain("Ask for retake");
+    expect(dashboard).toContain("Verified Checks");
+    expect(dashboard).toContain("Review submission");
+    expect(dashboard).toContain("View submission");
     expect(aiPanel).toContain("manager-ai-card");
   });
 });
