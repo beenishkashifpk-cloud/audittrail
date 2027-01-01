@@ -26,6 +26,8 @@ import {
   SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
+import { formatHumanDistanceAway } from "@/lib/domain/display-text";
+import { formatWorkerLocationLabel } from "@/lib/domain/worker-labels";
 import type { ManagerReviewQueuePayload } from "@/lib/domain/reviews";
 import type {
   DuplicateStatus,
@@ -45,14 +47,6 @@ export interface ReviewQueueClientProps {
 }
 
 type VerificationFilter = "all" | "attention" | SystemVerificationStatus;
-
-function formatCompactDistance(distanceMeters: number, radiusMeters: number): string {
-  const roundedDist =
-    distanceMeters >= 1000
-      ? `${(distanceMeters / 1000).toFixed(1)} km`
-      : `${Math.round(distanceMeters)}m`;
-  return `${roundedDist} / ${Math.round(radiusMeters)}m`;
-}
 
 export function ReviewQueueClient({
   userName,
@@ -404,7 +398,7 @@ export function ReviewQueueClient({
                 [
                   {
                     value: "pending_review",
-                    label: "Pending Review",
+                    label: "Waiting for approval",
                     count: queue.counts.pendingReview,
                   },
                   { value: "all", label: "All", count: queue.counts.total },
@@ -415,12 +409,12 @@ export function ReviewQueueClient({
                   },
                   {
                     value: "rejected",
-                    label: "Rejected",
+                    label: "Needs retake",
                     count: queue.counts.rejected,
                   },
                   {
                     value: "superseded",
-                    label: "Replaced",
+                    label: "Older photo",
                     count: queue.counts.superseded,
                   },
                 ] as const
@@ -530,7 +524,7 @@ export function ReviewQueueClient({
 
               <div>
                 <label className="sr-only" htmlFor="filter-milestone">
-                  Filter by milestone
+                  Filter by task
                 </label>
                 <select
                   id="filter-milestone"
@@ -538,7 +532,7 @@ export function ReviewQueueClient({
                   onChange={(e) => handleMilestoneChange(e.target.value)}
                   className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 >
-                  <option value="">All Milestones</option>
+                  <option value="">All Tasks</option>
                   {availableMilestones.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label}
@@ -558,8 +552,8 @@ export function ReviewQueueClient({
                 <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
                   {showMoreFilters || advancedFilterCount > 0
-                    ? "Hide Check Filters"
-                    : "More Filters"}
+                    ? "Hide Filters"
+                    : "Filters"}
                 </span>
                 {advancedFilterCount > 0 && (
                   <span className="telemetry rounded-full bg-[#102A43] px-1.5 py-0.5 text-xs text-[#F4B740]">
@@ -568,7 +562,7 @@ export function ReviewQueueClient({
                 )}
               </button>
               <p className="text-xs text-ink-muted">
-                Location and photo checks assist review — you make the final decision.
+                You decide.
               </p>
             </div>
 
@@ -579,7 +573,7 @@ export function ReviewQueueClient({
                     htmlFor="filter-verification"
                     className="mb-1 block text-xs font-semibold text-ink-secondary"
                   >
-                    Check Result
+                    Warnings
                   </label>
                   <select
                     id="filter-verification"
@@ -592,9 +586,9 @@ export function ReviewQueueClient({
                     className="h-10 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
                   >
                     <option value="all">All Results</option>
-                    <option value="attention">Needs Attention (Failed or Double-Check)</option>
+                    <option value="attention">Has warnings</option>
                     <option value="passed">Passed</option>
-                    <option value="needs_review">Needs Review</option>
+                    <option value="needs_review">Needs check</option>
                     <option value="failed">Failed</option>
                   </select>
                 </div>
@@ -604,7 +598,7 @@ export function ReviewQueueClient({
                     htmlFor="filter-duplicate"
                     className="mb-1 block text-xs font-semibold text-ink-secondary"
                   >
-                    Photo Reuse
+                    Repeat photos
                   </label>
                   <select
                     id="filter-duplicate"
@@ -617,9 +611,9 @@ export function ReviewQueueClient({
                     className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
                   >
                     <option value="all">All Checks</option>
-                    <option value="exact_match">Exact Duplicate Photo</option>
-                    <option value="similar_match">Similar Photo Alert</option>
-                    <option value="none">No Reuse Detected</option>
+                    <option value="exact_match">Same photo used before</option>
+                    <option value="similar_match">Looks like an earlier photo</option>
+                    <option value="none">No repeat found</option>
                   </select>
                 </div>
               </div>
@@ -727,11 +721,11 @@ export function ReviewQueueClient({
                   {filteredItems.map((item) => {
                     const gpsDetail =
                       item.distanceFromSiteMeters !== null
-                        ? formatCompactDistance(
+                        ? formatHumanDistanceAway(
                             item.distanceFromSiteMeters,
                             item.siteRadiusMeters
                           )
-                        : item.locationStatus;
+                        : formatWorkerLocationLabel(item.locationStatus);
 
                     return (
                       <tr
@@ -817,11 +811,11 @@ export function ReviewQueueClient({
               {filteredItems.map((item) => {
                 const gpsDetail =
                   item.distanceFromSiteMeters !== null
-                    ? formatCompactDistance(
+                    ? formatHumanDistanceAway(
                         item.distanceFromSiteMeters,
                         item.siteRadiusMeters
                       )
-                    : item.locationStatus;
+                    : formatWorkerLocationLabel(item.locationStatus);
 
                 return (
                   <article

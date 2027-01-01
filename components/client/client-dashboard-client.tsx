@@ -27,6 +27,7 @@ import {
   formatClientPlural,
   formatClientProjectStatus,
 } from "@/lib/domain/client-labels";
+import { sanitizeUserFacingDescription } from "@/lib/domain/display-text";
 import type { ClientPortalOverview } from "@/lib/domain/client-portal";
 
 export interface ClientDashboardClientProps {
@@ -90,9 +91,13 @@ export function ClientDashboardClient({
     }
   }
 
+  const isSingleProjectFocused =
+    Boolean(selectedProjectId) || overview.projects.length === 1;
   const focusedProject = selectedProjectId
     ? overview.projects.find((p) => p.id === selectedProjectId) ?? null
-    : overview.projects[0] ?? null;
+    : overview.projects.length === 1
+    ? overview.projects[0] ?? null
+    : null;
 
   return (
     <ClientShell
@@ -107,10 +112,6 @@ export function ClientDashboardClient({
             <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
               Project Overview
             </h1>
-            <p className="mt-0.5 text-sm text-ink-secondary">
-              Track your project&apos;s approved progress and view finished work
-              photos.
-            </p>
           </div>
 
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
@@ -153,62 +154,61 @@ export function ClientDashboardClient({
         ) : (
           <>
             {/* Hero Progress Card */}
-            {focusedProject && (
-              <section className="grid grid-cols-1 gap-6 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 lg:grid-cols-12 lg:items-center">
-                <div className="space-y-2.5 lg:col-span-8">
-                  <div className="flex flex-wrap items-center gap-2">
+            <section className="grid grid-cols-1 gap-6 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-2.5 lg:col-span-8">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isSingleProjectFocused && focusedProject && (
                     <Badge tone={projectStatusTone(focusedProject.status)}>
                       {formatClientProjectStatus(focusedProject.status)}
                     </Badge>
-                    <Badge tone="verified">
-                      <Eye className="h-3 w-3" aria-hidden="true" />
-                      Approved Work Only
-                    </Badge>
-                    {focusedProject.code && (
-                      <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
-                        {focusedProject.code}
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="font-headline text-2xl font-bold text-ink">
-                    {selectedProjectId || overview.projects.length === 1
-                      ? focusedProject.name
-                      : `All Projects (${overview.aggregate.assignedProjects})`}
-                  </h2>
-                  <p className="text-sm leading-relaxed text-ink-secondary">
-                    <span className="telemetry font-semibold text-ink">
-                      {overview.aggregate.completedMilestones} of{" "}
-                      {overview.aggregate.totalMilestones}
-                    </span>{" "}
-                    milestones approved. Only work approved by your Project
-                    Manager counts toward completion.
-                  </p>
+                  )}
+                  <Badge tone="verified">
+                    <Eye className="h-3 w-3" aria-hidden="true" />
+                    View only
+                  </Badge>
+                  {isSingleProjectFocused && focusedProject?.code && (
+                    <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                      {focusedProject.code}
+                    </span>
+                  )}
                 </div>
+                <h2 className="font-headline text-2xl font-bold text-ink">
+                  {isSingleProjectFocused && focusedProject
+                    ? focusedProject.name
+                    : `All Projects (${overview.aggregate.assignedProjects})`}
+                </h2>
+                <p className="text-sm leading-relaxed text-ink-secondary">
+                  <span className="telemetry font-semibold text-ink">
+                    {overview.aggregate.completedMilestones} of{" "}
+                    {overview.aggregate.totalMilestones}
+                  </span>{" "}
+                  tasks done. Counts approved work only.
+                </p>
+              </div>
 
-                <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-canvas p-5 lg:col-span-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-ink-secondary">
-                      Overall Progress
-                    </span>
-                    <span className="telemetry font-headline text-2xl font-bold text-verified">
-                      {overview.aggregate.overallProgressPercent}%
-                    </span>
-                  </div>
-                  <ProgressBar
-                    label="Overall approved progress"
-                    value={overview.aggregate.overallProgressPercent}
-                    showPercent={false}
-                    tone="verified"
-                  />
-                  <p className="text-xs text-ink-muted">
-                    {formatClientPlural(
-                      overview.aggregate.approvedEvidenceCount,
-                      "approved photo"
-                    )}
-                  </p>
+              <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-canvas p-5 lg:col-span-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink-secondary">
+                    Overall Progress
+                  </span>
+                  <span className="telemetry font-headline text-2xl font-bold text-verified">
+                    {overview.aggregate.overallProgressPercent}%
+                  </span>
                 </div>
-              </section>
-            )}
+                <ProgressBar
+                  label="Overall approved progress"
+                  value={overview.aggregate.overallProgressPercent}
+                  showPercent={false}
+                  tone="verified"
+                />
+                <p className="text-xs text-ink-muted">
+                  {formatClientPlural(
+                    overview.aggregate.approvedEvidenceCount,
+                    "approved photo"
+                  )}
+                </p>
+              </div>
+            </section>
 
             {/* 4 KPI Summary Cards (aligned single-line labels) */}
             <section
@@ -216,7 +216,7 @@ export function ClientDashboardClient({
               className="grid grid-cols-2 gap-4 lg:grid-cols-4"
             >
               <MetricCard
-                label="Total Milestones"
+                label="All tasks"
                 value={overview.aggregate.totalMilestones}
                 subtext={formatClientPlural(
                   overview.aggregate.assignedProjects,
@@ -227,23 +227,23 @@ export function ClientDashboardClient({
                 className="flex flex-col justify-between border-t-2 border-t-[#102A43]"
               />
               <MetricCard
-                label="Completed"
+                label="Done"
                 value={overview.aggregate.completedMilestones}
-                subtext="Approved by manager"
+                subtext="Approved"
                 tone="verified"
                 icon={<CheckCircle2 className="h-4 w-4" />}
                 className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
               />
               <MetricCard
-                label="Remaining"
+                label="Left"
                 value={overview.aggregate.pendingMilestones}
-                subtext="In progress or awaiting approval"
+                subtext=""
                 tone="warning"
                 icon={<Clock className="h-4 w-4" />}
                 className="flex flex-col justify-between border-t-2 border-t-[#F4B740]"
               />
               <MetricCard
-                label="Approved Photos"
+                label="Approved photos"
                 value={overview.aggregate.approvedEvidenceCount}
                 subtext="Ready to view"
                 tone="verified"
@@ -273,7 +273,9 @@ export function ClientDashboardClient({
                     : "grid grid-cols-1 gap-4 md:grid-cols-2"
                 }
               >
-                {overview.projects.map((p) => (
+                {overview.projects.map((p) => {
+                  const safeDescription = sanitizeUserFacingDescription(p.description);
+                  return (
                   <article
                     key={p.id}
                     className="client-card flex flex-col justify-between gap-4 border-t-2 border-t-[#0F766E] p-5"
@@ -295,9 +297,9 @@ export function ClientDashboardClient({
                         </Badge>
                       </div>
 
-                      {p.description && (
+                      {safeDescription && (
                         <p className="line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                          {p.description}
+                          {safeDescription}
                         </p>
                       )}
 
@@ -327,7 +329,7 @@ export function ClientDashboardClient({
                         {formatClientPlural(p.approvedEvidenceCount, "photo")} ·{" "}
                         {formatClientPlural(p.siteCount, "site")}
                         {p.penaltiesVisible
-                          ? ` · ${formatClientPlural(p.recordedPenaltiesCount, "delay update")}`
+                          ? ` · ${formatClientPlural(p.recordedPenaltiesCount, "delay")}`
                           : ""}
                       </span>
                       <div className="flex items-center gap-3">
@@ -335,7 +337,7 @@ export function ClientDashboardClient({
                           <LocalDateTime
                             iso={p.nextMilestoneDueAt}
                             variant="date"
-                            prefix="Expected "
+                            prefix="Due "
                             className="telemetry text-xs text-ink-muted"
                           />
                         )}
@@ -349,7 +351,8 @@ export function ClientDashboardClient({
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </section>
 
@@ -361,7 +364,7 @@ export function ClientDashboardClient({
                     Recent Approved Photos
                   </h2>
                   <p className="text-xs text-ink-secondary">
-                    Only photos approved by your Project Manager appear here.
+                    Approved photos only
                   </p>
                 </div>
                 <Link
@@ -403,7 +406,7 @@ export function ClientDashboardClient({
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                            Photo preview expired — open to refresh
+                            Tap to load photo
                           </div>
                         )}
                       </div>
@@ -434,18 +437,18 @@ export function ClientDashboardClient({
               )}
             </section>
 
-            {/* Project Schedule & Recent Updates */}
+            {/* Timeline & Recent Updates */}
             <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
               <div className="space-y-3 lg:col-span-8">
                 <h2 className="font-headline text-lg font-semibold text-ink">
-                  Project Schedule
+                  Timeline
                 </h2>
 
                 {overview.milestones.length === 0 ? (
                   <EmptyState
                     icon={<CalendarClock className="h-5 w-5" />}
-                    title="No milestones scheduled yet"
-                    description="Milestones added by your Project Manager will appear here."
+                    title="No tasks scheduled yet"
+                    description="Tasks added by your manager will appear here."
                   />
                 ) : (
                   <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
@@ -453,13 +456,13 @@ export function ClientDashboardClient({
                       <thead className="border-b border-slate-200/80 bg-canvas/80">
                         <tr>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Milestone
+                            Task
                           </th>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
                             Project &amp; Site
                           </th>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Expected Date
+                            Due date
                           </th>
                           <th className="px-4 py-3 font-semibold text-ink-secondary">
                             Status

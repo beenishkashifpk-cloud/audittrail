@@ -30,6 +30,11 @@ import {
 } from "@/lib/domain/geofence";
 import { canSubmitForMilestone } from "@/lib/domain/state-machine";
 import {
+  formatPlainDistance,
+  sanitizeUserFacingDescription,
+  sanitizeWorkerRetakeNote,
+} from "@/lib/domain/display-text";
+import {
   formatDistanceCompact,
   formatWorkerLocationLabel,
 } from "@/lib/domain/worker-labels";
@@ -247,16 +252,15 @@ export function EvidenceCaptureClient({
       if (err.code === err.PERMISSION_DENIED) {
         setGps({
           status: "denied",
-          message:
-            "Location access is turned off. Allow location in your browser settings, then tap Refresh.",
+          message: "Turn on location, then tap Try again.",
         });
       } else {
         setGps({
           status: "unavailable",
           message:
             err.code === err.TIMEOUT
-              ? "Location took too long to load. Step outside and tap Refresh."
-              : "Could not read your GPS signal right now. Step outside and try again.",
+              ? "Location took too long. Step outside and tap Try again."
+              : "Could not find your location. Step outside and tap Try again.",
         });
       }
     },
@@ -523,11 +527,18 @@ export function EvidenceCaptureClient({
   const submitHelperText = !selectedMilestone
     ? null
     : gps.status === "waiting" || gps.status === "idle"
-    ? "Waiting for your location check to finish..."
+    ? "Checking your location..."
     : gpsHasWarningOrBlock && !acknowledgeManualReview
-    ? "Check the confirmation box under Your Location to continue."
+    ? "Tick the box above to send."
     : !photoStepDone
-    ? "Take a live photo above before sending."
+    ? "Take a photo first."
+    : null;
+
+  const safeRetakeNote = selectedMilestone
+    ? sanitizeWorkerRetakeNote(selectedMilestone.review_notes)
+    : null;
+  const safeTaskDescription = selectedMilestone
+    ? sanitizeUserFacingDescription(selectedMilestone.description)
     : null;
 
   return (
@@ -590,23 +601,23 @@ export function EvidenceCaptureClient({
                         receipt.distance_from_site_meters,
                         receipt.site_radius_meters
                       )
-                    : "Unavailable (will be reviewed)"}
+                    : "Location not captured"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Location Result</span>
+                <span className="text-ink-secondary">Location</span>
                 <span className="font-semibold text-ink">
                   {formatWorkerLocationLabel(receipt.location_status)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Confirmation ID</span>
+                <span className="text-ink-secondary">Receipt no.</span>
                 <span className="telemetry text-ink">
                   #{receipt.submission_id.slice(0, 8).toUpperCase()}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Time Received</span>
+                <span className="text-ink-secondary">Sent at</span>
                 <LocalDateTime
                   iso={receipt.received_at}
                   variant="dateTime"
@@ -630,8 +641,7 @@ export function EvidenceCaptureClient({
             )}
 
             <p className="text-xs leading-relaxed text-ink-secondary">
-              {receipt.geofence_explanation} Your Manager will review this photo
-              and mark the task Approved or ask for a retake.
+              Sent! Your manager will check it.
             </p>
 
             {eligibleMilestones.length > 0 && (
@@ -642,7 +652,7 @@ export function EvidenceCaptureClient({
                 onClick={handleCaptureNextMilestone}
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                Capture Next Milestone
+                Next task
               </Button>
             )}
 
@@ -779,7 +789,7 @@ export function EvidenceCaptureClient({
                   >
                     {eligibleMilestones.map((m) => (
                       <option key={m.milestone_id} value={m.milestone_id}>
-                        {m.title} ({m.site_name})
+                        {m.title}
                       </option>
                     ))}
                   </select>
@@ -814,21 +824,20 @@ export function EvidenceCaptureClient({
                 </span>
               </p>
 
-              {selectedMilestone.status === "rejected" &&
-                selectedMilestone.review_notes && (
-                  <Alert tone="danger" title="Why a retake is needed">
-                    {selectedMilestone.review_notes}
-                  </Alert>
-                )}
+              {selectedMilestone.status === "rejected" && safeRetakeNote && (
+                <Alert tone="danger" title="Manager says">
+                  {safeRetakeNote}
+                </Alert>
+              )}
 
-              {selectedMilestone.description && (
+              {safeTaskDescription && (
                 <details open className="border-t border-slate-200/80 pt-2.5">
                   <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-accent">
-                    <span>What to Photograph</span>
+                    <span>Show this in your photo</span>
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </summary>
-                  <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-                    {selectedMilestone.description}
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+                    {safeTaskDescription}
                   </p>
                 </details>
               )}
@@ -857,18 +866,18 @@ export function EvidenceCaptureClient({
                   <button
                     type="button"
                     onClick={requestGps}
-                    aria-label="Refresh location"
+                    aria-label="Try again"
                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Refresh
+                    Try again
                   </button>
                 </div>
               </div>
 
               {gps.status === "waiting" && (
                 <Alert tone="info" title="Finding your location...">
-                  Step outdoors or near a window for a stronger GPS signal.
+                  Step outdoors for a better signal.
                 </Alert>
               )}
 
@@ -879,25 +888,22 @@ export function EvidenceCaptureClient({
               )}
 
               {gps.status === "unavailable" && (
-                <Alert tone="danger" title="GPS Signal Unavailable">
+                <Alert tone="danger" title="Location not found">
                   {gps.message}
                 </Alert>
               )}
 
               {isLowAccuracy && gps.status === "locked" && (
-                <Alert tone="warning" title="Weak GPS Signal">
-                  Signal accuracy (±{gps.accuracyMeters}m) is weak for this
-                  site&apos;s {selectedMilestone.site_radius_meters}m area. Step
-                  outside and tap Refresh.
+                <Alert tone="warning" title="Weak location signal">
+                  Weak signal. Move outside and try again.
                 </Alert>
               )}
 
               {isOutsideAdvisory && !isLowAccuracy && advisoryDistance !== null && (
-                <Alert tone="danger" title="Too Far from Site">
-                  You appear to be{" "}
-                  {formatDistanceCompact(advisoryDistance)} from the site (must
-                  be within {selectedMilestone.site_radius_meters}m). Move
-                  closer and tap Refresh.
+                <Alert tone="danger" title="Too far from site">
+                  You appear to be {formatPlainDistance(advisoryDistance)} from
+                  the site (limit {selectedMilestone.site_radius_meters} m). Move
+                  closer and tap Try again.
                 </Alert>
               )}
 
@@ -914,16 +920,13 @@ export function EvidenceCaptureClient({
                     {gps.status === "waiting"
                       ? "Checking..."
                       : advisoryDistance !== null
-                      ? formatDistanceCompact(
-                          advisoryDistance,
-                          selectedMilestone.site_radius_meters
-                        )
-                      : "Unavailable"}
+                      ? formatPlainDistance(advisoryDistance)
+                      : "Location not captured"}
                   </p>
                 </div>
                 <div>
                   <span className="text-xs text-ink-secondary">
-                    GPS Accuracy
+                    Location accuracy
                   </span>
                   <p className="telemetry mt-0.5 text-sm font-semibold text-ink">
                     {gps.status === "locked" ? `±${gps.accuracyMeters}m` : "—"}
@@ -942,7 +945,7 @@ export function EvidenceCaptureClient({
               </div>
 
               {gpsHasWarningOrBlock && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200/80 bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200/80 bg-canvas p-3 text-sm leading-relaxed text-ink-secondary">
                   <input
                     type="checkbox"
                     checked={acknowledgeManualReview}
@@ -950,15 +953,7 @@ export function EvidenceCaptureClient({
                     className="mt-0.5 h-4 w-4 rounded border-slate-300"
                   />
                   <span>
-                    I understand this photo will be flagged as{" "}
-                    <strong className="text-ink">
-                      {isOutsideAdvisory
-                        ? "Outside site area"
-                        : isLowAccuracy
-                        ? "Weak GPS signal"
-                        : "Needs location check"}
-                    </strong>{" "}
-                    so my Manager can double-check it.
+                    Send anyway. My manager will check the location.
                   </span>
                 </label>
               )}
@@ -1052,8 +1047,7 @@ export function EvidenceCaptureClient({
                 <div className="flex h-44 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-300 bg-canvas p-4 text-center">
                   <Camera className="h-7 w-7 text-ink-muted" aria-hidden="true" />
                   <p className="max-w-xs text-xs leading-relaxed text-ink-secondary">
-                    Take a fresh photo using your camera (JPEG, PNG, or WebP,
-                    up to 5 MB). Saved gallery photos are not allowed.
+                    Take a new photo. Gallery photos not allowed.
                   </p>
                   <Button
                     size="sm"

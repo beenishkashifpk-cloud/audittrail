@@ -28,9 +28,9 @@ describe("Master overhaul regression guards", () => {
   it("adds client-side search and clear-filters support to Client Evidence Gallery", () => {
     const src = readRepoFile("components/client/client-evidence-gallery-client.tsx");
     expect(src).toContain('id="client-gallery-search"');
-    expect(src).toContain('placeholder="Search milestones or sites..."');
+    expect(src).toContain('placeholder="Search tasks or sites..."');
     expect(src).toContain("visibleEvidence");
-    expect(src).toContain("No matching approved photos");
+    expect(src).toContain("No photos match. Clear filters.");
     expect(src).toContain("Clear filters");
   });
 

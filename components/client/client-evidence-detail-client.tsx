@@ -26,6 +26,10 @@ import {
   formatClientDistanceCompact,
   formatClientImageFormat,
 } from "@/lib/domain/client-labels";
+import {
+  formatFriendlyTimezone,
+  sanitizeUserFacingDescription,
+} from "@/lib/domain/display-text";
 import type { ClientApprovedEvidenceDetail } from "@/lib/domain/client-portal";
 import { cn } from "@/lib/utils/cn";
 
@@ -73,6 +77,10 @@ export function ClientEvidenceDetailClient({
       setRefreshing(false);
     }
   }
+
+  const safeTaskDescription = sanitizeUserFacingDescription(
+    detail.milestoneDescription
+  );
 
   return (
     <ClientShell
@@ -132,8 +140,7 @@ export function ClientEvidenceDetailClient({
                     <ImageOff className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <p className="text-xs text-ink-secondary">
-                    {detail.signedUrlError ??
-                      "Photo link expired for security. Click Refresh Photo to view it again."}
+                    {detail.signedUrlError ?? "Tap Reload photo to view."}
                   </p>
                   <Button
                     size="sm"
@@ -142,7 +149,7 @@ export function ClientEvidenceDetailClient({
                     onClick={() => void refreshSignedDetail()}
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Refresh Photo
+                    Reload photo
                   </Button>
                 </div>
               )}
@@ -163,7 +170,7 @@ export function ClientEvidenceDetailClient({
                   className={cn("h-3 w-3", refreshing && "animate-spin")}
                   aria-hidden="true"
                 />
-                Refresh Photo
+                Reload photo
               </button>
             </div>
           </div>
@@ -178,9 +185,9 @@ export function ClientEvidenceDetailClient({
               <h1 className="mt-1 font-headline text-xl font-bold text-ink">
                 {detail.milestoneTitle}
               </h1>
-              {detail.milestoneDescription && (
-                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-                  {detail.milestoneDescription}
+              {safeTaskDescription && (
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">
+                  {safeTaskDescription}
                 </p>
               )}
             </div>
@@ -204,7 +211,9 @@ export function ClientEvidenceDetailClient({
               )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Time Zone</span>
-                <span className="telemetry text-ink">{detail.siteTimezone}</span>
+                <span className="telemetry text-ink">
+                  {formatFriendlyTimezone(detail.siteTimezone)}
+                </span>
               </div>
             </div>
 
@@ -214,7 +223,7 @@ export function ClientEvidenceDetailClient({
                 Dates
               </p>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Expected Date</span>
+                <span className="text-ink-secondary">Due date</span>
                 <LocalDateTime
                   iso={detail.milestoneDueAt}
                   variant="dateTime"
@@ -223,7 +232,7 @@ export function ClientEvidenceDetailClient({
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Photo Submitted</span>
+                <span className="text-ink-secondary">Sent on</span>
                 <LocalDateTime
                   iso={detail.receivedAt}
                   variant="dateTime"
@@ -252,13 +261,13 @@ export function ClientEvidenceDetailClient({
                 <p className="font-semibold text-ink">Additional Details</p>
                 {detail.locationStatus && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">Site Location Check</span>
+                    <span className="text-ink-secondary">Location</span>
                     <LocationStatusPill status={detail.locationStatus} />
                   </div>
                 )}
                 {detail.distanceFromSiteMeters !== null && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">Distance to Site</span>
+                    <span className="text-ink-secondary">Distance</span>
                     <span className="telemetry text-ink">
                       {formatClientDistanceCompact(detail.distanceFromSiteMeters)}
                     </span>
@@ -266,7 +275,7 @@ export function ClientEvidenceDetailClient({
                 )}
                 {detail.duplicateStatus !== null && (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">Photo Reuse Check</span>
+                    <span className="text-ink-secondary">Repeat photo</span>
                     <DuplicateStatusPill status={detail.duplicateStatus} />
                   </div>
                 )}
@@ -274,8 +283,7 @@ export function ClientEvidenceDetailClient({
             )}
 
             <p className="border-t border-slate-200/80 pt-3 text-xs leading-relaxed text-ink-muted">
-              View only. Only work approved by your Project Manager is shared in
-              this portal.
+              View only. Approved photos only.
             </p>
           </div>
         </section>

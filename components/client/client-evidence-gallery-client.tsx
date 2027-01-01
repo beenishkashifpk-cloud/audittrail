@@ -118,13 +118,9 @@ export function ClientEvidenceGalleryClient({
               </h1>
               <Badge tone="verified">
                 <Eye className="h-3 w-3" aria-hidden="true" />
-                Approved Work Only
+                View only
               </Badge>
             </div>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Browse finished work photos reviewed and approved by your Project
-              Manager.
-            </p>
           </div>
 
           <Button
@@ -134,7 +130,7 @@ export function ClientEvidenceGalleryClient({
             onClick={() => void refreshGallery()}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Refresh Photos</span>
+            <span>Reload</span>
           </Button>
         </div>
 
@@ -160,7 +156,7 @@ export function ClientEvidenceGalleryClient({
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search milestones or sites..."
+                  placeholder="Search tasks or sites..."
                   className="h-9 w-full rounded-lg border border-slate-200 bg-canvas pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
                 />
               </div>
@@ -248,7 +244,7 @@ export function ClientEvidenceGalleryClient({
             title={
               evidence.length === 0
                 ? "No approved photos yet"
-                : "No matching approved photos"
+                : "No photos match. Clear filters."
             }
             description={
               evidence.length === 0
@@ -303,7 +299,7 @@ export function ClientEvidenceGalleryClient({
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                      Photo preview expired — open to refresh
+                      Tap to load photo
                     </div>
                   )}
                 </div>
@@ -317,12 +313,6 @@ export function ClientEvidenceGalleryClient({
                       {item.milestoneTitle}
                     </h2>
                     <p className="telemetry text-xs text-ink-muted">
-                      <LocalDateTime
-                        iso={item.receivedAt}
-                        variant="date"
-                        prefix="Submitted "
-                      />{" "}
-                      ·{" "}
                       <LocalDateTime
                         iso={item.approvedAt ?? item.receivedAt}
                         variant="date"

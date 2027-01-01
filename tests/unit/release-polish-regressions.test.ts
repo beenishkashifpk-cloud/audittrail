@@ -56,7 +56,7 @@ describe("Release polish regressions", () => {
       expect(source).toContain('cameraReady ? "Capture" : "Starting Camera..."');
       expect(source).toContain("videoRef.current.pause();");
       expect(source).toContain("revokeCurrentPreview();");
-      expect(source).toContain("Capture Next Milestone");
+      expect(source).toContain("Next task");
       expect(source).toContain("submittedMilestoneIds");
     });
   });

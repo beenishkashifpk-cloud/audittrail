@@ -23,7 +23,10 @@ import {
   SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
-import { formatDistanceCompact } from "@/lib/domain/worker-labels";
+import {
+  formatWorkerDistanceSummary,
+  sanitizeWorkerRetakeNote,
+} from "@/lib/domain/display-text";
 import type {
   MilestoneStatus,
   SubmissionReviewStatus,
@@ -131,44 +134,34 @@ export function WorkerDashboardClient({
           </Alert>
         )}
 
-        {/* Friendly intro line */}
-        <p className="text-sm text-ink-secondary">
-          See which site photos need to be taken, sent again, or are waiting for
-          review.
-        </p>
-
         {/* 2×2 on mobile, 4×1 on tablet/desktop summary strip */}
         <section
           aria-label="Your task summary"
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
           <div className="worker-card border-t-2 border-t-[#102A43] p-4">
-            <span className="text-xs font-semibold text-ink-secondary">To Do</span>
+            <span className="text-xs font-semibold text-ink-secondary">To do</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
               {loadError ? "—" : todoMilestones.length}
             </p>
-            <p className="mt-0.5 text-xs text-ink-muted">Needs a photo</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#B42318] p-4">
-            <span className="text-xs font-semibold text-danger">Retake</span>
+            <span className="text-xs font-semibold text-danger">Redo</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-danger">
               {loadError ? "—" : rejectedMilestones.length}
             </p>
-            <p className="mt-0.5 text-xs text-ink-muted">Action needed</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#F4B740] p-4">
-            <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Waiting</span>
+            <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Sent</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
               {loadError ? "—" : waitingMilestones.length}
             </p>
-            <p className="mt-0.5 text-xs text-ink-muted">In review</p>
           </div>
           <div className="worker-card border-t-2 border-t-[#0F766E] p-4">
-            <span className="text-xs font-semibold text-verified">Approved</span>
+            <span className="text-xs font-semibold text-verified">Done</span>
             <p className="telemetry mt-1 font-headline text-2xl font-bold text-verified">
               {loadError ? "—" : approvedMilestones.length}
             </p>
-            <p className="mt-0.5 text-xs text-ink-muted">Completed</p>
           </div>
         </section>
 
@@ -181,6 +174,7 @@ export function WorkerDashboardClient({
             {rejectedMilestones.map((m) => {
               const latestSub = history.find((h) => h.milestoneId === m.milestone_id);
               const overdue = isPastDue(m.due_at, m.status);
+              const safeManagerNote = sanitizeWorkerRetakeNote(m.review_notes);
               return (
                 <article
                   key={m.milestone_id}
@@ -191,7 +185,7 @@ export function WorkerDashboardClient({
                       <MilestoneStatusPill status="rejected" />
                       {overdue && <Badge tone="danger">Past Due</Badge>}
                     </div>
-                    {latestSub && (
+                    {latestSub && latestSub.systemVerificationStatus !== "passed" && (
                       <SystemVerificationPill status={latestSub.systemVerificationStatus} />
                     )}
                   </div>
@@ -201,10 +195,10 @@ export function WorkerDashboardClient({
                       {m.project_name} · {m.site_name}
                     </p>
                   </div>
-                  {m.review_notes && (
-                    <div className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-xs leading-relaxed text-[var(--status-danger-ink)]">
-                      <span className="font-semibold">Why a retake is needed: </span>
-                      {m.review_notes}
+                  {safeManagerNote && (
+                    <div className="rounded-lg bg-[var(--status-danger-bg)] p-3 text-sm leading-relaxed text-[var(--status-danger-ink)]">
+                      <span className="font-semibold">Manager says: </span>
+                      {safeManagerNote}
                     </div>
                   )}
                   <Link
@@ -212,7 +206,7 @@ export function WorkerDashboardClient({
                     className="worker-btn-amber flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold"
                   >
                     <Camera className="h-4 w-4" aria-hidden="true" />
-                    Take a New Photo
+                    Take Photo
                   </Link>
                 </article>
               );
@@ -226,9 +220,6 @@ export function WorkerDashboardClient({
             <h2 className="font-headline text-base font-semibold text-ink">
               Your Tasks
             </h2>
-            <span className="text-xs text-ink-secondary">
-              Tap a task to take a site photo
-            </span>
           </div>
 
           {activeMilestones.length === 0 ? (
@@ -242,17 +233,17 @@ export function WorkerDashboardClient({
               }
               title={
                 milestones.length === 0
-                  ? "No tasks assigned yet"
+                  ? "No tasks yet"
                   : rejectedMilestones.length > 0
                   ? "No other tasks waiting"
                   : "All caught up!"
               }
               description={
                 milestones.length === 0
-                  ? "Ask your Project Manager to assign you to a project task."
+                  ? "No tasks yet. Ask your manager."
                   : rejectedMilestones.length > 0
-                  ? "Complete the retake shown above when you're ready."
-                  : "Every assigned task has already been approved."
+                  ? "Take the new photo shown above when you're ready."
+                  : "All assigned tasks are done."
               }
             />
           ) : (
@@ -342,7 +333,7 @@ export function WorkerDashboardClient({
             </div>
           ) : (
             <div className="space-y-2.5">
-              {history.slice(0, 5).map((item) => (
+              {history.slice(0, 3).map((item) => (
                 <div
                   key={item.id}
                   className="flex flex-col gap-2 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]"
@@ -353,10 +344,11 @@ export function WorkerDashboardClient({
                         {item.milestoneTitle}
                       </p>
                       <p className="truncate text-xs text-ink-secondary">
-                        {item.siteName} · Attempt #{item.attemptNumber}
-                        {item.distanceMeters !== null
-                          ? ` · ${formatDistanceCompact(item.distanceMeters, item.siteRadiusMeters)}`
-                          : ""}
+                        {item.siteName} ·{" "}
+                        {formatWorkerDistanceSummary(
+                          item.distanceMeters,
+                          item.siteRadiusMeters
+                        )}
                       </p>
                     </div>
                     <LocalDateTime
@@ -366,7 +358,6 @@ export function WorkerDashboardClient({
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <SystemVerificationPill status={item.systemVerificationStatus} />
                     <SubmissionReviewStatusPill status={item.reviewStatus} />
                   </div>
                 </div>

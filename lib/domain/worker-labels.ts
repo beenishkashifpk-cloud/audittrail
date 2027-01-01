@@ -19,17 +19,17 @@ export function formatDistanceCompact(
 export function formatWorkerLocationLabel(status: LocationStatus): string {
   switch (status) {
     case "inside":
-      return "Inside site area";
+      return "At site";
     case "borderline":
       return "Near site edge";
     case "outside":
-      return "Outside site area";
+      return "Away from site";
     case "poor_accuracy":
-      return "Weak GPS signal";
+      return "Weak location signal";
     case "unavailable":
-      return "Location unavailable";
+      return "Location not captured";
     default:
-      return "Needs location check";
+      return "Location needs checking";
   }
 }
 

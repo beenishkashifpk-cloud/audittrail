@@ -271,7 +271,7 @@ export function EvidenceInspectorClient({
   const distanceText =
     detail.telemetry.distanceFromSiteMeters !== null
       ? `${detail.telemetry.distanceFromSiteMeters}m of ${detail.site.radiusMeters}m allowed`
-      : "Unavailable (GPS not captured)";
+      : "Location not captured";
 
   const capturedCoordsText =
     detail.telemetry.capturedLatitude !== null &&
@@ -280,7 +280,7 @@ export function EvidenceInspectorClient({
           detail.telemetry.capturedLatitude,
           detail.telemetry.capturedLongitude
         )
-      : "Unavailable";
+      : "Not captured";
 
   const siteCoordsText =
     detail.site.latitude !== null && detail.site.longitude !== null
@@ -1030,22 +1030,22 @@ export function EvidenceInspectorClient({
                   </strong>{" "}
                   (Location:{" "}
                   {detail.telemetry.locationStatus === "inside"
-                    ? "Inside site area"
+                    ? "At site"
                     : detail.telemetry.locationStatus === "borderline"
                     ? "Near site edge"
                     : detail.telemetry.locationStatus === "outside"
-                    ? "Outside site area"
+                    ? "Away from site"
                     : detail.telemetry.locationStatus === "poor_accuracy"
-                    ? "Weak GPS signal"
+                    ? "Weak location signal"
                     : detail.telemetry.locationStatus === "unavailable"
-                    ? "GPS unavailable"
-                    : "Manual location check needed"}
+                    ? "Location not captured"
+                    : "Location needs checking"}
                   , Photo:{" "}
                   {detail.integrity.duplicateStatus === "exact_match"
-                    ? "Exact duplicate match"
+                    ? "Same photo used before"
                     : detail.integrity.duplicateStatus === "similar_match"
-                    ? "Similar photo match"
-                    : "No duplicate found"}
+                    ? "Looks like an earlier photo"
+                    : "No repeat found"}
                   ). Please confirm you reviewed this photo before approving.
                 </span>
               </div>
