@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowLeft,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -15,9 +16,12 @@ import {
 } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
 import {
+  WorkerActionButton,
+  useWorkerActionSuccess,
+} from "./worker-interactive";
+import {
   Alert,
   Badge,
-  Button,
   DuplicateStatusPill,
   EmptyState,
   LocalDateTime,
@@ -184,6 +188,11 @@ export function EvidenceCaptureClient({
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [receipt, setReceipt] = React.useState<ServerReceipt | null>(null);
+  const {
+    succeeded: uploadSucceeded,
+    markSuccess: markUploadSucceeded,
+    resetSuccess: resetUploadSucceeded,
+  } = useWorkerActionSuccess(1200);
   const [cameraReady, setCameraReady] = React.useState(false);
   const [photoChecking, setPhotoChecking] = React.useState(false);
   const [photoCheckResult, setPhotoCheckResult] =
@@ -191,6 +200,11 @@ export function EvidenceCaptureClient({
   const [photoCheckError, setPhotoCheckError] = React.useState<string | null>(
     null
   );
+  const {
+    succeeded: photoCheckSucceeded,
+    markSuccess: markPhotoCheckSucceeded,
+    resetSuccess: resetPhotoCheckSucceeded,
+  } = useWorkerActionSuccess();
   const [guidanceByMilestone, setGuidanceByMilestone] = React.useState<
     Record<string, WorkerGuidanceResponse>
   >({});
@@ -483,6 +497,8 @@ export function EvidenceCaptureClient({
         });
         setPhotoCheckResult(null);
         setPhotoCheckError(null);
+        resetPhotoCheckSucceeded();
+        resetUploadSucceeded();
         setUploadError(null);
       },
       "image/jpeg",
@@ -495,6 +511,8 @@ export function EvidenceCaptureClient({
     setCamera({ status: "idle" });
     setPhotoCheckResult(null);
     setPhotoCheckError(null);
+    resetPhotoCheckSucceeded();
+    resetUploadSucceeded();
     setUploadError(null);
     void startLiveCamera();
   }
@@ -505,6 +523,7 @@ export function EvidenceCaptureClient({
     }
     setPhotoChecking(true);
     setPhotoCheckError(null);
+    resetPhotoCheckSucceeded();
     try {
       const form = new FormData();
       form.append("milestoneId", selectedMilestone.milestone_id);
@@ -524,6 +543,7 @@ export function EvidenceCaptureClient({
         return;
       }
       setPhotoCheckResult(json.data.result as WorkerPhotoCheckResult);
+      markPhotoCheckSucceeded();
     } catch {
       setPhotoCheckError(
         "We couldn't check this photo right now. You can still submit it."
@@ -541,6 +561,8 @@ export function EvidenceCaptureClient({
     setCamera({ status: "idle" });
     setPhotoCheckResult(null);
     setPhotoCheckError(null);
+    resetPhotoCheckSucceeded();
+    resetUploadSucceeded();
     setWorkerNotes("");
     setUploadError(null);
     setAcknowledgeManualReview(false);
@@ -550,6 +572,7 @@ export function EvidenceCaptureClient({
   async function handleSubmitEvidence() {
     if (!selectedMilestone || camera.status !== "captured" || uploading) return;
     setUploadError(null);
+    resetUploadSucceeded();
     setUploading(true);
 
     try {
@@ -581,6 +604,7 @@ export function EvidenceCaptureClient({
       }
 
       // Show receipt ONLY after authoritative server confirmation
+      markUploadSucceeded();
       setSubmittedMilestoneIds((prev) =>
         prev.includes(selectedMilestone.milestone_id)
           ? prev
@@ -689,16 +713,14 @@ export function EvidenceCaptureClient({
               <span>
                 Could not load your assigned tasks right now. Try refreshing.
               </span>
-              <Button
-                type="button"
-                variant="secondary"
+              <WorkerActionButton
+                tone="glass"
                 size="sm"
                 onClick={() => router.refresh()}
-                className="min-h-[40px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Refresh
-              </Button>
+              </WorkerActionButton>
             </div>
           </Alert>
         )}
@@ -757,9 +779,12 @@ export function EvidenceCaptureClient({
               )}
 
             <details className="border-t border-[#D9E2EC] pt-2 text-xs text-[#334E68]">
-              <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 text-sm font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60">
+              <summary className="worker-summary-btn cursor-pointer list-none gap-1.5 px-2 -mx-2 text-sm text-[#0F766E] hover:bg-[#E6F4F2]/70">
                 <span>Details</span>
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                <ChevronDown
+                  className="worker-chevron h-4 w-4"
+                  aria-hidden="true"
+                />
               </summary>
               <div className="mt-2 space-y-2 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -783,23 +808,27 @@ export function EvidenceCaptureClient({
             </details>
 
             {eligibleMilestones.length > 0 && (
-              <Button
-                variant="secondary"
+              <WorkerActionButton
+                tone="glass"
                 size="field"
                 fullWidth
+                shimmer
                 onClick={handleCaptureNextMilestone}
-                className="min-h-[48px]"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
                 Next task
-              </Button>
+              </WorkerActionButton>
             )}
 
             <Link
               href="/worker"
-              className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-base font-semibold"
+              className="worker-btn-amber worker-btn-shimmer flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold"
             >
-              Back to My Tasks
+              <ArrowLeft
+                className="worker-arrow-left h-4 w-4"
+                aria-hidden="true"
+              />
+              <span>Back to My Tasks</span>
             </Link>
           </section>
         ) : requestedMilestone && requestedBlockedReason && !dismissedBlocked ? (
@@ -829,11 +858,11 @@ export function EvidenceCaptureClient({
             <Alert tone="info">{requestedBlockedReason}</Alert>
             <div className="flex flex-col gap-2.5">
               {eligibleMilestones.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
+                <WorkerActionButton
+                  tone="glass"
                   size="field"
                   fullWidth
+                  shimmer
                   onClick={() => {
                     const nextId = eligibleMilestones[0]?.milestone_id ?? "";
                     setDismissedBlocked(true);
@@ -843,19 +872,23 @@ export function EvidenceCaptureClient({
                 >
                   <Camera className="h-4 w-4" aria-hidden="true" />
                   Choose Another Task
-                </Button>
+                </WorkerActionButton>
               )}
               <Link
                 href="/worker/submissions"
-                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
+                className="worker-btn-glass backdrop-blur-[8px] flex min-h-[44px] items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-[#102A43]"
               >
                 View History
               </Link>
               <Link
                 href="/worker"
-                className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
+                className="worker-btn-amber worker-btn-shimmer flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"
               >
-                Back to My Tasks
+                <ArrowLeft
+                  className="worker-arrow-left h-4 w-4"
+                  aria-hidden="true"
+                />
+                <span>Back to My Tasks</span>
               </Link>
             </div>
           </section>
@@ -870,9 +903,13 @@ export function EvidenceCaptureClient({
             action={
               <Link
                 href="/worker"
-                className="worker-btn-amber inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
+                className="worker-btn-amber worker-btn-shimmer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
-                Back to My Tasks
+                <ArrowLeft
+                  className="worker-arrow-left h-4 w-4"
+                  aria-hidden="true"
+                />
+                <span>Back to My Tasks</span>
               </Link>
             }
           />
@@ -927,6 +964,8 @@ export function EvidenceCaptureClient({
                       setCamera({ status: "idle" });
                       setPhotoCheckResult(null);
                       setPhotoCheckError(null);
+                      resetPhotoCheckSucceeded();
+                      resetUploadSucceeded();
                       setSelectedId(e.target.value);
                       setUploadError(null);
                       setAcknowledgeManualReview(false);
@@ -1012,7 +1051,7 @@ export function EvidenceCaptureClient({
                   <button
                     type="button"
                     onClick={requestGps}
-                    className="worker-btn-navy inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold cursor-pointer"
+                    className="worker-btn-navy worker-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold cursor-pointer"
                   >
                     <MapPin className="h-4 w-4" aria-hidden="true" />
                     Share Location
@@ -1022,7 +1061,7 @@ export function EvidenceCaptureClient({
                     type="button"
                     onClick={requestGps}
                     aria-label="Try again"
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D9E2EC] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7] cursor-pointer"
+                    className="worker-btn-glass backdrop-blur-[8px] inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-[#102A43] cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Try again
@@ -1070,9 +1109,12 @@ export function EvidenceCaptureClient({
               )}
 
               <details className="text-xs text-[#334E68]">
-                <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60">
+                <summary className="worker-summary-btn cursor-pointer list-none gap-1.5 px-2 -mx-2 text-[#0F766E] hover:bg-[#E6F4F2]/70">
                   <span>Location details</span>
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  <ChevronDown
+                    className="worker-chevron h-4 w-4"
+                    aria-hidden="true"
+                  />
                 </summary>
                 <div className="mt-1.5 grid grid-cols-2 gap-3 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] p-3">
                   <div>
@@ -1119,7 +1161,7 @@ export function EvidenceCaptureClient({
                   <button
                     type="button"
                     onClick={retakePhoto}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60 cursor-pointer"
+                    className="worker-btn-glass backdrop-blur-[8px] inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-[#0F766E] cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     Retake
@@ -1153,8 +1195,8 @@ export function EvidenceCaptureClient({
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <Button
-                      variant="secondary"
+                    <WorkerActionButton
+                      tone="glass"
                       size="field"
                       onClick={() => {
                         stopCameraStream();
@@ -1162,16 +1204,18 @@ export function EvidenceCaptureClient({
                       }}
                     >
                       Cancel
-                    </Button>
-                    <Button
+                    </WorkerActionButton>
+                    <WorkerActionButton
+                      tone="amber"
+                      beam
+                      shimmer
                       size="field"
                       disabled={!cameraReady}
                       onClick={captureFrameFromCamera}
-                      className="worker-btn-amber border-0 text-[#102A43]"
                     >
                       <Camera className="h-5 w-5" aria-hidden="true" />
                       {cameraReady ? "Capture" : "Starting Camera..."}
-                    </Button>
+                    </WorkerActionButton>
                   </div>
                 </div>
               ) : camera.status === "captured" ? (
@@ -1196,6 +1240,7 @@ export function EvidenceCaptureClient({
                   {aiEnabled && (
                     <WorkerPreSubmitPhotoCheckPanel
                       checking={photoChecking}
+                      checkSucceeded={photoCheckSucceeded}
                       result={photoCheckResult}
                       errorMessage={photoCheckError}
                       onRunCheck={() => void handleRunPhotoCheck()}
@@ -1212,7 +1257,7 @@ export function EvidenceCaptureClient({
                   <button
                     type="button"
                     onClick={() => void startLiveCamera()}
-                    className="worker-btn-amber inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold cursor-pointer"
+                    className="worker-btn-amber worker-btn-beam worker-btn-shimmer inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold cursor-pointer"
                   >
                     <Camera className="h-5 w-5" aria-hidden="true" />
                     Open Camera
@@ -1266,26 +1311,29 @@ export function EvidenceCaptureClient({
 
             {/* Primary Submit Action */}
             <div className="space-y-2 pt-0.5">
-              <button
-                type="button"
-                aria-busy={uploading || undefined}
+              <WorkerActionButton
+                tone="amber"
+                beam={canSubmit}
+                shimmer={canSubmit}
+                size="field"
+                fullWidth
+                loading={uploading}
+                loadingLabel="Sending photo..."
+                succeeded={uploadSucceeded}
+                successLabel="Sent!"
                 disabled={!canSubmit}
                 onClick={() => void handleSubmitEvidence()}
-                className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold transition-colors ${
+                className={
                   canSubmit
-                    ? "worker-btn-amber cursor-pointer shadow-sm"
-                    : "cursor-not-allowed bg-[#CBD5E1] text-[#334E68]"
-                }`}
+                    ? "min-h-[52px] text-base font-bold"
+                    : "min-h-[52px] cursor-not-allowed !border-[#94A3B8] !bg-[#CBD5E1] !text-[#334E68] !opacity-100 !shadow-none text-base font-bold"
+                }
               >
                 <CloudUpload className="h-5 w-5" aria-hidden="true" />
                 <span>
-                  {uploading
-                    ? "Sending photo..."
-                    : uploadError
-                    ? "Try Sending Again"
-                    : "Send photo"}
+                  {uploadError ? "Try Sending Again" : "Send photo"}
                 </span>
-              </button>
+              </WorkerActionButton>
               {!canSubmit && submitHelperText && (
                 <p className="text-center text-xs font-medium text-[#52677D]">
                   {submitHelperText}

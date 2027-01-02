@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Camera, CheckCircle2, HelpCircle, RefreshCw } from "lucide-react";
-import { Alert, Button } from "@/components/ui";
+import { ArrowRight, Camera, CheckCircle2, HelpCircle } from "lucide-react";
+import { Alert } from "@/components/ui";
+import { WorkerActionButton } from "./worker-interactive";
 import type { WorkerRejectionExplanationResponse } from "@/lib/domain/worker-ai";
 
 export interface WorkerRejectionAssistantProps {
@@ -52,35 +53,32 @@ export function WorkerRejectionAssistant({
   return (
     <div className="space-y-2.5 pt-1">
       {!data && (
-        <button
-          type="button"
+        <WorkerActionButton
+          tone="glass"
+          size="md"
+          shimmer
+          loading={loading}
+          loadingLabel="Checking manager feedback..."
           onClick={() => void loadExplanation()}
-          disabled={loading}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-3.5 py-2 text-sm font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#EDF2F7] disabled:opacity-60 cursor-pointer"
         >
-          {loading ? (
-            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <HelpCircle className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
-          )}
-          <span>
-            {loading ? "Checking manager feedback..." : "Explain what to fix"}
-          </span>
-        </button>
+          <HelpCircle className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+          <span>Explain what to fix</span>
+        </WorkerActionButton>
       )}
 
       {errorMsg && (
         <Alert tone="warning" title="Smart assistance update">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{errorMsg}</span>
-            <Button
-              type="button"
+            <WorkerActionButton
+              tone="glass"
               size="sm"
-              variant="secondary"
+              loading={loading}
+              loadingLabel="Retrying..."
               onClick={() => void loadExplanation()}
             >
               Try again
-            </Button>
+            </WorkerActionButton>
           </div>
         </Alert>
       )}
@@ -170,10 +168,14 @@ export function WorkerRejectionAssistant({
           {canRetake && (
             <Link
               href={`/worker/capture?milestoneId=${milestoneId}`}
-              className="worker-btn-amber inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+              className="worker-btn-amber worker-btn-beam worker-btn-shimmer inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
-              Retake Photo
+              <span>Retake Photo</span>
+              <ArrowRight
+                className="worker-arrow-right h-4 w-4"
+                aria-hidden="true"
+              />
             </Link>
           )}
 

@@ -9,7 +9,8 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { Alert, Badge, Button, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, type BadgeTone } from "@/components/ui";
+import { WorkerActionButton } from "./worker-interactive";
 import {
   formatWorkerPhotoIssue,
   formatWorkerPhotoQualityLabel,
@@ -93,9 +94,16 @@ export function WorkerSubmissionGuidancePanel({
             void loadGuidance();
           }
         }}
-        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-semibold text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/60 cursor-pointer"
+        className="worker-btn-glass backdrop-blur-[8px] inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-[#102A43] cursor-pointer"
       >
-        <HelpCircle className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+        {loading ? (
+          <RefreshCw
+            className="h-4 w-4 animate-spin text-[#0F766E]"
+            aria-hidden="true"
+          />
+        ) : (
+          <HelpCircle className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+        )}
         <span>
           {open && guidance ? "Hide Photo Tips" : "What should I show?"}
         </span>
@@ -111,14 +119,15 @@ export function WorkerSubmissionGuidancePanel({
         <Alert tone="info" title="Smart assistance update">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{errorMsg}</span>
-            <Button
-              type="button"
+            <WorkerActionButton
+              tone="glass"
               size="sm"
-              variant="secondary"
+              loading={loading}
+              loadingLabel="Retrying..."
               onClick={() => void loadGuidance()}
             >
               Try again
-            </Button>
+            </WorkerActionButton>
           </div>
         </Alert>
       )}
@@ -179,12 +188,14 @@ export function WorkerSubmissionGuidancePanel({
 
 export function WorkerPreSubmitPhotoCheckPanel({
   checking,
+  checkSucceeded = false,
   result,
   errorMessage,
   onRunCheck,
   onRetake,
 }: {
   checking: boolean;
+  checkSucceeded?: boolean;
   result: WorkerPhotoCheckResult | null;
   errorMessage: string | null;
   onRunCheck: () => void;
@@ -203,25 +214,21 @@ export function WorkerPreSubmitPhotoCheckPanel({
           </p>
         </div>
 
-        <button
-          type="button"
+        <WorkerActionButton
+          tone="navy"
+          size="md"
+          beam={!result}
+          shimmer
+          loading={checking}
+          loadingLabel="Checking your photo..."
+          succeeded={checkSucceeded}
+          successLabel="Photo Checked"
           onClick={onRunCheck}
-          disabled={checking}
-          className="worker-btn-navy inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+          className="shrink-0"
         >
-          {checking ? (
-            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Camera className="h-4 w-4" aria-hidden="true" />
-          )}
-          <span>
-            {checking
-              ? "Checking your photo..."
-              : result
-              ? "Check Again"
-              : "Check Photo Quality"}
-          </span>
-        </button>
+          <Camera className="h-4 w-4" aria-hidden="true" />
+          <span>{result ? "Check Again" : "Check Photo Quality"}</span>
+        </WorkerActionButton>
       </div>
 
       {checking && (
@@ -234,14 +241,9 @@ export function WorkerPreSubmitPhotoCheckPanel({
         <Alert tone="info" title="Photo check unavailable">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{errorMessage}</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={onRunCheck}
-            >
+            <WorkerActionButton tone="glass" size="sm" onClick={onRunCheck}>
               Try again
-            </Button>
+            </WorkerActionButton>
           </div>
         </Alert>
       )}
@@ -338,7 +340,7 @@ export function WorkerPreSubmitPhotoCheckPanel({
             <button
               type="button"
               onClick={onRetake}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#102A43] hover:bg-[#EDF2F7] cursor-pointer"
+              className="worker-btn-glass backdrop-blur-[8px] inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-[#102A43] cursor-pointer"
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
               Retake Photo

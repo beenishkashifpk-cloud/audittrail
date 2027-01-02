@@ -21,6 +21,7 @@ import {
   ManagerActionButton,
   useTransientSuccess,
 } from "@/components/manager/manager-interactive";
+import { WorkerActionButton } from "@/components/worker/worker-interactive";
 import type { ProjectRole } from "@/lib/domain/types";
 
 const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
@@ -392,16 +393,27 @@ export function SettingsClient({
                   >
                     Save Changes
                   </ManagerActionButton>
+                ) : inWorkerShell ? (
+                  <WorkerActionButton
+                    type="submit"
+                    tone="navy"
+                    size="md"
+                    shimmer
+                    magnetic
+                    loading={saving}
+                    loadingLabel="Saving..."
+                    succeeded={profileSaved}
+                    successLabel="Changes Saved"
+                    className="min-h-[44px] w-full rounded-xl sm:w-auto"
+                  >
+                    Save Changes
+                  </WorkerActionButton>
                 ) : (
                   <Button
                     type="submit"
                     variant="accent"
                     loading={saving}
-                    className={
-                      inWorkerShell
-                        ? "min-h-[44px] w-full rounded-xl sm:w-auto"
-                        : "min-h-[44px]"
-                    }
+                    className="min-h-[44px]"
                   >
                     Save Changes
                   </Button>
@@ -508,17 +520,29 @@ export function SettingsClient({
                   >
                     Update Password
                   </ManagerActionButton>
+                ) : inWorkerShell ? (
+                  <WorkerActionButton
+                    type="submit"
+                    tone="amber"
+                    size="md"
+                    shimmer
+                    magnetic
+                    loading={updatingPassword}
+                    loadingLabel="Updating Password..."
+                    succeeded={passwordUpdated}
+                    successLabel="Password Updated"
+                    disabled={!supabaseConfigured}
+                    className="min-h-[44px] w-full rounded-xl sm:w-auto"
+                  >
+                    Update Password
+                  </WorkerActionButton>
                 ) : (
                   <Button
                     type="submit"
                     variant="accent"
                     loading={updatingPassword}
                     disabled={!supabaseConfigured}
-                    className={
-                      inWorkerShell
-                        ? "min-h-[44px] w-full rounded-xl sm:w-auto"
-                        : "min-h-[44px]"
-                    }
+                    className="min-h-[44px]"
                   >
                     Update Password
                   </Button>

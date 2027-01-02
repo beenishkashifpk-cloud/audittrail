@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, ChevronDown, History } from "lucide-react";
+import { ArrowRight, Camera, ChevronDown, History } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
 import { WorkerContentSkeleton } from "@/components/worker/worker-content-skeleton";
 import { WorkerRejectionAssistant } from "@/components/worker/worker-rejection-assistant";
@@ -176,10 +176,14 @@ async function WorkerSubmissionsLoader() {
             action={
               <Link
                 href="/worker/capture"
-                className="worker-btn-amber inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                className="worker-btn-amber worker-btn-beam worker-btn-shimmer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                Take Photo
+                <span>Take Photo</span>
+                <ArrowRight
+                  className="worker-arrow-right h-4 w-4"
+                  aria-hidden="true"
+                />
               </Link>
             }
           />
@@ -277,9 +281,12 @@ async function WorkerSubmissionsLoader() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 text-xs">
                     <details className="min-w-0 flex-1 text-ink-secondary">
-                      <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 text-sm font-semibold text-accent hover:bg-[#E6F4F2]/60">
+                      <summary className="worker-summary-btn cursor-pointer list-none gap-1.5 px-2 -mx-2 text-sm text-accent hover:bg-[#E6F4F2]/70">
                         <span>Details</span>
-                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                        <ChevronDown
+                          className="worker-chevron h-4 w-4"
+                          aria-hidden="true"
+                        />
                       </summary>
                       <div className="mt-2 space-y-1.5 rounded-lg border border-slate-200/80 bg-[#F5F7FA] p-3 text-xs">
                         <p>
@@ -324,10 +331,14 @@ async function WorkerSubmissionsLoader() {
                     {canRetake && (
                       <Link
                         href={`/worker/capture?milestoneId=${s.milestoneId}`}
-                        className="worker-btn-amber inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+                        className="worker-btn-amber worker-btn-beam worker-btn-shimmer inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
                       >
                         <Camera className="h-4 w-4" aria-hidden="true" />
-                        Retake Photo
+                        <span>Retake Photo</span>
+                        <ArrowRight
+                          className="worker-arrow-right h-4 w-4"
+                          aria-hidden="true"
+                        />
                       </Link>
                     )}
                   </div>

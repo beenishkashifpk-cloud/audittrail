@@ -1,8 +1,20 @@
 /* Scoped AuditTrail Worker Portal Design System
  * Shares the approved Navy / Amber / Canvas / White / Teal palette
  * strictly inside `.worker-portal` without altering globals.css,
- * Landing, Auth, Manager, or Client surfaces.
+ * shared button.tsx, Landing, Auth, Manager, Client, or Admin surfaces.
  */
+
+@property --wrk-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes wrk-beam-spin {
+  to {
+    --wrk-beam-angle: 360deg;
+  }
+}
 
 .worker-portal {
   --navy: #102a43;
@@ -66,19 +78,14 @@
   outline-offset: 2px;
 }
 
-.worker-portal header button[aria-label="In-app notifications"] {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.worker-card {
+.worker-portal .worker-card {
   background-color: #ffffff;
   border: 1px solid #d9e2ec;
   border-radius: 0.75rem;
   box-shadow: var(--shadow-card);
 }
 
-.worker-card-interactive {
+.worker-portal .worker-card-interactive {
   background-color: #ffffff;
   border: 1px solid #d9e2ec;
   border-radius: 0.75rem;
@@ -86,40 +93,566 @@
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.worker-card-interactive:hover {
+.worker-portal .worker-card-interactive:hover {
   border-color: #102a43;
   box-shadow: var(--shadow-elevated);
   transform: translateY(-1px);
 }
 
-.worker-btn-amber {
+.worker-portal .worker-card-interactive:active {
+  transform: scale(0.99);
+}
+
+/* ============================================================================
+ * WORKER PORTAL SCOPED BUTTON & INTERACTION SYSTEM
+ * High-contrast sunlit readability, 44px+ mobile touch ergonomics,
+ * 1px inset bevels, controlled beam, interaction-only shimmer,
+ * desktop-only magnetic wrapper, and genuine loading -> success morph.
+ * ============================================================================ */
+
+.worker-portal .worker-magnetic {
+  display: inline-flex;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.worker-portal .worker-magnetic[data-magnetic-active="true"] {
+  transition: transform 80ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal .worker-btn-amber,
+.worker-portal .worker-btn-navy,
+.worker-portal .worker-btn-teal,
+.worker-portal .worker-btn-teal-soft,
+.worker-portal .worker-btn-glass,
+.worker-portal .worker-btn-glass-dark {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 190ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 1. Primary Warm Amber (Camera, Retake, Send Photo, Primary Submit) */
+.worker-portal .worker-btn-amber {
   background-color: #f4b740;
+  border: 1px solid #d4961a;
   color: #102a43;
-  font-weight: 600;
-  transition: background-color 150ms ease;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1.5px 0 rgba(161, 98, 7, 0.24),
+    0 3px 10px -4px rgba(180, 125, 16, 0.42);
 }
 
-.worker-btn-amber:hover:not(:disabled) {
+.worker-portal .worker-btn-amber:hover:not(:disabled) {
   background-color: #e5a72e;
+  border-color: #bd8312;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 0 rgba(161, 98, 7, 0.3),
+    0 8px 18px -6px rgba(180, 125, 16, 0.48);
+  transform: translateY(-1px);
 }
 
-.worker-btn-navy {
+.worker-portal .worker-btn-amber:active:not(:disabled) {
+  background-color: #d99b24;
+  box-shadow: inset 0 2px 4px rgba(120, 75, 10, 0.28);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 2. Deep Navy (GPS Share, AI Ask, Profile Save, Photo Quality Check) */
+.worker-portal .worker-btn-navy {
   background-color: #102a43;
+  border: 1px solid #0b1f33;
   color: #ffffff;
   font-weight: 600;
-  transition: background-color 150ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1.5px 0 rgba(5, 18, 32, 0.42),
+    0 3px 10px -4px rgba(16, 42, 67, 0.36);
 }
 
-.worker-btn-navy:hover:not(:disabled) {
+.worker-portal .worker-btn-navy:hover:not(:disabled) {
   background-color: #1b3a57;
+  border-color: #102a43;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1.5px 0 rgba(5, 18, 32, 0.48),
+    0 8px 18px -6px rgba(16, 42, 67, 0.44);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-btn-navy:active:not(:disabled) {
+  background-color: #0d2338;
+  box-shadow: inset 0 2px 4px rgba(5, 18, 32, 0.44);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 3. Verified Teal (Confirmed states & Teal accents) */
+.worker-portal .worker-btn-teal {
+  background-color: #0f766e;
+  border: 1px solid #0b5f59;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 0 rgba(6, 62, 57, 0.42),
+    0 3px 10px -4px rgba(15, 118, 110, 0.34);
+}
+
+.worker-portal .worker-btn-teal:hover:not(:disabled) {
+  background-color: #0b5f59;
+  border-color: #084c47;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 18px -6px rgba(15, 118, 110, 0.42);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-btn-teal:active:not(:disabled) {
+  background-color: #094f4a;
+  box-shadow: inset 0 2px 4px rgba(6, 52, 48, 0.42);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Soft Teal Navigation / Guidance Pill */
+.worker-portal .worker-btn-teal-soft {
+  background-color: rgba(230, 244, 242, 0.92);
+  border: 1px solid #99dfd7;
+  color: #0b5f59;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 1px 2px rgba(15, 118, 110, 0.08);
+}
+
+.worker-portal .worker-btn-teal-soft:hover:not(:disabled) {
+  background-color: #d5eee9;
+  border-color: #0f766e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 14px -6px rgba(15, 118, 110, 0.24);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-btn-teal-soft:active:not(:disabled) {
+  box-shadow: inset 0 1.5px 3px rgba(11, 95, 89, 0.16);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 4. Frosted Glass Light (Secondary, Retry, Cancel, History Links, Tip Toggles) */
+.worker-portal .worker-btn-glass {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid #bcccdc;
+  color: #102a43;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.06),
+    0 1px 3px rgba(16, 42, 67, 0.06);
+}
+
+.worker-portal .worker-btn-glass:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: #829ab1;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 14px -6px rgba(16, 42, 67, 0.16);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-btn-glass:active:not(:disabled) {
+  background-color: #edf2f7;
+  box-shadow: inset 0 2px 3px rgba(16, 42, 67, 0.12);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Frosted Glass Dark (Sticky Navy Header Controls, Reset, Account Menu, Back) */
+.worker-portal .worker-btn-glass-dark {
+  background-color: rgba(27, 58, 87, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 6px rgba(5, 18, 32, 0.25);
+}
+
+.worker-portal .worker-btn-glass-dark:hover:not(:disabled) {
+  background-color: rgba(36, 75, 110, 0.94);
+  border-color: rgba(244, 183, 64, 0.45);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 6px 16px -6px rgba(5, 18, 32, 0.45);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-btn-glass-dark:active:not(:disabled) {
+  background-color: rgba(16, 42, 67, 0.95);
+  box-shadow: inset 0 2px 4px rgba(5, 18, 32, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 5. Tertiary Links & Summary Triggers */
+.worker-portal .worker-btn-tertiary,
+.worker-portal .worker-summary-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal .worker-btn-tertiary:active:not(:disabled),
+.worker-portal .worker-summary-btn:active {
+  transform: scale(0.98);
+}
+
+.worker-portal .worker-chevron {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal details[open] > summary .worker-chevron {
+  transform: rotate(180deg);
+}
+
+/* 6. Directional Arrow Micro-Slide */
+.worker-portal .worker-arrow-right,
+.worker-portal .worker-arrow-left {
+  transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal a:hover .worker-arrow-right,
+.worker-portal a:focus-visible .worker-arrow-right,
+.worker-portal button:hover:not(:disabled) .worker-arrow-right,
+.worker-portal button:focus-visible:not(:disabled) .worker-arrow-right {
+  transform: translateX(3px);
+}
+
+.worker-portal a:hover .worker-arrow-left,
+.worker-portal a:focus-visible .worker-arrow-left,
+.worker-portal button:hover:not(:disabled) .worker-arrow-left,
+.worker-portal button:focus-visible:not(:disabled) .worker-arrow-left {
+  transform: translateX(-3px);
+}
+
+/* 7. Controlled Priority Border Beam (Important Actions Only) */
+.worker-portal .worker-btn-beam:not(:disabled):not([aria-busy="true"]):not([data-action-state="success"])::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--wrk-beam-angle, 0deg),
+    rgba(244, 183, 64, 0.16) 0deg,
+    rgba(255, 255, 255, 0.88) 54deg,
+    rgba(15, 118, 110, 0.72) 108deg,
+    rgba(244, 183, 64, 0.14) 168deg,
+    rgba(244, 183, 64, 0.16) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0.72;
+  pointer-events: none;
+  z-index: 1;
+  animation: wrk-beam-spin 7.2s linear infinite;
+  transition: opacity 200ms ease;
+}
+
+.worker-portal .worker-btn-beam:hover:not(:disabled):not([aria-busy="true"])::before,
+.worker-portal .worker-btn-beam:focus-visible:not(:disabled):not([aria-busy="true"])::before {
+  opacity: 1;
+}
+
+/* 8. One-Time Interaction Diagonal Shimmer */
+.worker-portal .worker-btn-shimmer:not(:disabled):not([data-action-state="success"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.worker-portal .worker-btn-shimmer:hover:not(:disabled):not([data-action-state="success"])::after,
+.worker-portal .worker-btn-shimmer:focus-visible:not(:disabled):not([data-action-state="success"])::after {
+  transform: translate3d(135%, 0, 0);
+}
+
+/* 9. Confirmed Async Morph (Success state ONLY after server/API ok) */
+.worker-portal [data-action-state="success"],
+.worker-portal [data-action-state="success"]:hover:not(:disabled),
+.worker-portal [data-action-state="success"]:disabled {
+  background-color: #0f766e !important;
+  border-color: #0b5f59 !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1.5px 0 rgba(11, 95, 89, 0.42),
+    0 6px 16px -6px rgba(15, 118, 110, 0.45) !important;
+  transform: none;
+}
+
+/* 10. Worker Chips (AI Starter / Follow-up Quick Taps) */
+.worker-portal .worker-chip {
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  touch-action: manipulation;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal .worker-chip:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -6px rgba(16, 42, 67, 0.2);
+  transform: translateY(-1px);
+}
+
+.worker-portal .worker-chip:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* 11. Sliding Worker Filter Tabs (Horizontal Scroll Safe on Narrow Viewports) */
+.worker-portal .worker-tablist {
+  position: relative;
+  isolation: isolate;
+}
+
+.worker-portal .worker-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 0.75rem;
+  background-color: #102a43;
+  border: 1px solid #0b1f33;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 10px -4px rgba(16, 42, 67, 0.34);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width, height;
+}
+
+.worker-portal .worker-tab-btn {
+  position: relative;
+  z-index: 1;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal .worker-tab-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Pre-measurement SSR fallback keeps selected pill legible before hydration */
+.worker-portal .worker-tablist[data-pill-ready="false"] .worker-tab-btn[aria-selected="true"] {
+  background-color: #102a43;
+  border-color: #0b1f33;
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 8px -4px rgba(16, 42, 67, 0.3);
+}
+
+/* 12. Shell Navigation & NotificationBell Scoped Enhancements (zero shared file edits) */
+.worker-portal .worker-nav-item {
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal .worker-nav-item:active {
+  transform: scale(0.975);
+}
+
+.worker-portal header button[aria-label="In-app notifications"] {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.625rem;
+  border-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(27, 58, 87, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 6px rgba(5, 18, 32, 0.25);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal header button[aria-label="In-app notifications"]:hover {
+  background-color: rgba(36, 75, 110, 0.94);
+  border-color: rgba(244, 183, 64, 0.45);
+  transform: translateY(-1px);
+}
+
+.worker-portal header button[aria-label="In-app notifications"]:active {
+  transform: translateY(1px) scale(0.97);
+}
+
+.worker-portal header button[aria-label="Refresh notifications"],
+.worker-portal header button[aria-label="Mark notification as read"] {
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  transition:
+    background-color 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal header button[aria-label="Mark notification as read"]:hover {
+  background-color: #e6f4f2;
+  color: #0b5f59;
+}
+
+.worker-portal header button[aria-label="Mark notification as read"]:active,
+.worker-portal header button[aria-label="Refresh notifications"]:active {
+  transform: scale(0.94);
+}
+
+/* Settings password eye toggle tactile feel inside Worker portal */
+.worker-portal button[aria-label^="Show "],
+.worker-portal button[aria-label^="Hide "] {
+  touch-action: manipulation;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.worker-portal button[aria-label^="Show "]:active,
+.worker-portal button[aria-label^="Hide "]:active {
+  transform: scale(0.94);
+}
+
+/* Touch / coarse pointers: suppress sticky hover states & desktop magnetic pull while preserving tap press */
+@media (hover: none), (pointer: coarse) {
+  .worker-portal .worker-magnetic {
+    transform: none !important;
+  }
+
+  .worker-portal .worker-card-interactive:hover,
+  .worker-portal .worker-btn-amber:hover:not(:disabled),
+  .worker-portal .worker-btn-navy:hover:not(:disabled),
+  .worker-portal .worker-btn-teal:hover:not(:disabled),
+  .worker-portal .worker-btn-teal-soft:hover:not(:disabled),
+  .worker-portal .worker-btn-glass:hover:not(:disabled),
+  .worker-portal .worker-btn-glass-dark:hover:not(:disabled),
+  .worker-portal .worker-chip:hover:not(:disabled),
+  .worker-portal header button[aria-label="In-app notifications"]:hover {
+    transform: none;
+  }
+
+  .worker-portal .worker-btn-shimmer:hover:not(:disabled):not([data-action-state="success"])::after {
+    transform: translate3d(-135%, 0, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .worker-card-interactive {
-    transition: none;
+  .worker-portal .worker-card-interactive,
+  .worker-portal .worker-magnetic,
+  .worker-portal .worker-btn-amber,
+  .worker-portal .worker-btn-navy,
+  .worker-portal .worker-btn-teal,
+  .worker-portal .worker-btn-teal-soft,
+  .worker-portal .worker-btn-glass,
+  .worker-portal .worker-btn-glass-dark,
+  .worker-portal .worker-btn-tertiary,
+  .worker-portal .worker-summary-btn,
+  .worker-portal .worker-chevron,
+  .worker-portal .worker-arrow-right,
+  .worker-portal .worker-arrow-left,
+  .worker-portal .worker-chip,
+  .worker-portal .worker-tab-pill,
+  .worker-portal .worker-tab-btn,
+  .worker-portal .worker-nav-item,
+  .worker-portal header button[aria-label="In-app notifications"] {
+    transition: none !important;
   }
 
-  .worker-card-interactive:hover {
-    transform: none;
+  .worker-portal .worker-card-interactive:hover,
+  .worker-portal .worker-btn-amber:hover:not(:disabled),
+  .worker-portal .worker-btn-amber:active:not(:disabled),
+  .worker-portal .worker-btn-navy:hover:not(:disabled),
+  .worker-portal .worker-btn-navy:active:not(:disabled),
+  .worker-portal .worker-btn-teal:hover:not(:disabled),
+  .worker-portal .worker-btn-teal:active:not(:disabled),
+  .worker-portal .worker-btn-teal-soft:hover:not(:disabled),
+  .worker-portal .worker-btn-teal-soft:active:not(:disabled),
+  .worker-portal .worker-btn-glass:hover:not(:disabled),
+  .worker-portal .worker-btn-glass:active:not(:disabled),
+  .worker-portal .worker-btn-glass-dark:hover:not(:disabled),
+  .worker-portal .worker-btn-glass-dark:active:not(:disabled),
+  .worker-portal .worker-chip:hover:not(:disabled),
+  .worker-portal .worker-chip:active:not(:disabled),
+  .worker-portal a:hover .worker-arrow-right,
+  .worker-portal button:hover:not(:disabled) .worker-arrow-right,
+  .worker-portal a:hover .worker-arrow-left,
+  .worker-portal button:hover:not(:disabled) .worker-arrow-left {
+    transform: none !important;
+  }
+
+  .worker-portal .worker-btn-beam::before {
+    animation: none !important;
+    opacity: 0.45;
+  }
+
+  .worker-portal .worker-btn-shimmer::after {
+    display: none !important;
   }
 }

@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ClipboardList,
   History,
+  Loader2,
   LogOut,
   ShieldCheck,
   User,
@@ -83,10 +84,10 @@ function WorkerDesktopNavItems({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "worker-nav-item inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold",
               active
-                ? "bg-[#F4B740] text-[#102A43]"
-                : "text-[#D9E2EC] hover:bg-[#1B3A57] hover:text-white"
+                ? "worker-btn-amber worker-btn-shimmer"
+                : "text-[#D9E2EC] hover:bg-[#1B3A57]/85 hover:text-white"
             )}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
@@ -116,9 +117,9 @@ function WorkerMobileDockItems({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors",
+              "worker-nav-item flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold",
               active
-                ? "border-t-[3px] border-t-[#F4B740] bg-[#FEF6DF]/65 text-[#102A43]"
+                ? "border-t-[3px] border-t-[#F4B740] bg-[#FEF6DF]/75 text-[#102A43]"
                 : "text-[#334E68] hover:text-[#102A43]"
             )}
           >
@@ -239,21 +240,24 @@ function WorkerShellFrame({
   return (
     <div className="worker-portal flex min-h-screen flex-col bg-[#F5F7FA] pb-20 md:pb-0">
       {/* Deep Navy Mobile-First Header */}
-      <header className="sticky top-0 z-30 border-b border-[#2C4E6E] bg-[#102A43] text-[#F8FAFC]">
+      <header className="sticky top-0 z-30 border-b border-[#2C4E6E] bg-[#102A43]/95 backdrop-blur-[10px] text-[#F8FAFC] shadow-[0_2px_10px_rgba(5,18,32,0.16)]">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 md:h-16">
           <div className="flex min-w-0 items-center gap-2.5">
             {backHref ? (
               <Link
                 href={backHref}
                 aria-label="Go back"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#D9E2EC] transition-colors hover:bg-[#1B3A57] hover:text-white"
+                className="worker-btn-glass-dark backdrop-blur-[8px] flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#F8FAFC]"
               >
-                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+                <ArrowLeft
+                  className="worker-arrow-left h-5 w-5"
+                  aria-hidden="true"
+                />
               </Link>
             ) : (
               <Link
                 href="/worker"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors hover:bg-[#0B5F59]"
                 aria-label="AuditTrail Worker Home"
               >
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -275,16 +279,22 @@ function WorkerShellFrame({
               onClick={() => setAccountOpen((prev) => !prev)}
               aria-expanded={accountOpen}
               aria-label="Account menu"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-1.5 text-white transition-colors hover:bg-[#1B3A57] cursor-pointer sm:px-2"
+              className="worker-btn-glass-dark backdrop-blur-[8px] inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-white cursor-pointer sm:px-2.5"
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#F4B740]/50 bg-[#1B3A57] text-xs font-bold text-[#F4B740]">
                 {initials || "FW"}
               </span>
-              <ChevronDown className="h-4 w-4 text-[#D9E2EC]" aria-hidden="true" />
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 text-[#D9E2EC] transition-transform duration-150",
+                  accountOpen && "rotate-180"
+                )}
+                aria-hidden="true"
+              />
             </button>
 
             {accountOpen && (
-              <div className="absolute right-0 top-13 z-40 w-64 rounded-xl border border-[#D9E2EC] bg-white p-3 text-[#102A43] shadow-[var(--shadow-elevated)]">
+              <div className="absolute right-0 top-13 z-40 w-64 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-[12px] p-3 text-[#102A43] shadow-[var(--shadow-elevated)]">
                 <div className="border-b border-[#D9E2EC] pb-2.5">
                   <p className="truncate text-sm font-semibold text-[#102A43]">{userName}</p>
                   {userEmail && (
@@ -303,7 +313,7 @@ function WorkerShellFrame({
                   <Link
                     href="/settings"
                     onClick={() => setAccountOpen(false)}
-                    className="flex min-h-[44px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] transition-colors hover:bg-[#EDF2F7] hover:text-[#102A43]"
+                    className="worker-nav-item flex min-h-[44px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] hover:bg-[#EDF2F7] hover:text-[#102A43]"
                   >
                     <User className="h-4 w-4" aria-hidden="true" />
                     Profile &amp; Settings
@@ -312,9 +322,13 @@ function WorkerShellFrame({
                     type="button"
                     disabled={signingOut}
                     onClick={() => void handleSignOut()}
-                    className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] transition-colors hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
+                    className="worker-nav-item flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
                   >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    {signingOut ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                    )}
                     {signingOut ? "Signing out..." : "Sign Out"}
                   </button>
                 </div>

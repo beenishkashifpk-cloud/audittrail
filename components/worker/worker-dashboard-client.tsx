@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Camera,
   CheckCircle2,
   ClipboardList,
@@ -12,11 +13,14 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
+import {
+  WorkerActionButton,
+  WorkerSlidingTabs,
+} from "./worker-interactive";
 import { WorkerTaskAssistant } from "./worker-task-assistant";
 import {
   Alert,
   Badge,
-  Button,
   EmptyState,
   LocalDateTime,
   MilestoneStatusPill,
@@ -229,68 +233,44 @@ export function WorkerDashboardClient({
                 Your tasks could not load completely right now. Try refreshing
                 in a moment.
               </span>
-              <Button
-                type="button"
-                variant="secondary"
+              <WorkerActionButton
+                tone="glass"
                 size="sm"
                 onClick={() => router.refresh()}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Refresh
-              </Button>
+              </WorkerActionButton>
             </div>
           </Alert>
         )}
 
         {/* Interactive Field Filter Tabs (horizontally scrollable on narrow screens) */}
         <section aria-label="Filter tasks by status" className="-mx-1 px-1">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {filterTabs.map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(tab.id)}
-                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                    active
-                      ? "border-[#102A43] bg-[#102A43] text-white shadow-xs"
-                      : "border-[#D9E2EC] bg-white text-[#102A43] hover:border-[#102A43]"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`telemetry rounded-full px-2 py-0.5 text-xs font-bold ${
-                      active
-                        ? "bg-[#F4B740] text-[#102A43]"
-                        : tab.tone === "danger" &&
-                          typeof tab.count === "number" &&
-                          tab.count > 0
-                        ? "bg-[#FEECEB] text-[#8A1B12]"
-                        : tab.tone === "teal" &&
-                          typeof tab.count === "number" &&
-                          tab.count > 0
-                        ? "bg-[#E6F4F2] text-[#0B5F59]"
-                        : "bg-[#EDF2F7] text-[#334E68]"
-                    }`}
-                  >
-                    {tab.id === "pending" ? (
-                      <>{loadError ? "—" : todoMilestones.length}</>
-                    ) : tab.id === "rejected" ? (
-                      <>{loadError ? "—" : rejectedMilestones.length}</>
-                    ) : tab.id === "submitted" ? (
-                      <>{loadError ? "—" : waitingMilestones.length}</>
-                    ) : tab.id === "approved" ? (
-                      <>{loadError ? "—" : approvedMilestones.length}</>
-                    ) : (
-                      <>{loadError ? "—" : milestones.length}</>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <WorkerSlidingTabs
+            ariaLabel="Filter tasks by status"
+            value={filter}
+            onChange={setFilter}
+            options={filterTabs.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+              badgeTone: tab.tone,
+              positiveCount:
+                typeof tab.count === "number" && tab.count > 0,
+              countNode:
+                tab.id === "pending" ? (
+                  <>{loadError ? "—" : todoMilestones.length}</>
+                ) : tab.id === "rejected" ? (
+                  <>{loadError ? "—" : rejectedMilestones.length}</>
+                ) : tab.id === "submitted" ? (
+                  <>{loadError ? "—" : waitingMilestones.length}</>
+                ) : tab.id === "approved" ? (
+                  <>{loadError ? "—" : approvedMilestones.length}</>
+                ) : (
+                  <>{loadError ? "—" : milestones.length}</>
+                ),
+            }))}
+          />
         </section>
 
         {/* Priority Section 1: Retake Requests ("Redo") */}
@@ -340,10 +320,14 @@ export function WorkerDashboardClient({
 
                   <Link
                     href={`/worker/capture?milestoneId=${m.milestone_id}`}
-                    className="worker-btn-amber flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                    className="worker-btn-amber worker-btn-beam worker-btn-shimmer flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
                   >
                     <Camera className="h-4 w-4" aria-hidden="true" />
-                    Retake Photo
+                    <span>Retake Photo</span>
+                    <ArrowRight
+                      className="worker-arrow-right h-4 w-4"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </article>
               );
@@ -363,7 +347,7 @@ export function WorkerDashboardClient({
               <button
                 type="button"
                 onClick={() => setFilter("all")}
-                className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60 cursor-pointer"
+                className="worker-btn-tertiary px-2.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 cursor-pointer"
               >
                 Show all tasks
               </button>
@@ -386,15 +370,14 @@ export function WorkerDashboardClient({
                   description={emptyInfo.description}
                   action={
                     filter !== "all" ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
+                      <WorkerActionButton
+                        tone="glass"
                         size="md"
+                        magnetic
                         onClick={() => setFilter("all")}
-                        className="min-h-[44px]"
                       >
                         Show all tasks
-                      </Button>
+                      </WorkerActionButton>
                     ) : undefined
                   }
                 />
@@ -455,17 +438,27 @@ export function WorkerDashboardClient({
                       {isPendingCapture ? (
                         <Link
                           href={`/worker/capture?milestoneId=${m.milestone_id}`}
-                          className="worker-btn-amber flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                          className="worker-btn-amber worker-btn-beam worker-btn-shimmer flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
                         >
                           <Camera className="h-4 w-4" aria-hidden="true" />
-                          Take Photo
+                          <span>Take Photo</span>
+                          <ArrowRight
+                            className="worker-arrow-right h-4 w-4"
+                            aria-hidden="true"
+                          />
                         </Link>
                       ) : (
                         <Link
                           href="/worker/submissions"
-                          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
+                          className="worker-btn-glass backdrop-blur-[8px] inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#102A43]"
                         >
-                          {isSubmitted ? "View Sent Photo" : "View Photo History"}
+                          <span>
+                            {isSubmitted ? "View Sent Photo" : "View Photo History"}
+                          </span>
+                          <ArrowRight
+                            className="worker-arrow-right h-4 w-4"
+                            aria-hidden="true"
+                          />
                         </Link>
                       )}
                     </div>
@@ -488,9 +481,13 @@ export function WorkerDashboardClient({
             </h2>
             <Link
               href="/worker/submissions"
-              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 -mr-2 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60 hover:underline"
+              className="worker-btn-tertiary px-2.5 -mr-2 gap-1 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:underline"
             >
-              View all &rarr;
+              <span>View all</span>
+              <ArrowRight
+                className="worker-arrow-right h-3.5 w-3.5"
+                aria-hidden="true"
+              />
             </Link>
           </div>
 
