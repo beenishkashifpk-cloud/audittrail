@@ -22,6 +22,7 @@ import { PublicFooter, PublicHeader } from "@/components/layout/public-shell";
 import { cn } from "@/lib/utils/cn";
 import {
   LandingCursorGlow,
+  MagneticControl,
   RevealOnScroll,
   TiltCard,
   useLandingScrollFlag,
@@ -242,14 +243,42 @@ const TAB_ORDER: PreviewTab[] = ["manager", "worker", "client"];
 export function LandingPage() {
   const [activeTab, setActiveTab] = React.useState<PreviewTab>("manager");
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const tablistRef = React.useRef<HTMLDivElement>(null);
   const tabRefs = React.useRef<Record<PreviewTab, HTMLButtonElement | null>>({
     manager: null,
     worker: null,
     client: null,
   });
+  const [pillRect, setPillRect] = React.useState<{
+    left: number;
+    width: number;
+  } | null>(null);
   const currentPreview = previewModes[activeTab];
 
   useLandingScrollFlag(rootRef);
+
+  const syncTabIndicator = React.useCallback((tab: PreviewTab) => {
+    const activeEl = tabRefs.current[tab];
+    const trackEl = tablistRef.current;
+    if (!activeEl || !trackEl) return;
+    setPillRect({
+      left: activeEl.offsetLeft,
+      width: activeEl.offsetWidth,
+    });
+  }, []);
+
+  React.useEffect(() => {
+    syncTabIndicator(activeTab);
+    const trackEl = tablistRef.current;
+    if (!trackEl || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      syncTabIndicator(activeTab);
+    });
+    observer.observe(trackEl);
+    return () => observer.disconnect();
+  }, [activeTab, syncTabIndicator]);
 
   const handleTabKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -311,19 +340,28 @@ export function LandingPage() {
               </p>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-                <Link
-                  href="/signup"
-                  className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
-                >
-                  <span>Get Started</span>
-                  <ArrowRight className="lt-btn-arrow h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/#how-it-works"
-                  className="lt-btn-outline inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
-                >
-                  See How It Works
-                </Link>
+                <MagneticControl maxDistance={5} className="w-full sm:w-auto">
+                  <Link
+                    href="/signup"
+                    className="lt-btn-amber lt-btn-beam lt-btn-shimmer inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold sm:w-auto"
+                  >
+                    <span className="relative z-[2] inline-flex items-center gap-2">
+                      <span>Get Started</span>
+                      <ArrowRight
+                        className="lt-btn-arrow h-4 w-4"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </Link>
+                </MagneticControl>
+                <MagneticControl maxDistance={3} className="w-full sm:w-auto">
+                  <Link
+                    href="/#how-it-works"
+                    className="lt-btn-outline lt-btn-glass-light inline-flex min-h-[48px] w-full items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold sm:w-auto"
+                  >
+                    <span className="relative z-[2]">See How It Works</span>
+                  </Link>
+                </MagneticControl>
               </div>
 
               <ul
@@ -421,12 +459,24 @@ export function LandingPage() {
                       </div>
 
                       <div
+                        ref={tablistRef}
                         role="tablist"
                         aria-label="Preview workspace role"
-                        className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-1 sm:inline-flex sm:w-auto sm:items-center"
+                        className="lt-tablist relative grid w-full grid-cols-3 gap-1 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-1 sm:inline-flex sm:w-auto sm:items-center"
                       >
+                        {pillRect && (
+                          <span
+                            aria-hidden="true"
+                            className="lt-tab-indicator pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-[#102A43]"
+                            style={{
+                              width: `${pillRect.width}px`,
+                              transform: `translate3d(${pillRect.left}px, 0, 0)`,
+                            }}
+                          />
+                        )}
                         {TAB_ORDER.map((tab) => {
                           const active = activeTab === tab;
+                          const pillReady = Boolean(pillRect);
                           return (
                             <button
                               key={tab}
@@ -442,10 +492,12 @@ export function LandingPage() {
                               onClick={() => setActiveTab(tab)}
                               onKeyDown={(e) => handleTabKeyDown(e, tab)}
                               className={cn(
-                                "flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-center text-xs leading-tight font-semibold transition-all duration-200 sm:min-h-[36px] sm:px-3 sm:whitespace-nowrap",
+                                "lt-tab-btn relative z-[1] flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-center text-xs leading-tight font-semibold transition-colors duration-200 sm:min-h-[36px] sm:px-3 sm:whitespace-nowrap",
                                 active
-                                  ? "bg-[#102A43] text-white shadow-xs"
-                                  : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
+                                  ? pillReady
+                                    ? "text-white"
+                                    : "bg-[#102A43] text-white shadow-xs"
+                                  : "text-[#334E68] hover:bg-white/75 hover:text-[#102A43]"
                               )}
                             >
                               <span className="sm:hidden">
@@ -713,19 +765,21 @@ export function LandingPage() {
               <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
                 <Link
                   href="/signup"
-                  className="lt-btn-amber inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
+                  className="lt-btn-amber lt-btn-shimmer inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold"
                 >
-                  <span>Get Started</span>
-                  <ArrowRight
-                    className="lt-btn-arrow h-4 w-4"
-                    aria-hidden="true"
-                  />
+                  <span className="relative z-[2] inline-flex items-center gap-2">
+                    <span>Get Started</span>
+                    <ArrowRight
+                      className="lt-btn-arrow h-4 w-4"
+                      aria-hidden="true"
+                    />
+                  </span>
                 </Link>
                 <Link
                   href="/login"
                   className="lt-btn-navy-ghost inline-flex min-h-[48px] items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold"
                 >
-                  Sign In
+                  <span className="relative z-[2]">Sign In</span>
                 </Link>
               </div>
             </div>

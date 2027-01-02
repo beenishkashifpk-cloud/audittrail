@@ -10,6 +10,18 @@
  *   Teal:   #0F766E  (approved status and supporting accents)
  */
 
+@property --lt-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes lt-beam-spin {
+  to {
+    --lt-beam-angle: 360deg;
+  }
+}
+
 .landing-theme {
   --lt-navy: #102a43;
   --lt-navy-deep: #0b1f33;
@@ -152,7 +164,14 @@
   position: relative;
   color: var(--lt-navy-muted);
   white-space: nowrap;
-  transition: color 180ms ease;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-theme header nav[aria-label="Primary navigation"] a:active {
+  transform: translateY(0.5px) scale(0.985);
 }
 
 .landing-theme header nav[aria-label="Primary navigation"] a::after {
@@ -177,50 +196,145 @@
   transform: scaleX(1);
 }
 
-/* Header desktop Sign In / Get Started */
+/* Header desktop Sign In (Frosted Glass + 1px Bevel + Tactile Press) */
 .landing-theme header a[href="/login"] {
   color: var(--lt-navy-ink);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(11, 31, 51, 0.32),
+    0 2px 8px -4px rgba(11, 31, 51, 0.45);
   white-space: nowrap;
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 200ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-theme header a[href="/login"]:hover {
-  background-color: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 8px 20px -10px rgba(255, 255, 255, 0.22),
+    0 4px 12px -4px rgba(11, 31, 51, 0.5);
   color: var(--lt-navy-ink);
+  transform: translateY(-1px);
 }
 
+.landing-theme header a[href="/login"]:active {
+  background-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 2px 4px rgba(11, 31, 51, 0.35);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Header desktop Get Started (1px Bevel + Subtle Border Beam + Shimmer + Press) */
 .landing-theme header a[href="/signup"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background-color: var(--lt-amber);
   color: var(--lt-navy);
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 2px 10px rgba(244, 183, 64, 0.25);
-  transition: background-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.2),
+    0 3px 10px -3px rgba(244, 183, 64, 0.32),
+    0 2px 6px -2px rgba(11, 31, 51, 0.35);
+  transition:
+    background-color 180ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease;
+}
+
+.landing-theme header > div:first-child a[href="/signup"]::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--lt-beam-angle, 0deg),
+    rgba(244, 183, 64, 0.16) 0deg,
+    rgba(255, 255, 255, 0.85) 55deg,
+    rgba(45, 212, 191, 0.72) 115deg,
+    rgba(244, 183, 64, 0.14) 180deg,
+    rgba(244, 183, 64, 0.16) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: lt-beam-spin 5.5s linear infinite;
+  opacity: 0.72;
+  z-index: 1;
+}
+
+.landing-theme header a[href="/signup"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.landing-theme header a[href="/signup"]:hover::after,
+.landing-theme header a[href="/signup"]:focus-visible::after {
+  transform: translate3d(135%, 0, 0);
 }
 
 .landing-theme header a[href="/signup"]:hover {
   background-color: var(--lt-amber-hover);
-  box-shadow: var(--lt-shadow-amber);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.16),
+    var(--lt-shadow-amber);
   transform: translateY(-1px);
 }
 
 .landing-theme header a[href="/signup"]:active {
   background-color: var(--lt-amber-active);
-  transform: translateY(0) scale(0.98);
+  box-shadow:
+    inset 0 2px 3px rgba(16, 42, 67, 0.22),
+    0 1px 4px rgba(11, 31, 51, 0.3);
+  transform: translateY(1px) scale(0.985);
 }
 
 /* Mobile menu button & drawer */
 .landing-theme header > div > button {
   color: var(--lt-navy-ink);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-theme header > div > button:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.landing-theme header > div > button:active {
+  transform: translateY(1px) scale(0.97);
 }
 
 .landing-theme header > div:nth-child(2) {
@@ -309,11 +423,18 @@
 .landing-theme footer ul li,
 .landing-theme footer ul li a {
   color: var(--lt-navy-muted);
-  transition: color 180ms ease;
+  transition:
+    color 180ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-theme footer ul li a:hover {
   color: var(--lt-amber);
+}
+
+.landing-theme footer ul li a:active {
+  opacity: 0.85;
+  transform: translateY(0.5px);
 }
 
 .landing-theme footer a[href^="https://open-meteo.com"] {
@@ -334,78 +455,199 @@
 }
 
 /* ============================================================
- * Buttons & Interactive Controls
+ * Buttons & Interactive Controls (Effects 1–7, Scoped)
  * ============================================================ */
+.landing-theme .lt-magnetic {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-theme .lt-magnetic[data-magnetic-active="true"] {
+  transition: transform 80ms linear;
+}
+
 .landing-theme .lt-btn-amber {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background-color: var(--lt-amber);
   color: var(--lt-navy);
-  box-shadow: 0 4px 14px -4px rgba(244, 183, 64, 0.45);
+  border: 1px solid rgba(16, 42, 67, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 0 rgba(16, 42, 67, 0.18),
+    0 5px 14px -4px rgba(16, 42, 67, 0.2),
+    0 6px 18px -5px rgba(244, 183, 64, 0.44);
   transition:
     background-color 180ms ease,
+    border-color 180ms ease,
     box-shadow 200ms ease,
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-theme .lt-btn-amber:hover {
   background-color: var(--lt-amber-hover);
-  box-shadow: 0 10px 24px -6px rgba(244, 183, 64, 0.52);
+  border-color: rgba(16, 42, 67, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 0 rgba(16, 42, 67, 0.18),
+    0 12px 26px -8px rgba(244, 183, 64, 0.52),
+    0 8px 18px -8px rgba(16, 42, 67, 0.24);
   transform: translateY(-2px);
 }
 
 .landing-theme .lt-btn-amber:active {
   background-color: var(--lt-amber-active);
-  transform: translateY(0) scale(0.985);
+  box-shadow:
+    inset 0 2px 4px rgba(16, 42, 67, 0.2),
+    0 2px 6px -2px rgba(16, 42, 67, 0.18);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Effect 2 — Controlled Rotating Border Beam (Hero Primary CTA only) */
+.landing-theme .lt-btn-beam::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--lt-beam-angle, 0deg),
+    rgba(244, 183, 64, 0.2) 0deg,
+    rgba(255, 255, 255, 0.9) 55deg,
+    rgba(15, 118, 110, 0.72) 110deg,
+    rgba(244, 183, 64, 0.18) 170deg,
+    rgba(244, 183, 64, 0.2) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: lt-beam-spin 4.8s linear infinite;
+  opacity: 0.78;
+  z-index: 1;
+}
+
+/* Effect 3 — Diagonal Glass Shimmer Sweep (hover / focus triggered) */
+.landing-theme .lt-btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.landing-theme .lt-btn-shimmer:hover::after,
+.landing-theme .lt-btn-shimmer:focus-visible::after {
+  transform: translate3d(135%, 0, 0);
 }
 
 .landing-theme .lt-btn-amber .lt-btn-arrow {
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.landing-theme .lt-btn-amber:hover .lt-btn-arrow {
-  transform: translateX(3px);
+.landing-theme .lt-btn-amber:hover .lt-btn-arrow,
+.landing-theme .lt-btn-amber:focus-visible .lt-btn-arrow {
+  transform: translateX(3.5px);
 }
 
+/* Light-surface Secondary CTA (1px Inset Bevel + Frosted Glass + Tactile Press) */
 .landing-theme .lt-btn-outline {
+  position: relative;
+  overflow: hidden;
   background-color: var(--lt-white);
   color: var(--lt-navy);
   border: 1px solid #b4c6d8;
-  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.08),
+    0 2px 6px rgba(16, 42, 67, 0.06);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
     box-shadow 200ms ease,
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-theme .lt-btn-outline.lt-btn-glass-light {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(16, 42, 67, 0.18);
 }
 
 .landing-theme .lt-btn-outline:hover {
-  background-color: #eef3f8;
-  border-color: var(--lt-navy);
-  box-shadow: 0 6px 14px -8px rgba(16, 42, 67, 0.22);
+  background-color: rgba(238, 243, 248, 0.94);
+  border-color: rgba(16, 42, 67, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 22px -12px rgba(16, 42, 67, 0.25),
+    0 4px 10px -4px rgba(15, 118, 110, 0.14);
   transform: translateY(-2px);
 }
 
 .landing-theme .lt-btn-outline:active {
-  transform: translateY(0) scale(0.985);
+  background-color: #e4ecf4;
+  box-shadow: inset 0 2px 4px rgba(16, 42, 67, 0.12);
+  transform: translateY(1px) scale(0.985);
 }
 
+/* Dark-surface Secondary CTA (1px Inset Bevel + Frosted Glass + Soft Ambient Glow) */
 .landing-theme .lt-btn-navy-ghost {
-  background-color: rgba(255, 255, 255, 0.06);
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--lt-navy-ink);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(11, 31, 51, 0.35),
+    0 3px 10px -4px rgba(11, 31, 51, 0.45);
   transition:
     background-color 180ms ease,
     border-color 180ms ease,
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 200ms ease,
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-theme .lt-btn-navy-ghost:hover {
-  background-color: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.38);
+  background-color: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.44);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -10px rgba(45, 212, 191, 0.22),
+    0 4px 12px -4px rgba(11, 31, 51, 0.5);
   transform: translateY(-2px);
 }
 
 .landing-theme .lt-btn-navy-ghost:active {
-  transform: translateY(0) scale(0.985);
+  background-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 2px 4px rgba(11, 31, 51, 0.36);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Effect 6 — Sliding Active Pill Indicator for Preview Role Tabs */
+.landing-theme .lt-tablist .lt-tab-indicator {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 8px -2px rgba(16, 42, 67, 0.28);
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-theme .lt-tablist .lt-tab-btn:active {
+  transform: scale(0.985);
 }
 
 /* ============================================================
@@ -661,6 +903,10 @@
   .landing-theme .lt-tilt-card::before {
     display: none;
   }
+
+  .landing-theme .lt-magnetic {
+    transform: none !important;
+  }
 }
 
 /* Final CTA band */
@@ -684,13 +930,25 @@
     transition: none !important;
   }
 
-  .landing-theme .lt-tilt-card {
+  .landing-theme .lt-tilt-card,
+  .landing-theme .lt-magnetic {
     transform: none !important;
     transition: none !important;
   }
 
-  .landing-theme .lt-tilt-card::before {
+  .landing-theme .lt-tilt-card::before,
+  .landing-theme .lt-btn-shimmer::after,
+  .landing-theme header a[href="/signup"]::after {
     display: none !important;
+  }
+
+  .landing-theme .lt-btn-beam::before,
+  .landing-theme header > div:first-child a[href="/signup"]::before {
+    animation: none !important;
+  }
+
+  .landing-theme .lt-tab-indicator {
+    transition: none !important;
   }
 
   .landing-theme .lt-card:hover,
@@ -698,7 +956,14 @@
   .landing-theme .lt-cap-card:hover,
   .landing-theme .lt-btn-amber:hover,
   .landing-theme .lt-btn-outline:hover,
-  .landing-theme .lt-btn-navy-ghost:hover {
+  .landing-theme .lt-btn-navy-ghost:hover,
+  .landing-theme header a[href="/login"]:hover,
+  .landing-theme header a[href="/signup"]:hover {
+    transform: none !important;
+  }
+
+  .landing-theme .lt-btn-amber:hover .lt-btn-arrow,
+  .landing-theme .lt-btn-amber:focus-visible .lt-btn-arrow {
     transform: none !important;
   }
 

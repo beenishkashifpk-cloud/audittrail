@@ -406,3 +406,130 @@ export function RevealOnScroll({
     </div>
   );
 }
+
+/**
+ * Pure helper computing bounded magnetic pointer pull in pixels.
+ * Exported so interaction bounds can be verified deterministically in tests.
+ */
+export function computeMagneticOffset(params: {
+  clientX: number;
+  clientY: number;
+  rect: Pick<DOMRect, "left" | "top" | "width" | "height">;
+  maxDistance: number;
+}): { x: number; y: number } {
+  const { clientX, clientY, rect, maxDistance } = params;
+  if (rect.width <= 0 || rect.height <= 0 || maxDistance <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const relX = (clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+  const relY = (clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+  const clampedX = Math.max(-1, Math.min(1, relX));
+  const clampedY = Math.max(-1, Math.min(1, relY));
+  return {
+    x: Number((clampedX * maxDistance).toFixed(2)),
+    y: Number((clampedY * maxDistance).toFixed(2)),
+  };
+}
+
+interface MagneticControlProps extends React.HTMLAttributes<HTMLDivElement> {
+  maxDistance?: number;
+  children?: React.ReactNode;
+}
+
+/**
+ * Desktop-only subtle magnetic cursor pull for hero CTAs.
+ * Translates only the visual wrapper via CSS variables so surrounding layout never shifts.
+ */
+export function MagneticControl({
+  maxDistance = 5,
+  className,
+  children,
+  ...rest
+}: MagneticControlProps) {
+  const hostRef = React.useRef<HTMLDivElement>(null);
+  const rectRef = React.useRef<DOMRect | null>(null);
+  const rafRef = React.useRef<number>(0);
+
+  React.useEffect(() => {
+    const clearRect = () => {
+      rectRef.current = null;
+    };
+    window.addEventListener("resize", clearRect, { passive: true });
+    window.addEventListener("scroll", clearRect, { passive: true });
+    return () => {
+      window.removeEventListener("resize", clearRect);
+      window.removeEventListener("scroll", clearRect);
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const resetPosition = React.useCallback(() => {
+    const node = hostRef.current;
+    rectRef.current = null;
+    if (rafRef.current) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (!node) return;
+    node.setAttribute("data-magnetic-active", "false");
+    node.style.setProperty("--mag-x", "0px");
+    node.style.setProperty("--mag-y", "0px");
+  }, []);
+
+  const handlePointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      event.pointerType !== "mouse" ||
+      !isDesktopFinePointer() ||
+      prefersReducedMotion()
+    ) {
+      rectRef.current = null;
+      return;
+    }
+    rectRef.current = hostRef.current?.getBoundingClientRect() ?? null;
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      event.pointerType !== "mouse" ||
+      !isDesktopFinePointer() ||
+      prefersReducedMotion()
+    ) {
+      return;
+    }
+
+    const node = hostRef.current;
+    if (!node) return;
+
+    const clientX = event.clientX;
+    const clientY = event.clientY;
+    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const rect = rectRef.current ?? node.getBoundingClientRect();
+      rectRef.current = rect;
+      const { x, y } = computeMagneticOffset({
+        clientX,
+        clientY,
+        rect,
+        maxDistance,
+      });
+      node.setAttribute("data-magnetic-active", "true");
+      node.style.setProperty("--mag-x", `${x}px`);
+      node.style.setProperty("--mag-y", `${y}px`);
+    });
+  };
+
+  return (
+    <div
+      ref={hostRef}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetPosition}
+      onBlur={resetPosition}
+      className={cn("lt-magnetic inline-flex", className)}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+}
