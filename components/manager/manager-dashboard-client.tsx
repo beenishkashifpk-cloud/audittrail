@@ -23,6 +23,10 @@ import {
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
+  ManagerActionButton,
+  ManagerMagnetic,
+} from "./manager-interactive";
+import {
   AiIntelligenceCenter,
   type IntelligenceProjectOption,
   type IntelligenceTabId,
@@ -34,7 +38,6 @@ import type {
 import {
   Alert,
   Badge,
-  Button,
   DuplicateStatusPill,
   EmptyState,
   LocalDateTime,
@@ -295,15 +298,19 @@ export function ManagerDashboardClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={metrics.needsReview}
       headerAction={
-        <Button
+        <ManagerActionButton
           size="sm"
+          tone="amber"
+          beam
+          shimmer
+          magnetic
           onClick={() => setCreateOpen(true)}
           aria-label="New Project"
-          className="manager-btn-amber h-10 min-w-[40px] rounded-lg px-3 text-xs text-[#102A43] sm:px-4 sm:text-sm"
+          className="h-10 min-w-[40px] px-3 text-xs sm:px-4 sm:text-sm"
         >
           <Plus className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
-        </Button>
+        </ManagerActionButton>
       }
     >
       <div className="flex flex-col gap-5 sm:gap-6">
@@ -326,20 +333,22 @@ export function ManagerDashboardClient({
             {showAiInsights && (intelligenceSlot || initialBrief) && (
               <a
                 href="#project-intelligence"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/70 sm:text-sm"
+                className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs sm:text-sm"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
                 <span>Intelligence Center</span>
               </a>
             )}
             {!loadErrors?.milestones && metrics.needsReview > 0 ? (
-              <Link
-                href="/manager/reviews?status=pending_review"
-                className="manager-btn-amber inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-[#102A43] sm:text-sm"
-              >
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-                <span>Review {pluralize(metrics.needsReview, "photo")}</span>
-              </Link>
+              <ManagerMagnetic>
+                <Link
+                  href="/manager/reviews?status=pending_review"
+                  className="manager-btn-amber manager-btn-beam manager-btn-shimmer inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-[#102A43] sm:text-sm"
+                >
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                  <span>Review {pluralize(metrics.needsReview, "photo")}</span>
+                </Link>
+              </ManagerMagnetic>
             ) : !loadErrors?.milestones ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59]">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -356,15 +365,15 @@ export function ManagerDashboardClient({
                 Part of your dashboard could not be loaded right now. Try
                 refreshing in a moment.
               </span>
-              <Button
+              <ManagerActionButton
                 type="button"
-                variant="secondary"
-                size="sm"
+                tone="glass"
+                size="xs"
                 onClick={() => router.refresh()}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Refresh
-              </Button>
+                <span>Refresh</span>
+              </ManagerActionButton>
             </div>
           </Alert>
         )}
@@ -577,7 +586,7 @@ export function ManagerDashboardClient({
                 {projects.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 manager-btn-tertiary min-h-[32px] shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all
                   </Link>
@@ -597,18 +606,21 @@ export function ManagerDashboardClient({
                     description="Create a project to start tracking milestones and photo evidence."
                     action={
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <Button
+                        <ManagerActionButton
                           size="sm"
+                          tone="amber"
+                          beam
+                          shimmer
+                          magnetic
                           onClick={() => setCreateOpen(true)}
-                          className="manager-btn-amber text-[#102A43]"
                         >
                           <Plus className="h-4 w-4" aria-hidden="true" />
                           New Project
-                        </Button>
+                        </ManagerActionButton>
                         {hasAnyProjects && (
                           <Link
                             href="/manager/projects"
-                            className="inline-flex h-8 items-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
+                            className="manager-btn-glass backdrop-blur-[8px] inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold text-[#102A43]"
                           >
                             View projects
                           </Link>
@@ -737,7 +749,7 @@ export function ManagerDashboardClient({
                               {pendingCount > 0 && (
                                 <Link
                                   href={`/manager/reviews?status=pending_review&projectId=${project.id}`}
-                                  className="inline-flex min-h-[28px] items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2.5 py-1 text-xs font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
+                                  className="manager-chip inline-flex min-h-[28px] items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2.5 py-1 text-xs font-semibold text-[#78350F] hover:bg-[#FCEFC7]"
                                 >
                                   {pluralize(pendingCount, "photo")} to review
                                 </Link>
@@ -746,11 +758,11 @@ export function ManagerDashboardClient({
 
                             <Link
                               href={`/manager/projects/${project.id}`}
-                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#F1F5F9]"
+                              className="manager-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
                             >
                               <span>View project</span>
                               <ArrowRight
-                                className="h-3.5 w-3.5"
+                                className="manager-arrow-right h-3.5 w-3.5"
                                 aria-hidden="true"
                               />
                             </Link>
@@ -786,7 +798,7 @@ export function ManagerDashboardClient({
                 {milestonesNeedingAttention.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 manager-btn-tertiary min-h-[32px] shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all milestones
                   </Link>
@@ -955,10 +967,10 @@ export function ManagerDashboardClient({
                 </span>
                 <Link
                   href="/manager/penalties"
-                  className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                  className="-mx-1.5 manager-btn-tertiary min-h-[32px] gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                 >
                   <span>Open Delays &amp; Weather</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowRight className="manager-arrow-right h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </section>
@@ -993,7 +1005,7 @@ export function ManagerDashboardClient({
                 </div>
                 <Link
                   href="/manager/reviews"
-                  className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                  className="-mx-1.5 manager-btn-tertiary min-h-[32px] shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                 >
                   Open all
                 </Link>
@@ -1094,8 +1106,8 @@ export function ManagerDashboardClient({
                               href={`/manager/reviews/${item.id}`}
                               className={
                                 item.reviewStatus === "pending_review"
-                                  ? "manager-btn-amber inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
-                                  : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#EDF2F7]"
+                                  ? "manager-btn-amber manager-btn-shimmer inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
+                                  : "manager-btn-secondary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
                               }
                             >
                               <span>
@@ -1104,7 +1116,7 @@ export function ManagerDashboardClient({
                                   : "View submission"}
                               </span>
                               <ArrowRight
-                                className="h-3.5 w-3.5"
+                                className="manager-arrow-right h-3.5 w-3.5"
                                 aria-hidden="true"
                               />
                             </Link>
@@ -1191,11 +1203,11 @@ export function ManagerDashboardClient({
                           />
                           <Link
                             href={`/manager/reviews/${insight.submissionId}`}
-                            className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                            className="-mx-1.5 manager-btn-tertiary min-h-[32px] gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                           >
                             <span>Inspect photo</span>
                             <ArrowRight
-                              className="h-3.5 w-3.5"
+                              className="manager-arrow-right h-3.5 w-3.5"
                               aria-hidden="true"
                             />
                           </Link>
@@ -1254,7 +1266,7 @@ export function ManagerDashboardClient({
             {recentActivity.length > 0 && (
               <Link
                 href="/manager/reviews"
-                className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                className="-mx-1.5 manager-btn-tertiary min-h-[32px] shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
               >
                 View all
               </Link>

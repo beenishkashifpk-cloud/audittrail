@@ -76,18 +76,77 @@
   outline-offset: 2px;
 }
 
-/* Align shared header NotificationBell strictly to 40x40px inside Manager Portal only */
+/* Align & tactile-upgrade shared NotificationBell strictly inside Manager Portal only */
 .manager-portal header button[aria-label="In-app notifications"] {
   height: 2.5rem;
   width: 2.5rem;
   border-color: #cbd5e1;
-  background-color: #f8fafc;
+  background-color: rgba(248, 250, 252, 0.9);
   color: #102a43;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.06),
+    0 1px 2px rgba(16, 42, 67, 0.05);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .manager-portal header button[aria-label="In-app notifications"]:hover {
   background-color: #edf2f7;
   border-color: #94a3b8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 4px 10px -6px rgba(16, 42, 67, 0.22);
+  transform: translateY(-1px);
+}
+
+.manager-portal header button[aria-label="In-app notifications"]:active {
+  transform: translateY(0.5px) scale(0.97);
+}
+
+.manager-portal header button[aria-label="Refresh notifications"],
+.manager-portal header button[aria-label="Mark notification as read"] {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal header button[aria-label="Refresh notifications"]:hover,
+.manager-portal header button[aria-label="Mark notification as read"]:hover {
+  border-color: #cbd5e1;
+  background-color: #f1f5f9;
+}
+
+.manager-portal header button[aria-label="Refresh notifications"]:active,
+.manager-portal header button[aria-label="Mark notification as read"]:active {
+  transform: scale(0.95);
+}
+
+.manager-portal button[aria-label^="Show "],
+.manager-portal button[aria-label^="Hide "] {
+  border: 1px solid transparent;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal button[aria-label^="Show "]:hover:not(:disabled),
+.manager-portal button[aria-label^="Hide "]:hover:not(:disabled) {
+  border-color: #cbd5e1;
+}
+
+.manager-portal button[aria-label^="Show "]:active:not(:disabled),
+.manager-portal button[aria-label^="Hide "]:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .manager-card {
@@ -241,51 +300,471 @@
   overflow: hidden;
 }
 
-.manager-btn-amber {
+/* ============================================================
+ * Manager Portal Button & Interactive Control System (Scoped)
+ * Preserves Navy (#102A43), Amber (#F4B740), Canvas (#F5F7FA),
+ * White (#FFFFFF), and Teal (#0F766E) across `.manager-portal` only.
+ * ============================================================ */
+
+@property --mgr-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes mgr-beam-spin {
+  to {
+    --mgr-beam-angle: 360deg;
+  }
+}
+
+.manager-portal .manager-magnetic {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-magnetic[data-magnetic-active="true"] {
+  transition: transform 75ms linear;
+}
+
+/* Base 3D tactile behavior for Manager interactive buttons & links */
+.manager-portal .manager-btn-amber,
+.manager-portal .manager-btn-navy,
+.manager-portal .manager-btn-teal,
+.manager-portal .manager-btn-secondary,
+.manager-portal .manager-btn-glass,
+.manager-portal .manager-btn-glass-dark,
+.manager-portal .manager-btn-danger,
+.manager-portal .manager-btn-danger-outline {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    background-color 170ms ease,
+    border-color 170ms ease,
+    color 170ms ease,
+    box-shadow 190ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-btn-amber > svg,
+.manager-portal .manager-btn-amber > span,
+.manager-portal .manager-btn-navy > svg,
+.manager-portal .manager-btn-navy > span,
+.manager-portal .manager-btn-teal > svg,
+.manager-portal .manager-btn-teal > span,
+.manager-portal .manager-btn-secondary > svg,
+.manager-portal .manager-btn-secondary > span,
+.manager-portal .manager-btn-glass > svg,
+.manager-portal .manager-btn-glass > span,
+.manager-portal .manager-btn-glass-dark > svg,
+.manager-portal .manager-btn-glass-dark > span {
+  position: relative;
+  z-index: 2;
+}
+
+/* 1. Primary Amber CTA (1px bevel + tactile press + amber glow) */
+.manager-portal .manager-btn-amber {
   background-color: #f4b740;
   border: 1px solid #dda028;
   color: #102a43;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.10);
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1.5px 0 rgba(16, 42, 67, 0.16),
+    0 3px 10px -3px rgba(244, 183, 64, 0.34),
+    0 2px 5px -2px rgba(16, 42, 67, 0.12);
 }
 
-.manager-btn-amber:hover:not(:disabled) {
-  background-color: #e5a72e;
+.manager-portal .manager-btn-amber:hover:not(:disabled) {
+  background-color: #f6c154;
   border-color: #c88d19;
-  box-shadow: 0 2px 4px rgba(16, 42, 67, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.68),
+    inset 0 -1.5px 0 rgba(16, 42, 67, 0.16),
+    0 8px 18px -6px rgba(244, 183, 64, 0.52),
+    0 4px 10px -4px rgba(16, 42, 67, 0.18);
+  transform: translateY(-1px);
 }
 
-.manager-btn-amber:active:not(:disabled) {
-  background-color: #d99b24;
+.manager-portal .manager-btn-amber:active:not(:disabled) {
+  background-color: #e2a429;
+  box-shadow:
+    inset 0 2px 4px rgba(16, 42, 67, 0.22),
+    0 1px 3px rgba(16, 42, 67, 0.14);
+  transform: translateY(1px) scale(0.985);
 }
 
-.manager-btn-navy {
+/* 2. Navy Accent CTA */
+.manager-portal .manager-btn-navy {
   background-color: #102a43;
-  border: 1px solid #102a43;
+  border: 1px solid #0b1f33;
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(16, 42, 67, 0.12);
-  transition: background-color 150ms ease, border-color 150ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1.5px 0 rgba(11, 31, 51, 0.45),
+    0 3px 10px -4px rgba(16, 42, 67, 0.28);
 }
 
-.manager-btn-navy:hover:not(:disabled) {
+.manager-portal .manager-btn-navy:hover:not(:disabled) {
   background-color: #1b3a57;
-  border-color: #1b3a57;
+  border-color: #102a43;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1.5px 0 rgba(11, 31, 51, 0.4),
+    0 8px 18px -6px rgba(16, 42, 67, 0.34);
+  transform: translateY(-1px);
 }
 
-.manager-progress-track {
+.manager-portal .manager-btn-navy:active:not(:disabled) {
+  background-color: #0e243a;
+  box-shadow: inset 0 2px 4px rgba(11, 31, 51, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 3. Teal Decision / Approve CTA (Distinct from Navigation & Danger) */
+.manager-portal .manager-btn-teal {
+  background-color: #0f766e;
+  border: 1px solid #0b5f59;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1.5px 0 rgba(11, 95, 89, 0.42),
+    0 3px 10px -3px rgba(15, 118, 110, 0.32);
+}
+
+.manager-portal .manager-btn-teal:hover:not(:disabled) {
+  background-color: #0b5f59;
+  border-color: #094f4a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1.5px 0 rgba(9, 79, 74, 0.45),
+    0 8px 18px -6px rgba(15, 118, 110, 0.44);
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-btn-teal:active:not(:disabled) {
+  background-color: #094f4a;
+  box-shadow: inset 0 2px 4px rgba(9, 79, 74, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 4. Secondary White & Frosted Toolbar Controls */
+.manager-portal .manager-btn-secondary,
+.manager-portal .manager-btn-glass {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid #cbd5e1;
+  color: #102a43;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(16, 42, 67, 0.08),
+    0 1px 3px rgba(16, 42, 67, 0.06);
+}
+
+.manager-portal .manager-btn-secondary:hover:not(:disabled),
+.manager-portal .manager-btn-glass:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #102a43;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 6px 14px -8px rgba(16, 42, 67, 0.2),
+    0 2px 6px -3px rgba(15, 118, 110, 0.12);
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-btn-secondary:active:not(:disabled),
+.manager-portal .manager-btn-glass:active:not(:disabled) {
+  background-color: #e2e8f0;
+  box-shadow: inset 0 2px 3px rgba(16, 42, 67, 0.12);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Dark-surface frosted button (floating over photos / dark headers) */
+.manager-portal .manager-btn-glass-dark {
+  background-color: rgba(16, 42, 67, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(11, 31, 51, 0.4),
+    0 4px 12px -4px rgba(11, 31, 51, 0.45);
+}
+
+.manager-portal .manager-btn-glass-dark:hover:not(:disabled) {
+  background-color: #102a43;
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 8px 18px -6px rgba(11, 31, 51, 0.52);
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-btn-glass-dark:active:not(:disabled) {
+  box-shadow: inset 0 2px 4px rgba(11, 31, 51, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 5. Restrained Destructive / Reject Hierarchy */
+.manager-portal .manager-btn-danger {
+  background-color: #b42318;
+  border: 1px solid #911b12;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 0 rgba(110, 16, 10, 0.42),
+    0 3px 10px -4px rgba(180, 35, 24, 0.32);
+}
+
+.manager-portal .manager-btn-danger:hover:not(:disabled) {
+  background-color: #961d14;
+  border-color: #7a140d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 8px 18px -6px rgba(180, 35, 24, 0.4);
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-btn-danger:active:not(:disabled) {
+  background-color: #7f170f;
+  box-shadow: inset 0 2px 4px rgba(90, 12, 8, 0.45);
+  transform: translateY(1px) scale(0.985);
+}
+
+.manager-portal .manager-btn-danger-outline {
+  background-color: #ffffff;
+  border: 1px solid #f5b7b1;
+  color: #b42318;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(180, 35, 24, 0.06);
+}
+
+.manager-portal .manager-btn-danger-outline:hover:not(:disabled) {
+  background-color: #feeceb;
+  border-color: #e2857b;
+  color: #8a1b12;
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-btn-danger-outline:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 6. Minimal Tertiary / Section Header Actions & Directional Arrow Micro-Slide */
+.manager-portal .manager-btn-tertiary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-btn-tertiary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.manager-portal .manager-arrow-right,
+.manager-portal .manager-arrow-left {
+  transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal a:hover .manager-arrow-right,
+.manager-portal a:focus-visible .manager-arrow-right,
+.manager-portal button:hover:not(:disabled) .manager-arrow-right,
+.manager-portal button:focus-visible:not(:disabled) .manager-arrow-right {
+  transform: translateX(3px);
+}
+
+.manager-portal a:hover .manager-arrow-left,
+.manager-portal a:focus-visible .manager-arrow-left,
+.manager-portal button:hover:not(:disabled) .manager-arrow-left,
+.manager-portal button:focus-visible:not(:disabled) .manager-arrow-left {
+  transform: translateX(-3px);
+}
+
+/* 7. Controlled Rotating Amber/Teal Border Beam (Priority Primary CTAs Only) */
+.manager-portal .manager-btn-beam:not(:disabled):not([aria-busy="true"]):not([data-action-state="success"])::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--mgr-beam-angle, 0deg),
+    rgba(244, 183, 64, 0.16) 0deg,
+    rgba(255, 255, 255, 0.88) 55deg,
+    rgba(15, 118, 110, 0.68) 110deg,
+    rgba(244, 183, 64, 0.14) 170deg,
+    rgba(244, 183, 64, 0.16) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: mgr-beam-spin 5.2s linear infinite;
+  opacity: 0.72;
+  z-index: 1;
+}
+
+/* 8. One-Shot Diagonal Glass Shimmer Sweep on Hover/Focus */
+.manager-portal .manager-btn-shimmer:not(:disabled):not([data-action-state="success"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.manager-portal .manager-btn-shimmer:hover:not(:disabled):not([data-action-state="success"])::after,
+.manager-portal .manager-btn-shimmer:focus-visible:not(:disabled):not([data-action-state="success"])::after {
+  transform: translate3d(135%, 0, 0);
+}
+
+/* 9. Async Success Emerald Morph (Only on Real Confirmed API Success) */
+.manager-portal [data-action-state="success"],
+.manager-portal [data-action-state="success"]:hover:not(:disabled),
+.manager-portal [data-action-state="success"]:disabled {
+  background-color: #0f766e !important;
+  border-color: #0b5f59 !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1.5px 0 rgba(11, 95, 89, 0.42),
+    0 6px 16px -6px rgba(15, 118, 110, 0.42);
+  transform: none;
+}
+
+/* 10. Sliding Segmented Filter / Tab Controls & Quick Chips */
+.manager-portal .manager-tablist {
+  position: relative;
+}
+
+.manager-portal .manager-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border-radius: 0.5rem;
+  background-color: #102a43;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 2px 6px -2px rgba(16, 42, 67, 0.28);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.manager-portal .manager-tablist[data-pill-ready="false"] [role="tab"][aria-selected="true"] {
+  background-color: #102a43;
+  border-color: #102a43;
+  color: #ffffff;
+}
+
+.manager-portal .manager-tab-btn {
+  position: relative;
+  z-index: 1;
+  transition:
+    color 180ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-tab-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.manager-portal .manager-chip {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.manager-portal .manager-chip:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 3px 8px -5px rgba(16, 42, 67, 0.18);
+}
+
+.manager-portal .manager-chip:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* Header & Sidebar Micro-Interactions */
+.manager-portal .manager-shell-icon-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(16, 42, 67, 0.05);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-shell-icon-btn:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -6px rgba(16, 42, 67, 0.2);
+  transform: translateY(-1px);
+}
+
+.manager-portal .manager-shell-icon-btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.97);
+}
+
+.manager-portal .manager-progress-track {
   background-color: #e2e8f0;
   border: 1px solid #7a8ea3;
   border-radius: 9999px;
   overflow: hidden;
 }
 
+.manager-portal .manager-nav-link {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-portal .manager-nav-link:active {
+  transform: scale(0.988);
+}
+
 .manager-nav-active {
   background-color: #f4b740;
   color: #102a43;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 2px 6px -2px rgba(0, 0, 0, 0.22);
 }
 
 .manager-switch {
@@ -296,7 +775,15 @@
   height: 1.5rem;
   border-radius: 9999px;
   border: 1px solid transparent;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  box-shadow: inset 0 1px 2px rgba(16, 42, 67, 0.16);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.manager-switch:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .manager-switch-thumb {
@@ -306,7 +793,7 @@
   border-radius: 9999px;
   background-color: #ffffff;
   box-shadow: 0 1px 2px rgba(16, 42, 67, 0.25);
-  transition: transform 160ms ease;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -315,13 +802,69 @@
   .manager-project-card,
   .manager-review-card,
   .manager-switch,
-  .manager-switch-thumb {
-    transition: none;
+  .manager-switch-thumb,
+  .manager-portal .manager-magnetic,
+  .manager-portal .manager-btn-amber,
+  .manager-portal .manager-btn-navy,
+  .manager-portal .manager-btn-teal,
+  .manager-portal .manager-btn-secondary,
+  .manager-portal .manager-btn-glass,
+  .manager-portal .manager-btn-glass-dark,
+  .manager-portal .manager-btn-danger,
+  .manager-portal .manager-btn-danger-outline,
+  .manager-portal .manager-btn-tertiary,
+  .manager-portal .manager-arrow-right,
+  .manager-portal .manager-arrow-left,
+  .manager-portal .manager-tab-pill,
+  .manager-portal .manager-tab-btn,
+  .manager-portal .manager-chip,
+  .manager-portal .manager-shell-icon-btn,
+  .manager-portal .manager-nav-link,
+  .manager-portal header button[aria-label="In-app notifications"],
+  .manager-portal header button[aria-label="Refresh notifications"],
+  .manager-portal header button[aria-label="Mark notification as read"],
+  .manager-portal button[aria-label^="Show "],
+  .manager-portal button[aria-label^="Hide "] {
+    transition: none !important;
+  }
+
+  .manager-portal .manager-btn-beam::before {
+    animation: none !important;
+  }
+
+  .manager-portal .manager-btn-shimmer::after {
+    display: none !important;
   }
 
   .manager-card-interactive:hover,
-  .manager-kpi-card-interactive:hover {
-    transform: none;
+  .manager-kpi-card-interactive:hover,
+  .manager-portal .manager-magnetic,
+  .manager-portal .manager-btn-amber:hover:not(:disabled),
+  .manager-portal .manager-btn-amber:active:not(:disabled),
+  .manager-portal .manager-btn-navy:hover:not(:disabled),
+  .manager-portal .manager-btn-navy:active:not(:disabled),
+  .manager-portal .manager-btn-teal:hover:not(:disabled),
+  .manager-portal .manager-btn-teal:active:not(:disabled),
+  .manager-portal .manager-btn-secondary:hover:not(:disabled),
+  .manager-portal .manager-btn-secondary:active:not(:disabled),
+  .manager-portal .manager-btn-glass:hover:not(:disabled),
+  .manager-portal .manager-btn-glass:active:not(:disabled),
+  .manager-portal .manager-btn-glass-dark:hover:not(:disabled),
+  .manager-portal .manager-btn-glass-dark:active:not(:disabled),
+  .manager-portal .manager-btn-danger:hover:not(:disabled),
+  .manager-portal .manager-btn-danger:active:not(:disabled),
+  .manager-portal .manager-btn-danger-outline:hover:not(:disabled),
+  .manager-portal .manager-btn-danger-outline:active:not(:disabled),
+  .manager-portal .manager-shell-icon-btn:hover:not(:disabled),
+  .manager-portal .manager-shell-icon-btn:active:not(:disabled),
+  .manager-portal a:hover .manager-arrow-right,
+  .manager-portal a:hover .manager-arrow-left,
+  .manager-portal button:hover:not(:disabled) .manager-arrow-right,
+  .manager-portal button:hover:not(:disabled) .manager-arrow-left,
+  .manager-portal .manager-chip:hover:not(:disabled),
+  .manager-portal .manager-chip:active:not(:disabled),
+  .manager-portal .manager-tab-btn:active:not(:disabled) {
+    transform: none !important;
   }
 }
 

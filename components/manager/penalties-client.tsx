@@ -17,7 +17,11 @@ import {
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
-  Button,
+  ManagerActionButton,
+  ManagerSlidingTabs,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
+import {
   EmptyState,
   Input,
   LocalDateTime,
@@ -298,6 +302,34 @@ export function PenaltiesClient({
     title: string;
     message: string;
   } | null>(null);
+  const { succeeded: overviewRefreshed, markSuccess: markOverviewRefreshed } =
+    useTransientSuccess(1800);
+  const { succeeded: evaluatedSuccess, markSuccess: markEvaluatedSuccess } =
+    useTransientSuccess();
+  const [weatherCheckedId, setWeatherCheckedId] = React.useState<string | null>(
+    null
+  );
+  const weatherCheckedTimerRef = React.useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const markSiteWeatherChecked = React.useCallback((milestoneId: string) => {
+    if (weatherCheckedTimerRef.current !== null) {
+      clearTimeout(weatherCheckedTimerRef.current);
+    }
+    setWeatherCheckedId(milestoneId);
+    weatherCheckedTimerRef.current = setTimeout(() => {
+      weatherCheckedTimerRef.current = null;
+      setWeatherCheckedId((prev) => (prev === milestoneId ? null : prev));
+    }, 2000);
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (weatherCheckedTimerRef.current !== null) {
+        clearTimeout(weatherCheckedTimerRef.current);
+      }
+    };
+  }, []);
 
   const requestSeqRef = React.useRef(0);
   const overrideIdemRef = React.useRef<{
@@ -367,6 +399,9 @@ export function PenaltiesClient({
         }
         const nextOverview = json.data as ManagerPenaltiesOverview;
         setOverview(nextOverview);
+        if (!opts?.switching) {
+          markOverviewRefreshed();
+        }
         setWeatherDates((prev) => {
           const next = { ...prev };
           for (const item of nextOverview.items) {
@@ -400,7 +435,7 @@ export function PenaltiesClient({
         }
       }
     },
-    []
+    [markOverviewRefreshed]
   );
 
   async function handleEvaluateProject(milestoneId?: string) {
@@ -444,6 +479,9 @@ export function PenaltiesClient({
           ? "Rainfall records were checked for overdue dates. Late fees remain off and no charges were applied."
           : "Saved with late fees off. Set a rainfall threshold in Project Settings to compare daily rainfall against project rules.",
       });
+      if (!milestoneId) {
+        markEvaluatedSuccess();
+      }
       await refreshOverview(effectiveProjectId);
       router.refresh();
     } catch {
@@ -489,6 +527,7 @@ export function PenaltiesClient({
       }
       const data = json.data as MilestoneWeatherCheckResponse;
       setWeatherResults((prev) => ({ ...prev, [item.milestoneId]: data }));
+      markSiteWeatherChecked(item.milestoneId);
       if (data.weather.persistedToHistory) {
         await refreshOverview(effectiveProjectId || undefined);
       }
@@ -668,17 +707,20 @@ export function PenaltiesClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={pendingReviewCount}
       headerAction={
-        <Button
+        <ManagerActionButton
           size="sm"
-          variant="secondary"
+          tone="glass"
           aria-label="Refresh Data"
           loading={refreshing}
+          loadingLabel="Refreshing..."
+          succeeded={overviewRefreshed}
+          successLabel="Updated"
           onClick={() => void refreshOverview(effectiveProjectId || undefined)}
           className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3"
         >
           <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Refresh Data</span>
-        </Button>
+        </ManagerActionButton>
       }
     >
       <div className="flex flex-col gap-6">
@@ -768,7 +810,7 @@ export function PenaltiesClient({
               <button
                 type="button"
                 onClick={() => setActiveTab("notifications")}
-                className="font-semibold text-[#102A43] underline hover:no-underline cursor-pointer"
+                className="-mx-1.5 manager-btn-tertiary min-h-[32px] px-2 text-xs font-semibold text-[#102A43] underline hover:bg-[#FEF6DF] hover:no-underline cursor-pointer"
               >
                 View Notifications
               </button>
@@ -816,17 +858,22 @@ export function PenaltiesClient({
               </div>
 
               <div className="flex flex-col gap-1 sm:pt-[24px]">
-                <Button
+                <ManagerActionButton
                   size="md"
-                  variant="accent"
+                  tone="navy"
+                  shimmer
+                  magnetic
                   loading={evaluating}
+                  loadingLabel="Checking Weather..."
+                  succeeded={evaluatedSuccess}
+                  successLabel="Weather Checked"
                   disabled={!effectiveProjectId || refreshing}
                   onClick={() => void handleEvaluateProject()}
                   className="min-h-[40px] self-start whitespace-nowrap"
                 >
                   <CloudRain className="h-4 w-4" aria-hidden="true" />
                   <span>Check Weather</span>
-                </Button>
+                </ManagerActionButton>
                 <p className="text-xs text-[#486581]">
                   Check rainfall across recent overdue dates for this
                   project&apos;s sites.
@@ -837,10 +884,13 @@ export function PenaltiesClient({
             {effectiveProjectId && (
               <Link
                 href={`/manager/projects/${effectiveProjectId}#settings`}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#102A43] whitespace-nowrap transition-colors hover:bg-white md:mt-[24px]"
+                className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-lg px-3.5 text-xs font-semibold text-[#102A43] whitespace-nowrap md:mt-[24px]"
               >
                 <span>Project Settings</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRight
+                  className="manager-arrow-right h-3.5 w-3.5"
+                  aria-hidden="true"
+                />
               </Link>
             )}
           </div>
@@ -854,7 +904,7 @@ export function PenaltiesClient({
                 </span>
                 <Link
                   href={`/manager/projects/${activeProject.id}#settings`}
-                  className="font-semibold text-[#0F766E] underline hover:no-underline whitespace-nowrap"
+                  className="-mx-1.5 manager-btn-tertiary min-h-[32px] px-1.5 text-xs font-semibold text-[#0F766E] underline hover:bg-[#E6F4F2]/70 hover:no-underline whitespace-nowrap"
                 >
                   Manage in Project Settings
                 </Link>
@@ -870,31 +920,30 @@ export function PenaltiesClient({
         )}
 
         {/* Section Tabs */}
-        <div
-          role="tablist"
-          aria-label="Delays and weather sections"
-          className="flex flex-wrap gap-2 border-b border-[#D9E2EC] pb-3"
-        >
-          {(
-            [
+        <div className="border-b border-[#D9E2EC] pb-3">
+          <ManagerSlidingTabs
+            ariaLabel="Delays and weather sections"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
               {
-                id: "assessments",
+                value: "assessments",
                 label: `Delay Assessments (${filteredItems.length})`,
               },
               {
-                id: "weather",
+                value: "weather",
                 label: `Weather History (${
                   overview.loadErrors.weather ? "—" : overview.weatherRecords.length
                 })`,
               },
               {
-                id: "history",
+                value: "history",
                 label: `Manager Decisions (${
                   overview.loadErrors.history ? "—" : overview.history.length
                 })`,
               },
               {
-                id: "notifications",
+                value: "notifications",
                 label: `Notifications (${
                   overview.loadErrors.notifications
                     ? "—"
@@ -902,33 +951,8 @@ export function PenaltiesClient({
                 })`,
                 badge: hasFailedEmails ? overview.counts.failedEmails : 0,
               },
-            ] as ReadonlyArray<{
-              id: "assessments" | "weather" | "history" | "notifications";
-              label: string;
-              badge?: number;
-            }>
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                "inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer",
-                activeTab === tab.id
-                  ? "bg-[#102A43] text-white"
-                  : "border border-[#D9E2EC] bg-white text-[#334E68] hover:bg-[#F5F7FA] hover:text-[#102A43]"
-              )}
-            >
-              <span>{tab.label}</span>
-              {Boolean(tab.badge && tab.badge > 0) && (
-                <span className="telemetry rounded-full bg-[#F4B740] px-1.5 py-0.5 text-xs font-bold text-[#102A43]">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          ))}
+            ]}
+          />
         </div>
 
         {/* Loading indicator during project switch */}
@@ -1014,36 +1038,33 @@ export function PenaltiesClient({
                             </p>
                           </div>
                         )}
-                        <Button
+                        <ManagerActionButton
                           size="sm"
-                          variant="secondary"
+                          tone="glass"
+                          shimmer
                           loading={evaluating}
+                          loadingLabel="Updating..."
                           onClick={() =>
                             void handleEvaluateProject(item.milestoneId)
                           }
                           className="min-h-[38px]"
                         >
                           Update Assessment
-                        </Button>
+                        </ManagerActionButton>
                         {a && (
-                          <Button
+                          <ManagerActionButton
                             size="sm"
-                            variant={
-                              item.enforcementEnabled ? "secondary" : "primary"
-                            }
+                            tone={item.enforcementEnabled ? "glass" : "teal"}
+                            shimmer
                             onClick={() => openOverrideModal(item)}
-                            className={cn(
-                              "min-h-[38px]",
-                              !item.enforcementEnabled &&
-                                "bg-[#0F766E] text-white hover:bg-[#0B5F59]"
-                            )}
+                            className="min-h-[38px]"
                           >
                             {item.enforcementEnabled
                               ? "Adjust Amount"
                               : a.status === "overridden"
                               ? "Update Decision"
                               : "Record Decision"}
-                          </Button>
+                          </ManagerActionButton>
                         )}
                       </div>
                     </div>
@@ -1150,10 +1171,14 @@ export function PenaltiesClient({
                               className="telemetry h-10 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-2.5 text-xs text-[#102A43] focus:border-[#102A43] focus:outline-none"
                             />
                           </div>
-                          <Button
+                          <ManagerActionButton
                             size="sm"
-                            variant="accent"
+                            tone="amber"
+                            shimmer
                             loading={weatherCheckingId === item.milestoneId}
+                            loadingLabel="Checking..."
+                            succeeded={weatherCheckedId === item.milestoneId}
+                            successLabel="Weather Checked"
                             disabled={Boolean(
                               weatherCheckingId &&
                                 weatherCheckingId !== item.milestoneId
@@ -1163,7 +1188,7 @@ export function PenaltiesClient({
                           >
                             <CloudRain className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Check Weather</span>
-                          </Button>
+                          </ManagerActionButton>
                         </div>
                       </div>
 
@@ -1385,7 +1410,7 @@ export function PenaltiesClient({
                               expanded ? null : item.milestoneId
                             )
                           }
-                          className="-mx-2 inline-flex min-h-[36px] items-center rounded-lg px-2 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:underline cursor-pointer"
+                          className="-mx-2 manager-btn-tertiary min-h-[36px] px-2 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 hover:underline cursor-pointer"
                         >
                           {expanded
                             ? "Hide daily details"
@@ -1884,16 +1909,17 @@ export function PenaltiesClient({
                             <div className="flex flex-wrap items-center gap-2">
                               {getDeliveryBadge(n.delivery_status)}
                               {canRetry && (
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
+                                <ManagerActionButton
+                                  size="xs"
+                                  tone="glass"
                                   loading={retryingNotifId === n.id}
+                                  loadingLabel="Sending..."
                                   onClick={() =>
                                     void handleRetryNotification(n.id)
                                   }
                                 >
                                   Send Again
-                                </Button>
+                                </ManagerActionButton>
                               )}
                             </div>
                           </td>
@@ -1924,23 +1950,25 @@ export function PenaltiesClient({
         }
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={overrideSubmitting}
               onClick={() => setOverrideTarget(null)}
             >
               Cancel
-            </Button>
-            <Button
+            </ManagerActionButton>
+            <ManagerActionButton
               type="submit"
               form="penalty-override-form"
+              tone="teal"
+              shimmer
               loading={overrideSubmitting}
-              className="bg-[#0F766E] text-white hover:bg-[#0B5F59]"
+              loadingLabel="Saving..."
             >
               {overrideTarget?.enforcementEnabled
                 ? "Save Adjustment"
                 : "Save Decision"}
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >

@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Input, Modal, Textarea } from "@/components/ui";
+import { Alert, Input, Modal, Textarea } from "@/components/ui";
+import {
+  ManagerActionButton,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 
 export interface CreateProjectModalProps {
   open: boolean;
@@ -20,6 +24,11 @@ export function CreateProjectModal({
   const [code, setCode] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const {
+    succeeded: createdSuccess,
+    markSuccess: markCreatedSuccess,
+    resetSuccess: resetCreatedSuccess,
+  } = useTransientSuccess(1500);
   const [error, setError] = React.useState<string | null>(null);
   const [nameError, setNameError] = React.useState<string | null>(null);
 
@@ -29,6 +38,7 @@ export function CreateProjectModal({
     setDescription("");
     setError(null);
     setNameError(null);
+    resetCreatedSuccess();
   };
 
   async function handleSubmit(event: React.FormEvent) {
@@ -36,6 +46,7 @@ export function CreateProjectModal({
     if (loading) return;
     setError(null);
     setNameError(null);
+    resetCreatedSuccess();
 
     if (name.trim().length < 2) {
       setNameError("Project name must be at least 2 characters.");
@@ -60,6 +71,7 @@ export function CreateProjectModal({
       }
 
       const newId: string | undefined = json.data?.id;
+      markCreatedSuccess();
       reset();
       onClose();
       if (newId && onCreated) {
@@ -89,8 +101,9 @@ export function CreateProjectModal({
       description="You'll be added as Project Manager. Late-fee rules stay off until you turn them on."
       footer={
         <>
-          <Button
-            variant="secondary"
+          <ManagerActionButton
+            tone="glass"
+            size="md"
             disabled={loading}
             onClick={() => {
               reset();
@@ -98,10 +111,21 @@ export function CreateProjectModal({
             }}
           >
             Cancel
-          </Button>
-          <Button type="submit" form="create-project-form" loading={loading}>
+          </ManagerActionButton>
+          <ManagerActionButton
+            type="submit"
+            form="create-project-form"
+            tone="amber"
+            size="md"
+            beam
+            shimmer
+            loading={loading}
+            loadingLabel="Creating..."
+            succeeded={createdSuccess}
+            successLabel="Project Created"
+          >
             Create Project
-          </Button>
+          </ManagerActionButton>
         </>
       }
     >

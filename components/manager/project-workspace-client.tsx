@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Crosshair,
   Flag,
   MapPin,
@@ -18,7 +19,6 @@ import { ManagerShell } from "@/components/layout";
 import {
   Alert,
   Badge,
-  Button,
   EmptyState,
   Input,
   LocalDateTime,
@@ -27,6 +27,10 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import {
+  ManagerActionButton,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 import {
   formatPenaltyRuleFieldLabel,
   getMissingPenaltyRuleFields,
@@ -136,6 +140,14 @@ export function ProjectWorkspaceClient({
   const manualSectionUntilRef = React.useRef<number>(0);
   const [confirmEnforcementOpen, setConfirmEnforcementOpen] =
     React.useState(false);
+  const { succeeded: siteSaved, markSuccess: markSiteSaved } =
+    useTransientSuccess();
+  const { succeeded: memberAdded, markSuccess: markMemberAdded } =
+    useTransientSuccess();
+  const { succeeded: photoPolicySaved, markSuccess: markPhotoPolicySaved } =
+    useTransientSuccess();
+  const { succeeded: delayPolicySaved, markSuccess: markDelayPolicySaved } =
+    useTransientSuccess();
 
   React.useEffect(() => {
     const ids: WorkspaceSectionId[] = policy
@@ -393,6 +405,7 @@ export function ProjectWorkspaceClient({
           ? "Site details updated and saved to project history."
           : "New site added to this project.",
       });
+      markSiteSaved();
       resetSiteForm();
       router.refresh();
     } catch {
@@ -530,6 +543,7 @@ export function ProjectWorkspaceClient({
         return;
       }
       setMemberEmail("");
+      markMemberAdded();
       setFeedback({
         tone: "success",
         message: `Added ${json.data?.profile?.full_name ?? memberEmail} as ${formatProjectRoleLabel(memberRole)}.`,
@@ -708,6 +722,7 @@ export function ProjectWorkspaceClient({
         });
         return;
       }
+      markPhotoPolicySaved();
       setFeedback({
         tone: "success",
         message: "Photo reuse settings saved.",
@@ -789,6 +804,7 @@ export function ProjectWorkspaceClient({
         });
         return;
       }
+      markDelayPolicySaved();
       setFeedback({
         tone: "success",
         message:
@@ -813,16 +829,20 @@ export function ProjectWorkspaceClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={pendingReviewCount}
       headerAction={
-        <Button
+        <ManagerActionButton
           size="sm"
+          tone="amber"
+          beam
+          shimmer
+          magnetic
           aria-label="New Milestone"
-          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
+          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3.5"
           disabled={sites.length === 0}
           onClick={openCreateMilestoneModal}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Milestone</span>
-        </Button>
+        </ManagerActionButton>
       }
     >
       <div className="flex flex-col gap-6">
@@ -833,15 +853,14 @@ export function ProjectWorkspaceClient({
                 Some project details could not be loaded right now. Try
                 refreshing in a moment.
               </span>
-              <Button
-                type="button"
-                variant="secondary"
+              <ManagerActionButton
+                tone="glass"
                 size="sm"
                 onClick={() => router.refresh()}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Refresh
-              </Button>
+              </ManagerActionButton>
             </div>
           </Alert>
         )}
@@ -851,18 +870,25 @@ export function ProjectWorkspaceClient({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               href="/manager/projects"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:text-ink"
+              className="-mx-1.5 manager-btn-tertiary min-h-[34px] gap-1.5 rounded-lg px-2 text-xs font-semibold text-ink-secondary hover:bg-[#F1F5F9] hover:text-ink"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to Projects
+              <ArrowLeft
+                className="manager-arrow-left h-3.5 w-3.5"
+                aria-hidden="true"
+              />
+              <span>Back to Projects</span>
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               {showAiInsights && (
                 <Link
                   href={`/manager?projectId=${project.id}&tab=brief#project-intelligence`}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59] transition-colors hover:bg-[#D5EEE9]"
+                  className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border-[#99DFD7] bg-[#E6F4F2]/90 px-3 py-1 text-xs font-semibold text-[#0B5F59] hover:border-[#0F766E] hover:bg-[#D5EEE9]"
                 >
                   <span>AI Brief &amp; Weekly Report</span>
+                  <ArrowRight
+                    className="manager-arrow-right h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
                 </Link>
               )}
               {project.code && (
@@ -942,10 +968,10 @@ export function ProjectWorkspaceClient({
                       manualSectionUntilRef.current = Date.now() + 700;
                       setActiveSection(sec.id);
                     }}
-                    className={`inline-flex min-h-[38px] items-center rounded-lg border px-3 py-1.5 font-semibold transition-colors ${
+                    className={`manager-chip inline-flex min-h-[38px] items-center rounded-lg border px-3 py-1.5 font-semibold ${
                       isCurrent
-                        ? "border-[#102A43] bg-[#102A43] text-white"
-                        : "border-border bg-canvas text-[#102A43] hover:bg-[#102A43] hover:text-white"
+                        ? "border-[#102A43] bg-[#102A43] text-white shadow-xs"
+                        : "border-border bg-canvas/90 text-[#102A43] hover:border-[#102A43] hover:bg-[#EDF2F7]"
                     }`}
                   >
                     {sec.label}
@@ -1017,7 +1043,7 @@ export function ProjectWorkspaceClient({
                           <button
                             type="button"
                             onClick={() => startEditSite(site)}
-                            className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                            className="manager-btn-tertiary min-h-[34px] px-2.5 text-xs text-[#0F766E] hover:bg-[#E6F4F2]/80 cursor-pointer"
                           >
                             Edit
                           </button>
@@ -1039,7 +1065,7 @@ export function ProjectWorkspaceClient({
                 <button
                   type="button"
                   onClick={handleUseBrowserGps}
-                  className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                  className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] cursor-pointer"
                 >
                   <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
                   Use My Location
@@ -1111,13 +1137,26 @@ export function ProjectWorkspaceClient({
               </div>
 
               <div className="flex items-center gap-2 pt-1">
-                <Button type="submit" loading={siteSaving} fullWidth>
+                <ManagerActionButton
+                  type="submit"
+                  tone="navy"
+                  shimmer
+                  fullWidth
+                  loading={siteSaving}
+                  loadingLabel={editingSiteId ? "Updating..." : "Saving..."}
+                  succeeded={siteSaved}
+                  successLabel="Site Saved"
+                >
                   {editingSiteId ? "Update Site" : "Save Site"}
-                </Button>
+                </ManagerActionButton>
                 {editingSiteId && (
-                  <Button variant="secondary" disabled={siteSaving} onClick={resetSiteForm}>
+                  <ManagerActionButton
+                    tone="glass"
+                    disabled={siteSaving}
+                    onClick={resetSiteForm}
+                  >
                     Cancel
-                  </Button>
+                  </ManagerActionButton>
                 )}
               </div>
             </form>
@@ -1144,7 +1183,7 @@ export function ProjectWorkspaceClient({
                   setMilestoneError(null);
                   setMilestoneOpen(true);
                 }}
-                className="shrink-0 text-xs font-semibold text-accent hover:underline disabled:opacity-45 cursor-pointer"
+                className="manager-btn-glass backdrop-blur-[8px] min-h-[34px] shrink-0 rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
               >
                 + Add Milestone
               </button>
@@ -1204,7 +1243,7 @@ export function ProjectWorkspaceClient({
                           <button
                             type="button"
                             onClick={() => openEditMilestoneModal(m)}
-                            className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                            className="manager-btn-tertiary min-h-[32px] px-2 text-xs text-[#0F766E] hover:bg-[#E6F4F2]/80 cursor-pointer"
                           >
                             Edit
                           </button>
@@ -1227,7 +1266,7 @@ export function ProjectWorkspaceClient({
                                 type="button"
                                 onClick={() => void handleRevokeWorker(m.id, w.userId)}
                                 aria-label={`Unassign ${w.fullName}`}
-                                className="text-ink-muted hover:text-danger cursor-pointer"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-[#FEECEB] hover:text-[#B42318] cursor-pointer"
                               >
                                 &times;
                               </button>
@@ -1306,10 +1345,20 @@ export function ProjectWorkspaceClient({
                   { value: "manager", label: "Manager (Full Access)" },
                 ]}
               />
-              <Button type="submit" size="sm" loading={memberSaving} fullWidth>
+              <ManagerActionButton
+                type="submit"
+                tone="navy"
+                size="sm"
+                shimmer
+                fullWidth
+                loading={memberSaving}
+                loadingLabel="Adding..."
+                succeeded={memberAdded}
+                successLabel="Member Added"
+              >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add to Project
-              </Button>
+              </ManagerActionButton>
             </form>
 
             <div className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-canvas/60 p-3 text-xs sm:grid-cols-3">
@@ -1371,7 +1420,7 @@ export function ProjectWorkspaceClient({
                           setRemoveError(null);
                           setRemovingMember(m);
                         }}
-                        className="text-xs font-semibold text-danger hover:underline cursor-pointer"
+                        className="manager-btn-danger-outline min-h-[34px] rounded-lg px-2.5 text-xs cursor-pointer"
                       >
                         Remove
                       </button>
@@ -1573,9 +1622,18 @@ export function ProjectWorkspaceClient({
                   placeholder="Optional (leave blank)"
                   hint="Exact duplicates are always caught; lower numbers require a closer visual match."
                 />
-                <Button type="submit" size="md" loading={policySaving}>
+                <ManagerActionButton
+                  type="submit"
+                  tone="navy"
+                  size="md"
+                  shimmer
+                  loading={policySaving}
+                  loadingLabel="Saving..."
+                  succeeded={photoPolicySaved}
+                  successLabel="Settings Saved"
+                >
                   Save Photo Settings
-                </Button>
+                </ManagerActionButton>
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 <span className="font-medium text-ink-secondary">
@@ -1588,9 +1646,9 @@ export function ProjectWorkspaceClient({
                       key={preset.label}
                       type="button"
                       onClick={() => setPhashThresholdInput(preset.value)}
-                      className={`min-h-[32px] rounded-md border px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                      className={`manager-chip min-h-[32px] rounded-md border px-2.5 py-1 font-semibold cursor-pointer ${
                         active
-                          ? "border-[#102A43] bg-[#102A43] text-white"
+                          ? "border-[#102A43] bg-[#102A43] text-white shadow-xs"
                           : "border-border bg-white text-ink-secondary hover:bg-subtle hover:text-ink"
                       }`}
                     >
@@ -1616,14 +1674,13 @@ export function ProjectWorkspaceClient({
                     Set rainfall thresholds and grace-period rules used when checking weather delays.
                   </p>
                 </div>
-                <Button
-                  type="button"
+                <ManagerActionButton
                   size="sm"
-                  variant="secondary"
+                  tone="glass"
                   onClick={handleApplyApprovedWeatherBaseline}
                 >
                   Use Recommended Defaults
-                </Button>
+                </ManagerActionButton>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1739,13 +1796,12 @@ export function ProjectWorkspaceClient({
                       Optional daily fee settings. Keep late fees off to check weather without applying any charges.
                     </p>
                   </div>
-                  <Button
-                    type="button"
+                  <ManagerActionButton
                     size="sm"
-                    variant={
-                      policy.penalty_enforcement_enabled ? "secondary" : "primary"
-                    }
+                    tone={policy.penalty_enforcement_enabled ? "glass" : "amber"}
+                    shimmer
                     loading={policySaving}
+                    loadingLabel="Updating..."
                     onClick={() => {
                       if (policy.penalty_enforcement_enabled) {
                         void handleTogglePolicyField(
@@ -1760,7 +1816,7 @@ export function ProjectWorkspaceClient({
                     {policy.penalty_enforcement_enabled
                       ? "Turn Off Late Fees"
                       : "Turn On Late Fees"}
-                  </Button>
+                  </ManagerActionButton>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1798,13 +1854,26 @@ export function ProjectWorkspaceClient({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <Link
                   href={`/manager/penalties?projectId=${project.id}`}
-                  className="text-xs font-semibold text-accent hover:underline"
+                  className="-mx-1.5 manager-btn-tertiary min-h-[34px] gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/80"
                 >
-                  Open Delays &amp; Weather &rarr;
+                  <span>Open Delays &amp; Weather</span>
+                  <ArrowRight
+                    className="manager-arrow-right h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
                 </Link>
-                <Button type="submit" size="md" loading={policySaving}>
+                <ManagerActionButton
+                  type="submit"
+                  tone="amber"
+                  shimmer
+                  size="md"
+                  loading={policySaving}
+                  loadingLabel="Saving..."
+                  succeeded={delayPolicySaved}
+                  successLabel="Rules Saved"
+                >
                   Save Delay Rules
-                </Button>
+                </ManagerActionButton>
               </div>
             </form>
           </section>
@@ -1828,8 +1897,8 @@ export function ProjectWorkspaceClient({
         }
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={mSaving}
               onClick={() => {
                 setMilestoneError(null);
@@ -1838,10 +1907,17 @@ export function ProjectWorkspaceClient({
               }}
             >
               Cancel
-            </Button>
-            <Button type="submit" form="create-milestone-form" loading={mSaving}>
+            </ManagerActionButton>
+            <ManagerActionButton
+              type="submit"
+              form="create-milestone-form"
+              tone="amber"
+              shimmer
+              loading={mSaving}
+              loadingLabel="Saving..."
+            >
               {editingMilestoneId ? "Save Changes" : "Save Milestone"}
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >
@@ -1894,8 +1970,8 @@ export function ProjectWorkspaceClient({
         maxWidthClass="max-w-sm"
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={memberSaving}
               onClick={() => {
                 setRemoveError(null);
@@ -1903,14 +1979,15 @@ export function ProjectWorkspaceClient({
               }}
             >
               Cancel
-            </Button>
-            <Button
-              variant="danger"
+            </ManagerActionButton>
+            <ManagerActionButton
+              tone="danger"
               loading={memberSaving}
+              loadingLabel="Removing..."
               onClick={() => void handleRemoveMemberConfirm()}
             >
               Remove Member
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >
@@ -1935,22 +2012,25 @@ export function ProjectWorkspaceClient({
         maxWidthClass="max-w-md"
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={policySaving}
               onClick={() => setConfirmEnforcementOpen(false)}
             >
               Keep Off
-            </Button>
-            <Button
+            </ManagerActionButton>
+            <ManagerActionButton
+              tone="amber"
+              shimmer
               loading={policySaving}
+              loadingLabel="Turning On..."
               onClick={() => {
                 setConfirmEnforcementOpen(false);
                 void handleTogglePolicyField("penalty_enforcement_enabled", true);
               }}
             >
               Turn On Late Fees
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >

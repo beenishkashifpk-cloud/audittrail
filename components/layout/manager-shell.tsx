@@ -9,6 +9,7 @@ import {
   CloudRain,
   FolderKanban,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Settings,
@@ -120,7 +121,7 @@ function ManagerNavItems({
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[42px] items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150",
+                "manager-nav-link flex min-h-[42px] items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm",
                 active
                   ? "manager-nav-active"
                   : "font-medium text-[#D9E2EC] hover:bg-[#1B3A57] hover:text-white"
@@ -155,7 +156,7 @@ function ManagerNavItems({
           <Link
             href="/admin"
             onClick={onNavigate}
-            className="flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-[#F4B740] transition-colors duration-150 hover:bg-[#1B3A57] hover:text-white"
+            className="manager-nav-link flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-[#F4B740] hover:bg-[#1B3A57] hover:text-white"
           >
             <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
             <span>Admin Console</span>
@@ -171,7 +172,7 @@ function ManagerNavItems({
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150",
+                "manager-nav-link flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm",
                 active
                   ? "manager-nav-active"
                   : "font-medium text-[#D9E2EC] hover:bg-[#1B3A57] hover:text-white"
@@ -325,7 +326,7 @@ function ManagerShellFrame({
             type="button"
             onClick={closeMobile}
             aria-label="Close navigation menu"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-[#D9E2EC] transition-colors hover:bg-[#1B3A57] hover:text-white lg:hidden cursor-pointer"
+            className="manager-btn-glass-dark backdrop-blur-[8px] flex h-10 w-10 items-center justify-center rounded-lg text-[#D9E2EC] hover:text-white lg:hidden cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -400,7 +401,7 @@ function ManagerShellFrame({
 
       {/* Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-1.5 border-b border-[#CBD5E1] bg-white px-2.5 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:gap-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-1.5 border-b border-[#CBD5E1]/90 bg-white/92 backdrop-blur-[10px] px-2.5 shadow-[0_1px_3px_rgba(16,42,67,0.05)] sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               ref={menuButtonRef}
@@ -409,7 +410,7 @@ function ManagerShellFrame({
               aria-expanded={mobileOpen}
               aria-controls="manager-mobile-drawer"
               aria-label="Open navigation menu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#102A43] transition-colors hover:bg-[#EDF2F7] lg:hidden cursor-pointer"
+              className="manager-shell-icon-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#102A43] lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -438,17 +439,23 @@ function ManagerShellFrame({
                 onClick={() => setAccountOpen((prev) => !prev)}
                 aria-expanded={accountOpen}
                 aria-label="Account menu"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-0 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#94A3B8] hover:bg-[#EDF2F7] cursor-pointer sm:w-auto sm:justify-start sm:gap-2 sm:px-3"
+                className="manager-btn-glass backdrop-blur-[8px] inline-flex h-10 w-10 items-center justify-center rounded-lg px-0 text-xs font-semibold text-[#102A43] cursor-pointer sm:w-auto sm:justify-start sm:gap-2 sm:px-3"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#102A43] text-[11px] font-bold text-[#F4B740]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#102A43] text-[11px] font-bold text-[#F4B740] shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
                   {initials}
                 </span>
                 <span className="hidden max-w-32 truncate sm:inline">{userName}</span>
-                <ChevronDown className="hidden h-3.5 w-3.5 text-[#486581] sm:block" aria-hidden="true" />
+                <ChevronDown
+                  className={cn(
+                    "hidden h-3.5 w-3.5 text-[#486581] sm:block transition-transform duration-150",
+                    accountOpen && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-[#D9E2EC] bg-white p-3 shadow-[var(--shadow-elevated)]">
+                <div className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-[12px] p-3 shadow-[var(--shadow-elevated)]">
                   <div className="border-b border-[#D9E2EC] pb-2.5">
                     <p className="truncate text-sm font-semibold text-[#102A43]">
                       {userName}
@@ -470,7 +477,7 @@ function ManagerShellFrame({
                       <Link
                         href="/admin"
                         onClick={() => setAccountOpen(false)}
-                        className="flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#FEF6DF]"
+                        className="manager-nav-link flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#102A43] hover:bg-[#FEF6DF]"
                       >
                         <ShieldCheck className="h-4 w-4 text-[#A16207]" aria-hidden="true" />
                         Admin Console
@@ -479,7 +486,7 @@ function ManagerShellFrame({
                     <Link
                       href="/settings"
                       onClick={() => setAccountOpen(false)}
-                      className="flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] transition-colors hover:bg-[#EDF2F7] hover:text-[#102A43]"
+                      className="manager-nav-link flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] hover:bg-[#EDF2F7] hover:text-[#102A43]"
                     >
                       <Settings className="h-4 w-4" aria-hidden="true" />
                       Profile &amp; Settings
@@ -488,9 +495,13 @@ function ManagerShellFrame({
                       type="button"
                       disabled={signingOut}
                       onClick={() => void handleSignOut()}
-                      className="flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] transition-colors hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
+                      className="manager-nav-link flex min-h-[38px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
                     >
-                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      {signingOut ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <LogOut className="h-4 w-4" aria-hidden="true" />
+                      )}
                       {signingOut ? "Signing out..." : "Sign Out"}
                     </button>
                   </div>

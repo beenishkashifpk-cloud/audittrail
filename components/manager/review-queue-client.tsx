@@ -17,7 +17,6 @@ import {
 import { ManagerShell } from "@/components/layout";
 import {
   Alert,
-  Button,
   CardSkeleton,
   DuplicateStatusPill,
   EmptyState,
@@ -26,6 +25,11 @@ import {
   SubmissionReviewStatusPill,
   SystemVerificationPill,
 } from "@/components/ui";
+import {
+  ManagerActionButton,
+  ManagerSlidingTabs,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 import { formatHumanDistanceAway } from "@/lib/domain/display-text";
 import { formatWorkerLocationLabel } from "@/lib/domain/worker-labels";
 import type { ManagerReviewQueuePayload } from "@/lib/domain/reviews";
@@ -81,6 +85,8 @@ export function ReviewQueueClient({
 
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const { succeeded: queueRefreshed, markSuccess: markQueueRefreshed } =
+    useTransientSuccess(1800);
   const [showMoreFilters, setShowMoreFilters] = React.useState<boolean>(
     Boolean(initialVerificationFilter && initialVerificationFilter !== "all")
   );
@@ -153,6 +159,7 @@ export function ReviewQueueClient({
           return;
         }
         setQueue(json.data as ManagerReviewQueuePayload);
+        markQueueRefreshed();
       } catch {
         setError(
           "Connection lost while loading submissions. Check your internet and try again."
@@ -161,7 +168,7 @@ export function ReviewQueueClient({
         setLoading(false);
       }
     },
-    [projectId, siteId, milestoneId]
+    [projectId, siteId, milestoneId, markQueueRefreshed]
   );
 
   function handleProjectChange(nextProjectId: string) {
@@ -267,17 +274,20 @@ export function ReviewQueueClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={queue.counts.pendingReview}
       headerAction={
-        <Button
+        <ManagerActionButton
           size="sm"
-          variant="secondary"
+          tone="glass"
           aria-label="Refresh"
           loading={loading}
+          loadingLabel="Refreshing..."
+          succeeded={queueRefreshed}
+          successLabel="Updated"
           onClick={() => void refreshFromServer()}
           className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3"
         >
           <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Refresh</span>
-        </Button>
+        </ManagerActionButton>
       }
     >
       <div className="flex flex-col gap-6">
@@ -389,75 +399,43 @@ export function ReviewQueueClient({
         {/* Status Quick-Tabs + Filters */}
         <section className="manager-section-panel space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div
-              role="tablist"
-              aria-label="Filter by review status"
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              {(
-                [
-                  {
-                    value: "pending_review",
-                    label: "Waiting for approval",
-                    count: queue.counts.pendingReview,
-                  },
-                  { value: "all", label: "All", count: queue.counts.total },
-                  {
-                    value: "approved",
-                    label: "Approved",
-                    count: queue.counts.approved,
-                  },
-                  {
-                    value: "rejected",
-                    label: "Needs retake",
-                    count: queue.counts.rejected,
-                  },
-                  {
-                    value: "superseded",
-                    label: "Older photo",
-                    count: queue.counts.superseded,
-                  },
-                ] as const
-              ).map((tab) => {
-                const active = reviewStatus === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setReviewStatus(tab.value);
-                      syncUrlParams({ status: tab.value });
-                    }}
-                    className={cn(
-                      "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
-                      active
-                        ? "bg-[#102A43] text-white"
-                        : "bg-[#F5F7FA] text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
-                    )}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={cn(
-                        "telemetry rounded-full px-1.5 py-0.5 text-xs",
-                        active
-                          ? "bg-[#F4B740] text-[#102A43]"
-                          : "bg-white text-ink-muted"
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <ManagerSlidingTabs
+              ariaLabel="Filter by review status"
+              value={reviewStatus}
+              onChange={(next) => {
+                setReviewStatus(next);
+                syncUrlParams({ status: next });
+              }}
+              options={[
+                {
+                  value: "pending_review",
+                  label: "Waiting for approval",
+                  count: queue.counts.pendingReview,
+                },
+                { value: "all", label: "All", count: queue.counts.total },
+                {
+                  value: "approved",
+                  label: "Approved",
+                  count: queue.counts.approved,
+                },
+                {
+                  value: "rejected",
+                  label: "Needs retake",
+                  count: queue.counts.rejected,
+                },
+                {
+                  value: "superseded",
+                  label: "Older photo",
+                  count: queue.counts.superseded,
+                },
+              ]}
+            />
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearAllFilters}
-                className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                className="manager-btn-tertiary min-h-[34px] px-2.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 cursor-pointer"
               >
                 Clear filters
               </button>
@@ -548,7 +526,7 @@ export function ReviewQueueClient({
                   type="button"
                   aria-expanded={showMoreFilters || advancedFilterCount > 0}
                   onClick={() => setShowMoreFilters((prev) => !prev)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#334E68] transition-colors hover:bg-[#F1F5F9] hover:text-[#102A43] cursor-pointer"
+                  className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#102A43] cursor-pointer"
                 >
                   <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
@@ -566,7 +544,7 @@ export function ReviewQueueClient({
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="inline-flex min-h-[38px] items-center rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 cursor-pointer"
+                    className="manager-btn-tertiary min-h-[38px] px-2.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70 cursor-pointer"
                   >
                     Clear filters
                   </button>
@@ -636,13 +614,15 @@ export function ReviewQueueClient({
           <Alert tone="danger" title="Couldn't refresh submissions">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>{error}</span>
-              <Button
+              <ManagerActionButton
                 size="sm"
-                variant="secondary"
+                tone="glass"
+                loading={loading}
+                loadingLabel="Retrying..."
                 onClick={() => void refreshFromServer()}
               >
                 Try Again
-              </Button>
+              </ManagerActionButton>
             </div>
           </Alert>
         )}
@@ -672,14 +652,18 @@ export function ReviewQueueClient({
               queue.items.length === 0 ? (
                 <Link
                   href="/manager/projects"
-                  className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                  className="manager-btn-navy manager-btn-shimmer inline-flex min-h-[40px] items-center justify-center rounded-lg px-4 py-2 text-xs font-semibold"
                 >
                   Open Projects &amp; Sites
                 </Link>
               ) : (
-                <Button size="sm" variant="secondary" onClick={clearAllFilters}>
+                <ManagerActionButton
+                  size="sm"
+                  tone="glass"
+                  onClick={clearAllFilters}
+                >
                   Show All Submissions
-                </Button>
+                </ManagerActionButton>
               )
             }
           />
@@ -796,10 +780,10 @@ export function ReviewQueueClient({
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
                             className={cn(
-                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold",
                               item.reviewStatus === "pending_review"
-                                ? "manager-btn-amber"
-                                : "border border-[#CBD5E1] bg-white text-[#102A43] hover:bg-[#F1F5F9]"
+                                ? "manager-btn-amber manager-btn-shimmer"
+                                : "manager-btn-glass backdrop-blur-[8px] text-[#102A43]"
                             )}
                           >
                             <span>
@@ -807,7 +791,10 @@ export function ReviewQueueClient({
                                 ? "Review"
                                 : "View"}
                             </span>
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            <ArrowRight
+                              className="manager-arrow-right h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
                           </Link>
                         </td>
                       </tr>
@@ -870,8 +857,8 @@ export function ReviewQueueClient({
                         className={cn(
                           "inline-flex min-h-[38px] items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold",
                           item.reviewStatus === "pending_review"
-                            ? "manager-btn-amber"
-                            : "manager-btn-navy"
+                            ? "manager-btn-amber manager-btn-shimmer"
+                            : "manager-btn-navy manager-btn-shimmer"
                         )}
                       >
                         <span>
@@ -879,7 +866,10 @@ export function ReviewQueueClient({
                             ? "Review Submission"
                             : "View Details"}
                         </span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowRight
+                          className="manager-arrow-right h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </article>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Expand,
@@ -21,9 +22,12 @@ import {
 import { ManagerShell } from "@/components/layout";
 import { AiEvidencePanel } from "@/components/manager/ai-evidence-panel";
 import {
+  ManagerActionButton,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
+import {
   Alert,
   Badge,
-  Button,
   DuplicateStatusPill,
   LocalDateTime,
   LocationStatusPill,
@@ -79,6 +83,8 @@ export function EvidenceInspectorClient({
   const [imageBroken, setImageBroken] = React.useState(false);
   const [refreshingDetail, setRefreshingDetail] = React.useState(false);
   const [zoomOpen, setZoomOpen] = React.useState(false);
+  const { succeeded: detailRefreshed, markSuccess: markDetailRefreshed } =
+    useTransientSuccess(1800);
 
   // Decision workflow state
   const [managerNote, setManagerNote] = React.useState("");
@@ -137,6 +143,7 @@ export function EvidenceInspectorClient({
       }
       setDetail(json.data as ManagerSubmissionDetail);
       setImageBroken(false);
+      markDetailRefreshed();
     } catch {
       setFeedback({
         tone: "danger",
@@ -146,7 +153,7 @@ export function EvidenceInspectorClient({
     } finally {
       setRefreshingDetail(false);
     }
-  }, [detail.submissionId]);
+  }, [detail.submissionId, markDetailRefreshed]);
 
   function openRejectDialog() {
     setRejectModalReason((prev) =>
@@ -297,9 +304,12 @@ export function EvidenceInspectorClient({
       headerAction={
         <Link
           href="/manager/reviews"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-ink transition-colors hover:bg-subtle"
+          className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#102A43]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowLeft
+            className="manager-arrow-left h-3.5 w-3.5"
+            aria-hidden="true"
+          />
           <span className="hidden sm:inline">Review Queue</span>
         </Link>
       }
@@ -340,27 +350,26 @@ export function EvidenceInspectorClient({
               <>
                 <div className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
+                  <ManagerActionButton
                     size="sm"
-                    variant="danger"
+                    tone="danger-outline"
                     disabled={submitting}
                     onClick={openRejectDialog}
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
                     Ask for retake
-                  </Button>
-                  <Button
-                    type="button"
+                  </ManagerActionButton>
+                  <ManagerActionButton
                     size="sm"
-                    variant="primary"
+                    tone="teal"
+                    shimmer
+                    magnetic
                     disabled={submitting}
                     onClick={() => setApproveModalOpen(true)}
-                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     Approve
-                  </Button>
+                  </ManagerActionButton>
                 </div>
               </>
             )}
@@ -386,7 +395,7 @@ export function EvidenceInspectorClient({
                       type="button"
                       onClick={() => setZoomOpen(true)}
                       aria-label="Open full-size photo"
-                      className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-navy/85 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-navy cursor-pointer"
+                      className="manager-btn-glass-dark backdrop-blur-[8px] absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     >
                       <Expand className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>View Full Size</span>
@@ -406,15 +415,18 @@ export function EvidenceInspectorClient({
                           "Photos are stored privately for security. Click below to load a fresh viewing link."}
                       </p>
                     </div>
-                    <Button
+                    <ManagerActionButton
                       size="sm"
-                      variant="secondary"
+                      tone="glass"
                       loading={refreshingDetail}
+                      loadingLabel="Refreshing..."
+                      succeeded={detailRefreshed}
+                      successLabel="Refreshed"
                       onClick={() => void refreshSubmissionDetail()}
                     >
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                       Refresh Photo
-                    </Button>
+                    </ManagerActionButton>
                   </div>
                 )}
               </div>
@@ -437,7 +449,7 @@ export function EvidenceInspectorClient({
                     type="button"
                     disabled={refreshingDetail}
                     onClick={() => void refreshSubmissionDetail()}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline cursor-pointer disabled:opacity-50"
+                    className="manager-btn-tertiary min-h-[30px] gap-1 px-2 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/80 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw
                       className={cn(
@@ -474,10 +486,10 @@ export function EvidenceInspectorClient({
                           key={att.submissionId}
                           href={`/manager/reviews/${att.submissionId}`}
                           className={cn(
-                            "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
+                            "manager-chip inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold",
                             current
-                              ? "border-accent bg-[var(--status-info-bg)] text-accent"
-                              : "border-slate-200 bg-canvas text-ink-secondary hover:border-slate-300 hover:text-ink"
+                              ? "border-[#102A43] bg-[#EBF3FA] text-[#102A43] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-[#102A43]/15"
+                              : "border-slate-200 bg-canvas text-ink-secondary hover:border-slate-300 hover:bg-white hover:text-ink"
                           )}
                         >
                           <span className="telemetry">
@@ -560,9 +572,13 @@ export function EvidenceInspectorClient({
                       {detail.integrity.matchedEvidence.matchedSubmissionId && (
                         <Link
                           href={`/manager/reviews/${detail.integrity.matchedEvidence.matchedSubmissionId}`}
-                          className="inline-block pt-1 font-semibold text-accent hover:underline"
+                          className="-mx-1.5 manager-btn-tertiary mt-1 min-h-[32px] gap-1 px-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/70"
                         >
-                          Open Matched Submission &rarr;
+                          <span>Open Matched Submission</span>
+                          <ArrowRight
+                            className="manager-arrow-right h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                         </Link>
                       )}
                     </div>
@@ -825,14 +841,15 @@ export function EvidenceInspectorClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>{feedback.message}</span>
                   {feedback.showReload && (
-                    <Button
+                    <ManagerActionButton
                       size="sm"
-                      variant="secondary"
+                      tone="glass"
                       loading={refreshingDetail}
+                      loadingLabel="Refreshing..."
                       onClick={() => void refreshSubmissionDetail()}
                     >
                       Refresh Status
-                    </Button>
+                    </ManagerActionButton>
                   )}
                 </div>
               </Alert>
@@ -898,7 +915,7 @@ export function EvidenceInspectorClient({
                               return `${clean} ${reason} — please retake.`;
                             })
                           }
-                          className="min-h-[32px] rounded-full border border-[#D9E2EC] bg-canvas px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-[#102A43] hover:bg-subtle cursor-pointer"
+                          className="manager-chip min-h-[34px] rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1 text-xs font-semibold text-[#102A43] hover:border-[#102A43] hover:bg-white cursor-pointer"
                         >
                           + {reason}
                         </button>
@@ -917,25 +934,24 @@ export function EvidenceInspectorClient({
                 />
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
-                  <Button
-                    type="button"
-                    variant="danger"
+                  <ManagerActionButton
+                    tone="danger"
                     disabled={submitting}
                     onClick={openRejectDialog}
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
                     Ask for retake
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
+                  </ManagerActionButton>
+                  <ManagerActionButton
+                    tone="teal"
+                    shimmer
+                    magnetic
                     disabled={submitting}
                     onClick={() => setApproveModalOpen(true)}
-                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                     Approve
-                  </Button>
+                  </ManagerActionButton>
                 </div>
               </>
             )}
@@ -1033,20 +1049,22 @@ export function EvidenceInspectorClient({
         description={`${detail.milestone.title} · #${detail.shortCode}`}
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={submitting}
               onClick={() => setApproveModalOpen(false)}
             >
               Cancel
-            </Button>
-            <Button
-              variant="primary"
+            </ManagerActionButton>
+            <ManagerActionButton
+              tone="teal"
+              shimmer
               loading={submitting}
+              loadingLabel="Approving..."
               onClick={() => void submitDecision("approved", managerNote)}
             >
               Approve Photo
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >
@@ -1151,22 +1169,23 @@ export function EvidenceInspectorClient({
         description={`${detail.milestone.title} · ${detail.worker.fullName}`}
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={submitting}
               onClick={() => setRejectModalOpen(false)}
             >
               Cancel
-            </Button>
-            <Button
-              variant="danger"
+            </ManagerActionButton>
+            <ManagerActionButton
+              tone="danger"
               loading={submitting}
+              loadingLabel="Submitting..."
               onClick={() =>
                 void submitDecision("rejected", rejectModalReason)
               }
             >
               Reject &amp; Request Retake
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >

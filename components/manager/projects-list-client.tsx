@@ -4,12 +4,18 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, FolderKanban, Plus, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  FolderKanban,
+  Plus,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
   Alert,
   Badge,
-  Button,
   EmptyState,
   Input,
   LocalDateTime,
@@ -17,6 +23,10 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import {
+  ManagerActionButton,
+  ManagerSlidingTabs,
+} from "@/components/manager/manager-interactive";
 import {
   formatProjectStatusLabel,
   pluralize,
@@ -181,15 +191,19 @@ export function ProjectsListClient({
       authorizedRoles={authorizedRoles}
       pendingReviewCount={pendingReviewCount}
       headerAction={
-        <Button
+        <ManagerActionButton
           size="sm"
+          tone="amber"
+          beam
+          shimmer
+          magnetic
           onClick={() => setCreateOpen(true)}
           aria-label="New Project"
-          className="manager-btn-amber min-h-[38px] min-w-[38px] border-0 px-2.5 text-[#102A43] sm:min-h-[40px] sm:px-3.5"
+          className="min-h-[38px] min-w-[38px] px-2.5 sm:min-h-[40px] sm:px-3.5"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">New Project</span>
-        </Button>
+        </ManagerActionButton>
       }
     >
       <div className="flex flex-col gap-6">
@@ -200,15 +214,14 @@ export function ProjectsListClient({
                 Your project list may be incomplete right now. Try refreshing in
                 a moment.
               </span>
-              <Button
-                type="button"
-                variant="secondary"
+              <ManagerActionButton
+                tone="glass"
                 size="sm"
                 onClick={() => router.refresh()}
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Refresh
-              </Button>
+              </ManagerActionButton>
             </div>
           </Alert>
         )}
@@ -243,30 +256,19 @@ export function ProjectsListClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {(["all", "active", "completed", "archived"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    aria-pressed={statusFilter === tab}
-                    onClick={() => setStatusFilter(tab)}
-                    className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                      statusFilter === tab
-                        ? "bg-[#102A43] text-white shadow-xs"
-                        : "border border-[#CBD5E1] bg-white text-[#334E68] hover:bg-[#F1F5F9] hover:text-[#102A43]"
-                    }`}
-                  >
-                    <span>{tab === "all" ? "All" : formatProjectStatusLabel(tab)}</span>
-                    <span
-                      className={`telemetry rounded-full px-1.5 py-0.5 text-xs ${
-                        statusFilter === tab
-                          ? "bg-[#F4B740] text-[#102A43]"
-                          : "bg-[#F1F5F9] text-[#486581]"
-                      }`}
-                    >
-                      {counts[tab]}
-                    </span>
-                  </button>
-                ))}
+                <ManagerSlidingTabs
+                  ariaLabel="Filter projects by status"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={(
+                    ["all", "active", "completed", "archived"] as const
+                  ).map((tab) => ({
+                    value: tab,
+                    label:
+                      tab === "all" ? "All" : formatProjectStatusLabel(tab),
+                    count: counts[tab],
+                  }))}
+                />
                 {(statusFilter !== "all" || search.trim() !== "") && (
                   <button
                     type="button"
@@ -274,7 +276,7 @@ export function ProjectsListClient({
                       setStatusFilter("all");
                       setSearch("");
                     }}
-                    className="inline-flex h-10 items-center rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 cursor-pointer"
+                    className="manager-btn-tertiary h-10 px-2.5 text-xs text-[#0F766E] hover:bg-[#E6F4F2]/70 cursor-pointer"
                   >
                     Reset filters
                   </button>
@@ -305,13 +307,19 @@ export function ProjectsListClient({
             }
             action={
               projects.length === 0 ? (
-                <Button onClick={() => setCreateOpen(true)}>
+                <ManagerActionButton
+                  tone="amber"
+                  beam
+                  shimmer
+                  magnetic
+                  onClick={() => setCreateOpen(true)}
+                >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Create Your First Project
-                </Button>
+                </ManagerActionButton>
               ) : hasFilters ? (
-                <Button
-                  variant="secondary"
+                <ManagerActionButton
+                  tone="glass"
                   size="sm"
                   onClick={() => {
                     setSearch("");
@@ -319,7 +327,7 @@ export function ProjectsListClient({
                   }}
                 >
                   Clear filters
-                </Button>
+                </ManagerActionButton>
               ) : undefined
             }
           />
@@ -445,7 +453,7 @@ export function ProjectsListClient({
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 font-semibold text-[#334E68] transition-colors hover:bg-[#F1F5F9] hover:text-[#102A43] cursor-pointer"
+                        className="manager-btn-tertiary min-h-[36px] px-2.5 text-[#334E68] hover:bg-[#F1F5F9] hover:text-[#102A43] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -456,7 +464,7 @@ export function ProjectsListClient({
                             setModalError(null);
                             setArchiving(p);
                           }}
-                          className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 font-semibold text-[#B42318] transition-colors hover:bg-[#FEF2F2] cursor-pointer"
+                          className="manager-btn-danger-outline min-h-[36px] rounded-lg px-2.5 text-xs cursor-pointer"
                         >
                           Archive
                         </button>
@@ -464,9 +472,13 @@ export function ProjectsListClient({
                     </div>
                     <Link
                       href={`/manager/projects/${p.id}`}
-                      className="manager-btn-navy inline-flex min-h-[38px] items-center rounded-lg px-3.5 py-2"
+                      className="manager-btn-navy manager-btn-shimmer inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs"
                     >
-                      Manage Project &rarr;
+                      <span>Manage Project</span>
+                      <ArrowRight
+                        className="manager-arrow-right h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </div>
                 </article>
@@ -490,8 +502,8 @@ export function ProjectsListClient({
         title="Edit Project"
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={saving}
               onClick={() => {
                 setEditing(null);
@@ -500,10 +512,17 @@ export function ProjectsListClient({
               }}
             >
               Cancel
-            </Button>
-            <Button type="submit" form="edit-project-form" loading={saving}>
+            </ManagerActionButton>
+            <ManagerActionButton
+              type="submit"
+              form="edit-project-form"
+              tone="amber"
+              shimmer
+              loading={saving}
+              loadingLabel="Saving..."
+            >
               Save Changes
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >
@@ -561,8 +580,8 @@ export function ProjectsListClient({
         maxWidthClass="max-w-sm"
         footer={
           <>
-            <Button
-              variant="secondary"
+            <ManagerActionButton
+              tone="glass"
               disabled={saving}
               onClick={() => {
                 setArchiving(null);
@@ -570,10 +589,15 @@ export function ProjectsListClient({
               }}
             >
               Cancel
-            </Button>
-            <Button variant="danger" loading={saving} onClick={handleArchiveConfirm}>
+            </ManagerActionButton>
+            <ManagerActionButton
+              tone="danger"
+              loading={saving}
+              loadingLabel="Archiving..."
+              onClick={handleArchiveConfirm}
+            >
               Archive Project
-            </Button>
+            </ManagerActionButton>
           </>
         }
       >

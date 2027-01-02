@@ -13,7 +13,11 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { Alert, Badge, Button, LocalDateTime, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, LocalDateTime, type BadgeTone } from "@/components/ui";
+import {
+  ManagerActionButton,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 import {
   formatAiErrorMessage,
   formatAiIssueLabel,
@@ -97,6 +101,8 @@ export function AiEvidencePanel({
   const [running, setRunning] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = React.useState<string | null>(null);
+  const { succeeded: checkSucceeded, markSuccess: markCheckSucceeded } =
+    useTransientSuccess();
 
   const summary =
     localState && localState.submissionId === submissionId
@@ -147,6 +153,7 @@ export function AiEvidencePanel({
         return;
       }
 
+      markCheckSucceeded();
       setNoticeMsg(
         json.replayed
           ? "Loaded the saved observation for this submitted photo."
@@ -353,11 +360,16 @@ export function AiEvidencePanel({
 
       {/* Action Button (NEVER approves or rejects!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <Button
-          type="button"
+        <ManagerActionButton
           size="sm"
-          variant={completedResult ? "secondary" : "primary"}
+          tone={completedResult ? "glass" : "amber"}
+          beam={!completedResult}
+          shimmer
+          magnetic={!completedResult}
           loading={isProcessing}
+          loadingLabel="Reviewing the submitted photo..."
+          succeeded={checkSucceeded}
+          successLabel="Check Complete"
           disabled={!canTrigger}
           onClick={() => void runInspection(Boolean(completedResult))}
         >
@@ -366,12 +378,8 @@ export function AiEvidencePanel({
           ) : (
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           )}
-          {isProcessing
-            ? "Reviewing the submitted photo..."
-            : completedResult
-            ? "Check again"
-            : "Check photo"}
-        </Button>
+          <span>{completedResult ? "Check again" : "Check photo"}</span>
+        </ManagerActionButton>
 
         {summary && summary.dailyRemaining === 0 && summary.enabled && (
           <span className="text-xs font-medium text-[var(--status-warning-ink)]">

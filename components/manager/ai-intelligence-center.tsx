@@ -16,7 +16,12 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import { Alert, Badge, Button, LocalDateTime, type BadgeTone } from "@/components/ui";
+import { Alert, Badge, LocalDateTime, type BadgeTone } from "@/components/ui";
+import {
+  ManagerActionButton,
+  ManagerSlidingTabs,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 import {
   SUGGESTED_ASSISTANT_QUESTIONS,
   buildDeterministicBriefText,
@@ -91,6 +96,12 @@ export function AiIntelligenceCenter({
   const [briefLoading, setBriefLoading] = React.useState(false);
   const [briefSwitching, setBriefSwitching] = React.useState(false);
   const [briefError, setBriefError] = React.useState<string | null>(null);
+  const { succeeded: briefSuccess, markSuccess: markBriefSuccess } =
+    useTransientSuccess();
+  const { succeeded: weeklySuccess, markSuccess: markWeeklySuccess } =
+    useTransientSuccess();
+  const { succeeded: assistantSuccess, markSuccess: markAssistantSuccess } =
+    useTransientSuccess();
 
   // Weekly report state (Feature D)
   const [weeklyData, setWeeklyData] =
@@ -194,6 +205,7 @@ export function AiIntelligenceCenter({
         return;
       }
       setBriefData(json.data as ProjectBriefResponsePayload);
+      markBriefSuccess();
     } catch {
       setBriefError("Something went wrong. Please try again.");
     } finally {
@@ -224,6 +236,7 @@ export function AiIntelligenceCenter({
         return;
       }
       setWeeklyData(json.data as WeeklyReportResponsePayload);
+      markWeeklySuccess();
     } catch {
       setWeeklyError("Something went wrong. Please try again.");
     } finally {
@@ -284,6 +297,7 @@ export function AiIntelligenceCenter({
           payload,
         },
       ]);
+      markAssistantSuccess();
     } catch {
       setAssistantError("Something went wrong. Please try again.");
       setLastFailedQuestion(cleanQuestion);
@@ -336,48 +350,35 @@ export function AiIntelligenceCenter({
 
       {/* Controls Subbar: Project Selector + Clean Tablist */}
       <div className="manager-no-print flex flex-col gap-3 border-b border-[#CBD5E1] bg-white px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-        <div
-          role="tablist"
-          aria-label="Project intelligence views"
-          className="flex flex-wrap gap-2"
-        >
-          {(
-            [
-              { id: "brief", label: "Progress Brief", icon: Sparkles },
-              { id: "assistant", label: "Manager Assistant", icon: MessageSquare },
-              { id: "weekly", label: "Weekly Report", icon: CalendarRange },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`tab-intel-${tab.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`panel-intel-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-semibold transition-colors",
-                  active
-                    ? "border-[#102A43] bg-[#102A43] text-white"
-                    : "border-[#CBD5E1] bg-[#F8FAFC] text-[#102A43] hover:bg-[#EDF2F7]"
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    active ? "text-[#F4B740]" : "text-[#486581]"
-                  )}
-                  aria-hidden="true"
-                />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <ManagerSlidingTabs
+          ariaLabel="Project intelligence views"
+          variant="panel"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            {
+              value: "brief",
+              label: "Progress Brief",
+              icon: Sparkles,
+              id: "tab-intel-brief",
+              controlsId: "panel-intel-brief",
+            },
+            {
+              value: "assistant",
+              label: "Manager Assistant",
+              icon: MessageSquare,
+              id: "tab-intel-assistant",
+              controlsId: "panel-intel-assistant",
+            },
+            {
+              value: "weekly",
+              label: "Weekly Report",
+              icon: CalendarRange,
+              id: "tab-intel-weekly",
+              controlsId: "panel-intel-weekly",
+            },
+          ]}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <label
@@ -489,14 +490,15 @@ export function AiIntelligenceCenter({
             <Alert tone="warning" title="We couldn't generate the summary">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{briefError}</span>
-                <Button
-                  type="button"
+                <ManagerActionButton
                   size="sm"
-                  variant="secondary"
+                  tone="glass"
+                  loading={briefLoading}
+                  loadingLabel="Retrying..."
                   onClick={() => void handleGenerateBrief(false)}
                 >
                   Try again
-                </Button>
+                </ManagerActionButton>
               </div>
             </Alert>
           )}
@@ -534,16 +536,23 @@ export function AiIntelligenceCenter({
                     ? "Add milestones to get a full progress and delay summary."
                     : "Create an easy-to-read brief explaining progress, delays, weather notes, and what to check next."}
                 </p>
-                <Button
-                  type="button"
+                <ManagerActionButton
                   size="sm"
+                  tone="amber"
+                  beam
+                  shimmer
+                  magnetic
+                  loading={briefLoading}
+                  loadingLabel="Creating Brief..."
+                  succeeded={briefSuccess}
+                  successLabel="Brief Ready"
                   onClick={() => void handleGenerateBrief(false)}
                   disabled={briefData.dailyRemaining === 0 && projects.length > 0 && briefSnapshot.totalMilestones > 0}
-                  className="manager-btn-amber min-h-[40px] px-4 text-sm text-[#102A43]"
+                  className="min-h-[40px] px-4 text-sm"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   Create Progress Brief
-                </Button>
+                </ManagerActionButton>
               </div>
             </div>
           ) : (
@@ -579,17 +588,21 @@ export function AiIntelligenceCenter({
                     </h3>
                   </div>
 
-                  <Button
-                    type="button"
+                  <ManagerActionButton
                     size="sm"
-                    variant="secondary"
+                    tone="glass"
+                    shimmer
+                    loading={briefLoading}
+                    loadingLabel="Refreshing..."
+                    succeeded={briefSuccess}
+                    successLabel="Brief Updated"
                     onClick={() => void handleGenerateBrief(true)}
                     disabled={briefLoading}
                     className="min-h-[38px]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Refresh Brief
-                  </Button>
+                  </ManagerActionButton>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -687,10 +700,9 @@ export function AiIntelligenceCenter({
               <strong className="text-[#102A43]">{selectedProjectLabel}</strong>
             </p>
             {turns.length > 0 && (
-              <Button
-                type="button"
+              <ManagerActionButton
                 size="sm"
-                variant="secondary"
+                tone="glass"
                 onClick={() => {
                   setTurns([]);
                   setAssistantError(null);
@@ -699,7 +711,7 @@ export function AiIntelligenceCenter({
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear conversation
-              </Button>
+              </ManagerActionButton>
             )}
           </div>
 
@@ -715,7 +727,7 @@ export function AiIntelligenceCenter({
                   type="button"
                   disabled={assistantLoading}
                   onClick={() => void submitAssistantQuestion(q)}
-                  className="inline-flex min-h-[38px] items-center rounded-full border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-left text-sm font-medium text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/60 disabled:opacity-50"
+                  className="manager-chip inline-flex min-h-[38px] items-center rounded-full border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-left text-sm font-medium text-[#102A43] hover:border-[#0F766E] hover:bg-[#E6F4F2]/60 disabled:opacity-50 cursor-pointer"
                 >
                   {q}
                 </button>
@@ -765,7 +777,7 @@ export function AiIntelligenceCenter({
                             <Link
                               key={ref.projectId}
                               href={ref.href}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#102A43] hover:bg-[#EDF2F7]"
+                              className="manager-chip inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#102A43] hover:bg-[#EDF2F7]"
                             >
                               {ref.projectName}
                             </Link>
@@ -774,10 +786,13 @@ export function AiIntelligenceCenter({
                             <Link
                               key={act.href}
                               href={act.href}
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#99DFD7] bg-[#E6F4F2] px-2.5 py-1 text-xs font-semibold text-[#0B5F59] hover:bg-[#D5EEE9]"
+                              className="manager-btn-glass backdrop-blur-[8px] inline-flex min-h-[34px] items-center gap-1 rounded-md border-[#99DFD7] bg-[#E6F4F2]/90 px-2.5 py-1 text-xs font-semibold text-[#0B5F59] hover:border-[#0F766E] hover:bg-[#D5EEE9]"
                             >
                               <span>{act.label}</span>
-                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                              <ArrowRight
+                                className="manager-arrow-right h-3 w-3"
+                                aria-hidden="true"
+                              />
                             </Link>
                           ))}
                         </div>
@@ -791,7 +806,7 @@ export function AiIntelligenceCenter({
                             type="button"
                             disabled={assistantLoading}
                             onClick={() => void submitAssistantQuestion(fq)}
-                            className="inline-flex min-h-[32px] items-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#334E68] hover:border-[#102A43] hover:text-[#102A43]"
+                            className="manager-chip inline-flex min-h-[32px] items-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-[#334E68] hover:border-[#102A43] hover:text-[#102A43] cursor-pointer"
                           >
                             {fq}
                           </button>
@@ -814,14 +829,13 @@ export function AiIntelligenceCenter({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>{assistantError}</span>
                   {lastFailedQuestion && (
-                    <Button
-                      type="button"
+                    <ManagerActionButton
                       size="sm"
-                      variant="secondary"
+                      tone="glass"
                       onClick={() => void submitAssistantQuestion(lastFailedQuestion)}
                     >
                       Try again
-                    </Button>
+                    </ManagerActionButton>
                   )}
                 </div>
               </Alert>
@@ -849,15 +863,21 @@ export function AiIntelligenceCenter({
               disabled={assistantLoading}
               className="min-h-[44px] flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#102A43] placeholder:text-[#64748B] focus:border-[#102A43]"
             />
-            <Button
+            <ManagerActionButton
               type="submit"
+              tone="navy"
+              shimmer
+              magnetic
               disabled={assistantLoading || questionInput.trim().length < 3}
               loading={assistantLoading}
-              className="manager-btn-navy min-h-[44px] px-4 text-sm"
+              loadingLabel="Checking..."
+              succeeded={assistantSuccess}
+              successLabel="Answered"
+              className="min-h-[44px] px-4 text-sm"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               Ask Assistant
-            </Button>
+            </ManagerActionButton>
           </form>
 
           <p className="text-xs leading-relaxed text-[#486581]">
@@ -886,14 +906,21 @@ export function AiIntelligenceCenter({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
+              <ManagerActionButton
                 size="sm"
+                tone="amber"
+                beam={!weeklyData.aiReport}
+                shimmer
+                magnetic
+                loading={weeklyLoading}
+                loadingLabel={weeklyData.aiReport ? "Refreshing..." : "Creating Report..."}
+                succeeded={weeklySuccess}
+                successLabel="Report Ready"
                 onClick={() =>
                   void handleGenerateWeeklyReport(Boolean(weeklyData.aiReport))
                 }
                 disabled={weeklyLoading || weeklySwitching}
-                className="manager-btn-amber min-h-[40px] px-4 text-sm text-[#102A43]"
+                className="min-h-[40px] px-4 text-sm"
               >
                 {weeklyData.aiReport ? (
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -903,18 +930,17 @@ export function AiIntelligenceCenter({
                 {weeklyData.aiReport
                   ? "Refresh Weekly Report"
                   : "Create Weekly Report"}
-              </Button>
+              </ManagerActionButton>
 
-              <Button
-                type="button"
+              <ManagerActionButton
                 size="sm"
-                variant="secondary"
+                tone="glass"
                 onClick={handleDownloadWeeklyPdf}
                 className="min-h-[40px] px-3.5 text-sm"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Download PDF Report
-              </Button>
+              </ManagerActionButton>
             </div>
           </div>
 
@@ -922,14 +948,15 @@ export function AiIntelligenceCenter({
             <Alert tone="warning" title="We couldn't generate the summary">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{weeklyError}</span>
-                <Button
-                  type="button"
+                <ManagerActionButton
                   size="sm"
-                  variant="secondary"
+                  tone="glass"
+                  loading={weeklyLoading}
+                  loadingLabel="Retrying..."
                   onClick={() => void handleGenerateWeeklyReport(false)}
                 >
                   Try again
-                </Button>
+                </ManagerActionButton>
               </div>
             </Alert>
           )}

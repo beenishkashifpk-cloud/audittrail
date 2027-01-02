@@ -17,6 +17,10 @@ import {
   Input,
 } from "@/components/ui";
 import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
+import {
+  ManagerActionButton,
+  useTransientSuccess,
+} from "@/components/manager/manager-interactive";
 import type { ProjectRole } from "@/lib/domain/types";
 
 const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
@@ -118,6 +122,11 @@ export function SettingsClient({
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
   const [saving, setSaving] = React.useState(false);
+  const {
+    succeeded: profileSaved,
+    markSuccess: markProfileSaved,
+    resetSuccess: resetProfileSaved,
+  } = useTransientSuccess();
   const [signingOut, setSigningOut] = React.useState(false);
   const [status, setStatus] = React.useState<{
     tone: "success" | "danger";
@@ -128,6 +137,11 @@ export function SettingsClient({
   const [showNewPassword, setShowNewPassword] = React.useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [updatingPassword, setUpdatingPassword] = React.useState(false);
+  const {
+    succeeded: passwordUpdated,
+    markSuccess: markPasswordUpdated,
+    resetSuccess: resetPasswordUpdated,
+  } = useTransientSuccess();
   const [passwordNeedsFreshReset, setPasswordNeedsFreshReset] = React.useState(false);
   const [passwordStatus, setPasswordStatus] = React.useState<{
     tone: "success" | "danger";
@@ -137,6 +151,7 @@ export function SettingsClient({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setStatus(null);
+    resetProfileSaved();
     setSaving(true);
     try {
       const res = await fetch("/api/profile", {
@@ -156,6 +171,7 @@ export function SettingsClient({
         return;
       }
       setStatus({ tone: "success", message: "Profile display name updated." });
+      markProfileSaved();
       router.refresh();
     } catch {
       setStatus({
@@ -171,6 +187,7 @@ export function SettingsClient({
     e.preventDefault();
     setPasswordStatus(null);
     setPasswordNeedsFreshReset(false);
+    resetPasswordUpdated();
 
     if (!supabaseConfigured) {
       setPasswordStatus({
@@ -218,6 +235,7 @@ export function SettingsClient({
         tone: "success",
         message: "Password updated cleanly for your account.",
       });
+      markPasswordUpdated();
       router.refresh();
     } catch {
       setPasswordStatus({
@@ -360,18 +378,34 @@ export function SettingsClient({
                 />
               </div>
               <div className="pt-2">
-                <Button
-                  type="submit"
-                  variant="accent"
-                  loading={saving}
-                  className={
-                    inWorkerShell
-                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
-                      : "min-h-[44px]"
-                  }
-                >
-                  Save Changes
-                </Button>
+                {inManagerShell ? (
+                  <ManagerActionButton
+                    type="submit"
+                    tone="navy"
+                    size="md"
+                    shimmer
+                    loading={saving}
+                    loadingLabel="Saving..."
+                    succeeded={profileSaved}
+                    successLabel="Changes Saved"
+                    className="min-h-[44px]"
+                  >
+                    Save Changes
+                  </ManagerActionButton>
+                ) : (
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    loading={saving}
+                    className={
+                      inWorkerShell
+                        ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                        : "min-h-[44px]"
+                    }
+                  >
+                    Save Changes
+                  </Button>
+                )}
               </div>
             </form>
           </CardContent>
@@ -460,19 +494,35 @@ export function SettingsClient({
               </div>
 
               <div className="pt-2">
-                <Button
-                  type="submit"
-                  variant="accent"
-                  loading={updatingPassword}
-                  disabled={!supabaseConfigured}
-                  className={
-                    inWorkerShell
-                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
-                      : "min-h-[44px]"
-                  }
-                >
-                  Update Password
-                </Button>
+                {inManagerShell ? (
+                  <ManagerActionButton
+                    type="submit"
+                    tone="amber"
+                    shimmer
+                    loading={updatingPassword}
+                    loadingLabel="Updating Password..."
+                    succeeded={passwordUpdated}
+                    successLabel="Password Updated"
+                    disabled={!supabaseConfigured}
+                    className="min-h-[44px]"
+                  >
+                    Update Password
+                  </ManagerActionButton>
+                ) : (
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    loading={updatingPassword}
+                    disabled={!supabaseConfigured}
+                    className={
+                      inWorkerShell
+                        ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                        : "min-h-[44px]"
+                    }
+                  >
+                    Update Password
+                  </Button>
+                )}
               </div>
             </form>
           </CardContent>
