@@ -400,8 +400,8 @@ function ManagerShellFrame({
 
       {/* Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[#CBD5E1] bg-white px-4 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:gap-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[#CBD5E1] bg-white px-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               ref={menuButtonRef}
               type="button"
@@ -413,12 +413,12 @@ function ManagerShellFrame({
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="truncate font-headline text-base font-bold tracking-tight text-[#102A43] sm:text-xl">
+            <h1 className="truncate font-headline text-[15px] font-bold tracking-tight text-[#102A43] sm:text-xl">
               {pageTitle}
             </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {headerAction ? (
               <>
                 <div className="flex h-10 items-center gap-2">
@@ -438,7 +438,7 @@ function ManagerShellFrame({
                 onClick={() => setAccountOpen((prev) => !prev)}
                 aria-expanded={accountOpen}
                 aria-label="Account menu"
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#94A3B8] hover:bg-[#EDF2F7] cursor-pointer sm:px-3"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#94A3B8] hover:bg-[#EDF2F7] cursor-pointer sm:gap-2 sm:px-3"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#102A43] text-[11px] font-bold text-[#F4B740]">
                   {initials}

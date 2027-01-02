@@ -305,7 +305,7 @@ export function ManagerDashboardClient({
           ) : !loadErrors?.milestones ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59]">
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              All submitted photos reviewed
+              All photos reviewed
             </span>
           ) : null}
         </section>
@@ -358,18 +358,18 @@ export function ManagerDashboardClient({
                 </span>
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
-                Submitted photos waiting for review
+                Site photos waiting for you to check
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
-                Review now
+                Review photos
               </span>
               <span
                 aria-hidden="true"
                 className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
               >
-                Open queue
+                Pending list
               </span>
             </div>
           </Link>
@@ -411,18 +411,18 @@ export function ManagerDashboardClient({
                 </span>
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
-                Location or photo checks flagged
+                Location or repeat-photo warnings
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
               <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
-                View checks
+                View warnings
               </span>
               <span
                 aria-hidden="true"
                 className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
               >
-                Inspect alerts
+                Needs a look
               </span>
             </div>
           </Link>
@@ -450,7 +450,7 @@ export function ManagerDashboardClient({
                 </span>
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
-                Completed milestones you verified
+                Completed tasks you approved
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
@@ -461,7 +461,7 @@ export function ManagerDashboardClient({
                 aria-hidden="true"
                 className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
               >
-                Verified log
+                Approved work
               </span>
             </div>
           </Link>
@@ -489,7 +489,7 @@ export function ManagerDashboardClient({
                 </span>
               </div>
               <p className="mt-2.5 text-xs leading-relaxed text-[#486581]">
-                Workspaces currently in progress
+                Projects currently in progress
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
@@ -500,7 +500,7 @@ export function ManagerDashboardClient({
                 aria-hidden="true"
                 className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
               >
-                All sites
+                All projects
               </span>
             </div>
           </Link>
@@ -508,7 +508,7 @@ export function ManagerDashboardClient({
 
         {/* Section C — Balanced Two-Column Enterprise Workspace Grid (No Stretched Empty Boxes) */}
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-          {/* LEFT COLUMN (xl:col-span-7): Project Progress + Milestones Needing Attention + Recent Activity */}
+          {/* LEFT COLUMN (xl:col-span-7): Project Progress + Milestones Needing Attention + Weather & Delays */}
           <div className="flex flex-col gap-6 xl:col-span-7">
             {/* 1. Project Progress Panel */}
             <section
@@ -692,7 +692,7 @@ export function ManagerDashboardClient({
                                   All milestones approved
                                 </span>
                               ) : (
-                                <span>No milestones scheduled</span>
+                                <span>No milestones added yet</span>
                               )}
 
                               {pendingCount > 0 && (
@@ -827,92 +827,107 @@ export function ManagerDashboardClient({
               </div>
             </section>
 
-            {/* 3. Recent Activity (Compact Semantic Timeline) */}
+            {/* 3. Weather & Delays Supporting Card */}
             <section
-              aria-labelledby="heading-recent-activity"
+              aria-labelledby="heading-weather-delays"
               className="manager-support-card"
             >
-              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
+              <div className="manager-section-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#99DFD7] bg-[#E6F4F2] text-[#0F766E]"
                   >
-                    <History className="h-4 w-4" />
+                    <CloudRain className="h-4 w-4" />
                   </span>
                   <h2
-                    id="heading-recent-activity"
+                    id="heading-weather-delays"
                     className="font-headline text-base font-bold text-[#102A43]"
                   >
-                    Recent Activity
+                    Weather &amp; Delays
                   </h2>
                 </div>
-                {recentActivity.length > 0 && (
-                  <Link
-                    href="/manager/reviews"
-                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
-                  >
-                    View all
-                  </Link>
-                )}
+                <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
+                  {effectiveWeather.lateFeeEnabledProjects > 0
+                    ? `${pluralize(effectiveWeather.lateFeeEnabledProjects, "project")} with late fees`
+                    : "Rain notes only"}
+                </span>
               </div>
 
               <div className="p-4 sm:p-5">
-                {loadErrors?.history ? (
-                  <p className="rounded-lg bg-[#F5F7FA] px-4 py-5 text-center text-sm text-[#486581]">
-                    Recent activity could not be loaded right now. Use Refresh
-                    above to try again.
-                  </p>
-                ) : recentActivity.length === 0 ? (
-                  <p className="text-sm text-[#486581]">
-                    No recent activity yet. Updates will appear here once your
-                    team submits or reviews evidence.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-[#E2E8F0]">
-                    {recentActivity.slice(0, 5).map((act) => {
-                      const indicator = getActivityIndicator(act.newStatus);
-                      return (
-                        <li
-                          key={act.id}
-                          className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                        >
-                          <div className="flex min-w-0 items-start gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${indicator.ringClass}`}
-                            >
-                              <span
-                                className={`h-2 w-2 rounded-full ${indicator.dotClass}`}
-                              />
-                            </span>
-                            <p className="text-sm leading-snug font-medium text-[#102A43]">
-                              {formatDashboardActivityMessage({
-                                actorName: act.actorName,
-                                isCurrentUser: act.isCurrentUser,
-                                milestoneTitle: act.milestoneTitle,
-                                oldStatus: act.oldStatus,
-                                newStatus: act.newStatus,
-                              })}
-                            </p>
-                          </div>
-                          <LocalDateTime
-                            iso={act.createdAt}
-                            variant="dateTime"
-                            className="telemetry shrink-0 pl-7.5 text-xs text-[#486581] sm:pl-0"
-                          />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2">
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Days Checked
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
+                      {effectiveWeather.evaluatedCount}
+                    </p>
+                    <p className="mt-1 text-xs text-[#486581]">
+                      Saved weather checks
+                    </p>
+                  </div>
+
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Rain Delay Days
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#0F766E]">
+                      {effectiveWeather.rainExemptDays}
+                    </p>
+                    <p className="mt-1 text-xs text-[#486581]">
+                      Heavy rain excused
+                    </p>
+                  </div>
+
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Needs Review
+                    </p>
+                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
+                      {effectiveWeather.awaitingReviewCount}
+                    </p>
+                    <p className="mt-1 text-xs text-[#486581]">
+                      Waiting for you
+                    </p>
+                  </div>
+
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
+                      Late Fees
+                    </p>
+                    <p className="mt-1.5 text-sm leading-tight font-bold text-[#102A43]">
+                      {effectiveWeather.lateFeeEnabledProjects > 0
+                        ? "Turned on"
+                        : "Turned off"}
+                    </p>
+                    <p className="mt-1 text-xs text-[#486581]">
+                      {effectiveWeather.lateFeeEnabledProjects > 0
+                        ? "Active on some projects"
+                        : "No fees charged"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="manager-kpi-footer flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
+                <span className="hidden text-xs font-medium text-[#486581] sm:inline">
+                  Weather &amp; delay records
+                </span>
+                <Link
+                  href="/manager/penalties"
+                  className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                >
+                  <span>Open Delays &amp; Weather</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
             </section>
           </div>
 
-          {/* RIGHT COLUMN (xl:col-span-5): Submissions for Review + AI Photo Insights + Weather & Delays */}
+          {/* RIGHT COLUMN (xl:col-span-5): Recent Photo Submissions + AI Photo Insights */}
           <div className="flex flex-col gap-6 xl:col-span-5">
-            {/* 1. Submissions for Review Panel */}
+            {/* 1. Recent Photo Submissions Panel */}
             <section
               aria-labelledby="heading-submissions-review"
               className="manager-section-panel"
@@ -929,11 +944,11 @@ export function ManagerDashboardClient({
                     id="heading-submissions-review"
                     className="font-headline text-base font-bold text-[#102A43]"
                   >
-                    Submissions for Review
+                    Recent Photo Submissions
                   </h2>
                   {!loadErrors?.submissions && metrics.needsReview > 0 && (
                     <span className="telemetry rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-xs font-semibold text-[#78350F]">
-                      {metrics.needsReview} pending
+                      {metrics.needsReview} waiting
                     </span>
                   )}
                 </div>
@@ -955,7 +970,7 @@ export function ManagerDashboardClient({
                   <EmptyState
                     icon={<Inbox className="h-5 w-5" />}
                     title="No photo submissions yet."
-                    description="When assigned workers upload milestone photos, they appear here for review."
+                    description="When assigned workers upload site photos, they appear here for you to check."
                     className="py-5"
                   />
                 ) : (
@@ -975,7 +990,7 @@ export function ManagerDashboardClient({
                           key={item.id}
                           className="manager-review-card flex flex-col justify-between"
                         >
-                          {/* Group 1 & 2: Project/Milestone Identity + Verified System Checks */}
+                          {/* Group 1 & 2: Project/Milestone Identity + Automated System Checks */}
                           <div className="space-y-3 p-4">
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
@@ -996,7 +1011,7 @@ export function ManagerDashboardClient({
                               />
                             </div>
 
-                            {/* Verified System Checks Box */}
+                            {/* Automated Location & Photo Checks Box */}
                             <div
                               role="group"
                               aria-label="Automated location and photo checks"
@@ -1017,7 +1032,7 @@ export function ManagerDashboardClient({
                             </div>
                           </div>
 
-                          {/* Group 3: Worker/Attempt Metadata + One Clear Primary Action */}
+                          {/* Group 3: Worker/Upload Metadata + One Clear Primary Action */}
                           <div className="manager-review-card-footer flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
                             <div className="min-w-0 text-xs text-[#486581]">
                               <span className="inline-flex items-center gap-1 font-medium text-[#334E68]">
@@ -1028,7 +1043,7 @@ export function ManagerDashboardClient({
                                 {item.workerName}
                               </span>
                               <span className="telemetry block text-xs text-[#486581]">
-                                Attempt #{item.attemptNumber} ·{" "}
+                                Upload #{item.attemptNumber} ·{" "}
                                 <LocalDateTime
                                   iso={item.receivedAt}
                                   variant="shortDate"
@@ -1090,12 +1105,11 @@ export function ManagerDashboardClient({
                 {aiInsights.length === 0 ? (
                   <div className="rounded-lg border border-[#CBD5E1] bg-white p-4 text-xs leading-relaxed text-[#334E68]">
                     <p className="font-semibold text-[#102A43]">
-                      No saved AI photo checks yet
+                      No saved AI photo notes yet
                     </p>
                     <p className="mt-1 text-[#486581]">
-                      Open any photo in Evidence Review to run an optional AI
-                      visual check comparing visible site work against task
-                      details.
+                      Open any photo in Evidence Review to see optional AI notes
+                      about what appears in the picture.
                     </p>
                   </div>
                 ) : (
@@ -1110,7 +1124,8 @@ export function ManagerDashboardClient({
                             {formatAiMatchLabel(insight.milestoneMatch)}
                           </Badge>
                           <span className="telemetry rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-xs font-medium text-[#334E68]">
-                            Image: {formatAiQualityLabel(insight.imageQuality)}
+                            Photo quality:{" "}
+                            {formatAiQualityLabel(insight.imageQuality)}
                           </span>
                         </div>
 
@@ -1151,110 +1166,96 @@ export function ManagerDashboardClient({
                 )}
 
                 <p className="border-t border-[#CBD5E1] pt-3 text-xs leading-relaxed text-[#334E68]">
-                  Advisory visual summary only. Verified GPS, repeat-photo
-                  checks, and final approval decisions remain with the Manager.
+                  AI gives helpful notes only — it does not confirm site
+                  location or final work quality. Always review and decide
+                  yourself.
                 </p>
-              </div>
-            </section>
-
-            {/* 3. Weather & Delays Supporting Card */}
-            <section
-              aria-labelledby="heading-weather-delays"
-              className="manager-support-card"
-            >
-              <div className="manager-section-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#99DFD7] bg-[#E6F4F2] text-[#0F766E]"
-                  >
-                    <CloudRain className="h-4 w-4" />
-                  </span>
-                  <h2
-                    id="heading-weather-delays"
-                    className="font-headline text-base font-bold text-[#102A43]"
-                  >
-                    Weather &amp; Delays
-                  </h2>
-                </div>
-                <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
-                  {effectiveWeather.lateFeeEnabledProjects > 0
-                    ? `${pluralize(effectiveWeather.lateFeeEnabledProjects, "project")} with late fees`
-                    : "Informational mode"}
-                </span>
-              </div>
-
-              <div className="p-4 sm:p-5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
-                      Weather Checks
-                    </p>
-                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
-                      {effectiveWeather.evaluatedCount}
-                    </p>
-                    <p className="mt-1 text-xs text-[#486581]">
-                      Evaluated records
-                    </p>
-                  </div>
-
-                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
-                      Rain-Exempt Days
-                    </p>
-                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#0F766E]">
-                      {effectiveWeather.rainExemptDays}
-                    </p>
-                    <p className="mt-1 text-xs text-[#486581]">
-                      Above rain threshold
-                    </p>
-                  </div>
-
-                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
-                      Needs Decision
-                    </p>
-                    <p className="telemetry mt-1.5 text-2xl leading-none font-bold text-[#102A43]">
-                      {effectiveWeather.awaitingReviewCount}
-                    </p>
-                    <p className="mt-1 text-xs text-[#486581]">
-                      Pending review
-                    </p>
-                  </div>
-
-                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                    <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
-                      Late-Fee Rules
-                    </p>
-                    <p className="mt-1.5 text-sm leading-tight font-bold text-[#102A43]">
-                      {effectiveWeather.lateFeeEnabledProjects > 0
-                        ? "Enabled"
-                        : "Disabled"}
-                    </p>
-                    <p className="mt-1 text-xs text-[#486581]">
-                      {effectiveWeather.lateFeeEnabledProjects > 0
-                        ? "Active on select projects"
-                        : "Off across projects"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
-                <span className="text-xs font-medium text-[#486581]">
-                  Rainfall &amp; delay assessments
-                </span>
-                <Link
-                  href="/manager/penalties"
-                  className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
-                >
-                  <span>Open Delays &amp; Weather</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
               </div>
             </section>
           </div>
         </div>
+
+        {/* Section D — Recent Activity (Balanced Full-Width Bottom Activity Feed) */}
+        <section
+          aria-labelledby="heading-recent-activity"
+          className="manager-support-card"
+        >
+          <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#CBD5E1] bg-white text-[#102A43]"
+              >
+                <History className="h-4 w-4" />
+              </span>
+              <h2
+                id="heading-recent-activity"
+                className="font-headline text-base font-bold text-[#102A43]"
+              >
+                Recent Activity
+              </h2>
+            </div>
+            {recentActivity.length > 0 && (
+              <Link
+                href="/manager/reviews"
+                className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+              >
+                View all
+              </Link>
+            )}
+          </div>
+
+          <div className="p-4 sm:p-5">
+            {loadErrors?.history ? (
+              <p className="rounded-lg bg-[#F5F7FA] px-4 py-5 text-center text-sm text-[#486581]">
+                Recent activity could not be loaded right now. Use Refresh above
+                to try again.
+              </p>
+            ) : recentActivity.length === 0 ? (
+              <p className="text-sm text-[#486581]">
+                No recent activity yet. Updates will appear here once your team
+                submits or reviews photos.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#E2E8F0]">
+                {recentActivity.slice(0, 5).map((act) => {
+                  const indicator = getActivityIndicator(act.newStatus);
+                  return (
+                    <li
+                      key={act.id}
+                      className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${indicator.ringClass}`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${indicator.dotClass}`}
+                          />
+                        </span>
+                        <p className="text-sm leading-snug font-medium text-[#102A43]">
+                          {formatDashboardActivityMessage({
+                            actorName: act.actorName,
+                            isCurrentUser: act.isCurrentUser,
+                            milestoneTitle: act.milestoneTitle,
+                            oldStatus: act.oldStatus,
+                            newStatus: act.newStatus,
+                          })}
+                        </p>
+                      </div>
+                      <LocalDateTime
+                        iso={act.createdAt}
+                        variant="dateTime"
+                        className="telemetry shrink-0 pl-7.5 text-xs text-[#486581] sm:pl-0"
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
       </div>
 
       <CreateProjectModal

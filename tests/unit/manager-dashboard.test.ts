@@ -183,5 +183,13 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(dashboard).toContain('aria-labelledby="heading-ai-insights"');
     expect(dashboard).toContain('aria-labelledby="heading-weather-delays"');
     expect(dashboard).toContain("min-h-[32px]");
+    // Plain-English customer-friendly wording instead of internal/technical jargon
+    expect(dashboard).toContain("Recent Photo Submissions");
+    expect(dashboard).toContain("Rain notes only");
+    expect(dashboard).not.toContain("Open queue");
+    expect(dashboard).not.toContain("Verified log");
+    expect(dashboard).not.toContain("Workspaces currently");
+    expect(dashboard).not.toContain("Informational mode");
+    expect(dashboard).not.toContain("Advisory visual summary only");
   });
 });
