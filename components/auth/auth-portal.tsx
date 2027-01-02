@@ -129,6 +129,7 @@ export function AuthPortal({
   );
   const [recoveryCompleted, setRecoveryCompleted] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+  const [loginSuccess, setLoginSuccess] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [resendCooldown, setResendCooldown] = React.useState(0);
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
@@ -166,6 +167,7 @@ export function AuthPortal({
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         setLoading(false);
+        setLoginSuccess(false);
       }
     };
     window.addEventListener("pageshow", onPageShow);
@@ -200,6 +202,7 @@ export function AuthPortal({
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
+    setLoginSuccess(false);
     setFieldErrors({});
     setFeedback(null);
     setResendFeedback(null);
@@ -213,7 +216,9 @@ export function AuthPortal({
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault();
     if (loading || resending) return;
+    if (loginSuccess) return;
 
+    setLoginSuccess(false);
     setFeedback(null);
     setResendFeedback(null);
     setShowResendVerification(false);
@@ -285,6 +290,8 @@ export function AuthPortal({
 
       // Single full navigation guarantees fresh session cookies and zero stale
       // cross-role router cache without firing a duplicate router.refresh() pass.
+      setLoginSuccess(true);
+      setLoading(false);
       navigating = true;
       window.location.assign(destination);
     } catch {
@@ -646,9 +653,9 @@ export function AuthPortal({
         </Link>
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium text-white transition-colors hover:bg-white/10"
+          className="auth-back-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-white"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowLeft className="auth-arrow-back h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to Home</span>
         </Link>
       </header>
@@ -661,9 +668,9 @@ export function AuthPortal({
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-medium whitespace-nowrap text-white transition-colors hover:bg-white/12"
+            className="auth-back-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowLeft className="auth-arrow-back h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Home</span>
           </Link>
         </div>
@@ -738,7 +745,7 @@ export function AuthPortal({
                   aria-controls={`auth-panel-${tab.id}`}
                   onClick={() => switchMode(tab.id)}
                   className={cn(
-                    "flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 py-2 text-center text-xs leading-tight font-semibold transition-colors sm:min-h-[40px] sm:px-2 sm:text-[13px] sm:whitespace-nowrap",
+                    "auth-tab-btn flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 py-2 text-center text-xs leading-tight font-semibold transition-colors sm:min-h-[40px] sm:px-2 sm:text-[13px] sm:whitespace-nowrap",
                     active
                       ? "bg-[#102A43] text-white shadow-xs"
                       : "text-[#334E68] hover:bg-white/80 hover:text-[#102A43]"
@@ -771,8 +778,9 @@ export function AuthPortal({
                     variant="secondary"
                     size="sm"
                     loading={resending}
-                    disabled={loading || resending || resendCooldown > 0}
+                    disabled={loading || loginSuccess || resending || resendCooldown > 0}
                     onClick={handleResendVerification}
+                    className="auth-btn-glass min-h-[38px]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     {resendCooldown > 0
@@ -819,7 +827,7 @@ export function AuthPortal({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="login-email"
-                    className="block text-xs font-semibold text-[#102A43]"
+                    className="block text-sm font-semibold text-[#102A43]"
                   >
                     Work Email
                   </label>
@@ -834,7 +842,7 @@ export function AuthPortal({
                       type="email"
                       autoComplete="email"
                       required
-                      disabled={loading}
+                      disabled={loading || loginSuccess}
                       value={email}
                       aria-invalid={Boolean(fieldErrors.email)}
                       aria-describedby={
@@ -853,7 +861,11 @@ export function AuthPortal({
                     />
                   </div>
                   {fieldErrors.email && (
-                    <p id="login-email-error" className="text-xs text-danger">
+                    <p
+                      id="login-email-error"
+                      role="alert"
+                      className="text-xs font-medium text-danger"
+                    >
                       {fieldErrors.email}
                     </p>
                   )}
@@ -863,14 +875,14 @@ export function AuthPortal({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="login-password"
-                      className="block text-xs font-semibold text-[#102A43]"
+                      className="block text-sm font-semibold text-[#102A43]"
                     >
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => switchMode("reset")}
-                      className="auth-link-teal cursor-pointer text-xs font-semibold hover:underline"
+                      className="auth-link-teal inline-flex min-h-[32px] cursor-pointer items-center rounded-md px-1.5 text-xs font-semibold hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -886,7 +898,7 @@ export function AuthPortal({
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       required
-                      disabled={loading}
+                      disabled={loading || loginSuccess}
                       value={password}
                       aria-invalid={Boolean(fieldErrors.password)}
                       aria-describedby={
@@ -899,7 +911,7 @@ export function AuthPortal({
                       placeholder="Enter your password"
                       className={cn(
                         inputBaseClass,
-                        "pr-11 pl-10",
+                        "pr-12 pl-10",
                         fieldErrors.password
                           ? "border-danger"
                           : "border-[#CBD5E1]"
@@ -910,7 +922,8 @@ export function AuthPortal({
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       aria-pressed={showPassword}
-                      className="absolute right-0.5 inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-md text-[#334E68] transition-colors hover:bg-[#F5F7FA] hover:text-[#102A43]"
+                      disabled={loginSuccess}
+                      className="auth-password-toggle absolute right-0 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md text-[#334E68] hover:text-[#102A43] disabled:opacity-50"
                     >
                       {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -920,7 +933,11 @@ export function AuthPortal({
                     </button>
                   </div>
                   {fieldErrors.password && (
-                    <p id="login-password-error" className="text-xs text-danger">
+                    <p
+                      id="login-password-error"
+                      role="alert"
+                      className="text-xs font-medium text-danger"
+                    >
                       {fieldErrors.password}
                     </p>
                   )}
@@ -929,22 +946,35 @@ export function AuthPortal({
                 <Button
                   type="submit"
                   loading={loading}
-                  disabled={loading || resending}
+                  disabled={loading || loginSuccess || resending}
                   fullWidth
                   size="lg"
-                  className="auth-btn-primary mt-1 min-h-[46px]"
+                  data-auth-state={
+                    loginSuccess ? "success" : loading ? "loading" : "idle"
+                  }
+                  className="auth-btn-primary auth-btn-beam auth-btn-shimmer mt-1 min-h-[48px]"
                 >
-                  {loading ? "Signing in..." : "Sign In"}
+                  {loginSuccess ? (
+                    <span className="inline-flex items-center gap-2">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Signed in</span>
+                    </span>
+                  ) : (
+                    <span>{loading ? "Signing in..." : "Sign In"}</span>
+                  )}
                 </Button>
               </form>
 
               <div className="space-y-3 border-t border-[#E6EDF4] pt-4 text-center">
-                <p className="text-xs text-[#334E68]">
+                <p className="text-sm text-[#334E68]">
                   New to AuditTrail?{" "}
                   <button
                     type="button"
                     onClick={() => switchMode("signup")}
-                    className="auth-link-teal cursor-pointer font-semibold hover:underline"
+                    className="auth-link-teal inline-flex min-h-[32px] cursor-pointer items-center rounded-md px-1 font-semibold hover:underline"
                   >
                     Create an account
                   </button>
