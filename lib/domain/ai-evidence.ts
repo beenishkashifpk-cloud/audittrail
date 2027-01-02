@@ -1,4 +1,37 @@
 import { z } from "zod";
+import {
+  AI_IMAGE_QUALITY_ISSUES,
+  AI_LIMITATIONS_NOTE,
+  formatAiErrorMessage,
+  formatAiIssueLabel,
+  formatAiMatchLabel,
+  formatAiQualityLabel,
+  getApproveModalAiWarning,
+  hasRejectionLikeNoteWording,
+  type AiAnalysisStatus,
+  type AiImageQuality,
+  type AiImageQualityIssue,
+  type AiMilestoneMatch,
+  type ApproveModalAiWarning,
+} from "./ai-ui";
+
+export {
+  AI_IMAGE_QUALITY_ISSUES,
+  AI_LIMITATIONS_NOTE,
+  formatAiErrorMessage,
+  formatAiIssueLabel,
+  formatAiMatchLabel,
+  formatAiQualityLabel,
+  getApproveModalAiWarning,
+  hasRejectionLikeNoteWording,
+};
+export type {
+  AiAnalysisStatus,
+  AiImageQuality,
+  AiImageQualityIssue,
+  AiMilestoneMatch,
+  ApproveModalAiWarning,
+};
 
 export const AI_PROVIDER = "cloudflare_workers_ai" as const;
 
@@ -15,35 +48,6 @@ export const BACKUP_AI_MODEL_ID: AiModelId = "@cf/meta/llama-3.2-11b-vision-inst
 export const AI_PROMPT_VERSION = "inspector-v1";
 export const DEFAULT_AI_DAILY_CALL_LIMIT = 40;
 export const AI_LEASE_SECONDS = 90;
-
-export const AI_LIMITATIONS_NOTE =
-  "This photo check is a suggested observation only. It does not confirm site location, photo originality, work completion, or worker identity. Review location and repeat-photo checks separately before making your decision.";
-
-export const AI_IMAGE_QUALITY_ISSUES = [
-  "blur",
-  "low_light",
-  "overexposed",
-  "glare",
-  "obstruction",
-  "low_resolution",
-  "extreme_angle",
-  "none",
-] as const;
-
-export type AiMilestoneMatch =
-  | "match"
-  | "partial_match"
-  | "mismatch"
-  | "uncertain";
-
-export type AiImageQuality = "good" | "usable" | "poor";
-export type AiImageQualityIssue = (typeof AI_IMAGE_QUALITY_ISSUES)[number];
-export type AiAnalysisStatus =
-  | "queued"
-  | "processing"
-  | "completed"
-  | "failed"
-  | "quota_limited";
 
 export const aiAnalysisResultSchema = z
   .object({
@@ -196,135 +200,4 @@ export function extractAndValidateAiJson(
   }
 
   return { ok: true, data: validated.data };
-}
-
-export function formatAiMatchLabel(match: AiMilestoneMatch): string {
-  switch (match) {
-    case "match":
-      return "Looks right";
-    case "partial_match":
-      return "Partly right";
-    case "mismatch":
-      return "Doesn’t match";
-    case "uncertain":
-    default:
-      return "Not sure";
-  }
-}
-
-export function formatAiQualityLabel(quality: AiImageQuality): string {
-  switch (quality) {
-    case "good":
-      return "Good";
-    case "usable":
-      return "Usable";
-    case "poor":
-    default:
-      return "Poor";
-  }
-}
-
-export function formatAiIssueLabel(issue: AiImageQualityIssue): string {
-  switch (issue) {
-    case "blur":
-      return "Blurry";
-    case "low_light":
-      return "Too dark";
-    case "overexposed":
-      return "Overexposed";
-    case "glare":
-      return "Glare";
-    case "obstruction":
-      return "Obstructed";
-    case "low_resolution":
-      return "Low resolution";
-    case "extreme_angle":
-      return "Difficult angle";
-    case "none":
-    default:
-      return "No issues";
-  }
-}
-
-export function formatAiErrorMessage(errorCode: string | null): string {
-  switch (errorCode) {
-    case "PROVIDER_QUOTA_EXHAUSTED":
-    case "APP_DAILY_CAP_REACHED":
-      return "Smart assistance has reached its current usage limit. Review the photo manually or try again tomorrow.";
-    case "PROVIDER_TIMEOUT":
-      return "We couldn't generate the summary in time. Your photo is unaffected — review manually or try again shortly.";
-    case "PROVIDER_UNAVAILABLE":
-    case "PROVIDER_AUTH_ERROR":
-      return "Smart assistance is temporarily unavailable. Review the photo manually or try again shortly.";
-    case "EMPTY_AI_OUTPUT":
-    case "INVALID_AI_JSON":
-    case "INVALID_AI_SCHEMA":
-      return "We couldn't generate the summary right now. Review the photo manually or try again.";
-    case "LEASE_EXPIRED":
-      return "An earlier photo check did not finish in time. You can safely run it again.";
-    case "STORAGE_READ_FAILED":
-      return "Could not open the submitted photo for inspection right now.";
-    default:
-      return "Something went wrong while checking this photo. Review manually or please try again.";
-  }
-}
-
-export interface ApproveModalAiWarning {
-  tone: "warning" | "danger";
-  title: string;
-  message: string;
-}
-
-/**
- * Produces a non-blocking warning inside the Manager's Approve confirmation modal
- * when AI Visual Inspection flagged a mismatch, uncertainty, poor quality, or
- * possible prompt injection. Never prevents a human Manager from approving.
- */
-export function getApproveModalAiWarning(
-  summary: AiEvidenceSummary | undefined
-): ApproveModalAiWarning | null {
-  const current = summary?.current;
-  if (!current || current.status !== "completed" || !current.result) {
-    return null;
-  }
-  const { milestone_match, image_quality, prompt_injection_suspected } =
-    current.result;
-  if (
-    !prompt_injection_suspected &&
-    milestone_match === "match" &&
-    image_quality !== "poor"
-  ) {
-    return null;
-  }
-  const reasons: string[] = [];
-  if (milestone_match !== "match") {
-    reasons.push(formatAiMatchLabel(milestone_match));
-  }
-  if (image_quality === "poor") {
-    reasons.push("Image: Poor");
-  }
-  if (prompt_injection_suspected) {
-    reasons.push("Suspicious text noticed inside photo");
-  }
-  const isDanger = milestone_match === "mismatch" || prompt_injection_suspected;
-  return {
-    tone: isDanger ? "danger" : "warning",
-    title: isDanger
-      ? "Photo Check Flagged Concerns"
-      : "Photo Needs Careful Review",
-    message: `Suggested observation noted: ${reasons.join(" · ")}. Confirm you personally reviewed this photo before approving.`,
-  };
-}
-
-const REJECTION_NOTE_HINT_PATTERN =
-  /\b(retake|re-?upload|re-?submit|reject(?:ed)?|wrong photo|mismatch|not visible|blurry|too dark|resend|send\s+(?:me\s+)?again|snd\s+(?:me\s+)?again)\b/i;
-
-/**
- * Non-blocking safeguard against accidental approval when the Manager's note
- * reads like a rejection or retake request.
- */
-export function hasRejectionLikeNoteWording(note: string): boolean {
-  const trimmed = note.trim();
-  if (!trimmed) return false;
-  return REJECTION_NOTE_HINT_PATTERN.test(trimmed);
 }

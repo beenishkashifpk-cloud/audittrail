@@ -14,8 +14,10 @@ import {
   formatWorkerPhotoIssue,
   formatWorkerPhotoQualityLabel,
   formatWorkerVisibilityLabel,
-  type WorkerGuidanceResponse,
-  type WorkerPhotoCheckResult,
+} from "@/lib/domain/ai-ui";
+import type {
+  WorkerGuidanceResponse,
+  WorkerPhotoCheckResult,
 } from "@/lib/domain/worker-ai";
 
 function getQualityBadgeTone(

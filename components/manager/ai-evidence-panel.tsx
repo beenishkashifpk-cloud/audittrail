@@ -20,9 +20,9 @@ import {
   formatAiMatchLabel,
   formatAiQualityLabel,
   type AiAnalysisStatus,
-  type AiEvidenceSummary,
   type AiMilestoneMatch,
-} from "@/lib/domain/ai-evidence";
+} from "@/lib/domain/ai-ui";
+import type { AiEvidenceSummary } from "@/lib/domain/ai-evidence";
 
 export interface AiEvidencePanelProps {
   submissionId: string;

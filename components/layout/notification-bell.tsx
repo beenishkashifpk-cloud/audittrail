@@ -56,11 +56,14 @@ export function NotificationBell({
 
   React.useEffect(() => {
     let active = true;
-    (async () => {
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const preloadNotifications = async () => {
       try {
         const res = await fetch("/api/notifications", { cache: "no-store" });
         if (!res.ok || !active) return;
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
         if (active && json?.ok && json.data) {
           setItems(json.data.items ?? []);
           setUnreadCount(Number(json.data.unreadCount ?? 0));
@@ -68,9 +71,30 @@ export function NotificationBell({
       } catch {
         // Ignore silent background bell preload failures
       }
-    })();
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(() => {
+        if (active) void preloadNotifications();
+      }, { timeout: 1500 });
+    } else {
+      timerId = setTimeout(() => {
+        if (active) void preloadNotifications();
+      }, 150);
+    }
+
     return () => {
       active = false;
+      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
     };
   }, []);
 

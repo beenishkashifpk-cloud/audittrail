@@ -95,39 +95,49 @@ async function signWorkerOwnPaths(
  * milestone/project/site context and short-lived signed thumbnail URLs.
  * Never exposes private `storage_path` strings to Client Components.
  */
+export type AssignedMilestoneMetaInput = {
+  milestone_id: string;
+  project_name: string;
+  title: string;
+  site_name: string;
+  site_radius_meters: number;
+  status: MilestoneStatus;
+  submission_count: number;
+  review_notes: string | null;
+  max_resubmissions: number | null;
+};
+
 export async function loadWorkerOwnSubmissions(params: {
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
   userId: string;
   workerProjectIds: string[];
   limit?: number;
-  assignedMilestones?: Array<{
-    milestone_id: string;
-    project_name: string;
-    title: string;
-    site_name: string;
-    site_radius_meters: number;
-    status: MilestoneStatus;
-    submission_count: number;
-    review_notes: string | null;
-    max_resubmissions: number | null;
-  }>;
+  signedLimit?: number;
+  assignedMilestones?:
+    | AssignedMilestoneMetaInput[]
+    | Promise<AssignedMilestoneMetaInput[]>;
 }): Promise<{ rows: EnrichedWorkerSubmissionRow[]; loadError: boolean }> {
   const {
     supabase,
     userId,
     workerProjectIds,
     limit = 50,
+    signedLimit,
     assignedMilestones = [],
   } = params;
 
-  const { data: rawData, error: subsError } = await supabase
-    .from("submissions")
-    .select(
-      "id, project_id, milestone_id, attempt_number, storage_path, received_at, captured_at, distance_from_site_meters, gps_accuracy_meters, location_status, duplicate_status, review_status"
-    )
-    .eq("worker_id", userId)
-    .order("received_at", { ascending: false })
-    .limit(limit);
+  const [{ data: rawData, error: subsError }, resolvedAssignedMilestones] =
+    await Promise.all([
+      supabase
+        .from("submissions")
+        .select(
+          "id, project_id, milestone_id, attempt_number, storage_path, received_at, captured_at, distance_from_site_meters, gps_accuracy_meters, location_status, duplicate_status, review_status"
+        )
+        .eq("worker_id", userId)
+        .order("received_at", { ascending: false })
+        .limit(limit),
+      Promise.resolve(assignedMilestones),
+    ]);
 
   if (subsError) {
     console.error("[worker-history:LOAD_SUBMISSIONS_FAILED]", {
@@ -140,7 +150,7 @@ export async function loadWorkerOwnSubmissions(params: {
   const allowedProjectSet = new Set(workerProjectIds);
   const metaMap = new Map<string, MilestoneMeta>();
 
-  for (const m of assignedMilestones) {
+  for (const m of resolvedAssignedMilestones) {
     metaMap.set(m.milestone_id, {
       title: m.title,
       projectName: m.project_name,
@@ -226,13 +236,17 @@ export async function loadWorkerOwnSubmissions(params: {
     }
   }
 
-  const uniquePaths = Array.from(
+  const allUniquePaths = Array.from(
     new Set(
       rawRows
         .map((r) => r.storage_path)
         .filter((p): p is string => Boolean(p))
     )
   );
+  const uniquePaths =
+    typeof signedLimit === "number"
+      ? allUniquePaths.slice(0, Math.max(0, signedLimit))
+      : allUniquePaths;
   const rejectedSubIds = rawRows
     .filter((r) => r.review_status === "rejected" && allowedProjectSet.has(r.project_id))
     .map((r) => r.id);

@@ -17,7 +17,6 @@ import {
   Input,
 } from "@/components/ui";
 import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
-import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
 const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
@@ -181,6 +180,7 @@ export function SettingsClient({
       return;
     }
 
+    const { updatePasswordSchema } = await import("@/lib/domain/schemas");
     const parsed = updatePasswordSchema.safeParse({
       newPassword,
       confirmPassword,

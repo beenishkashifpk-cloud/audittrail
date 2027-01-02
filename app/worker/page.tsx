@@ -58,15 +58,10 @@ async function WorkerDashboardLoader() {
     .filter((m) => m.role === "worker")
     .map((m) => m.project_id);
 
-  const assignedRes = await supabase.rpc("get_worker_assigned_milestones");
-  if (assignedRes.error) {
-    console.error("[worker-dashboard:MILESTONES_LOAD_FAILED]", {
-      hasError: true,
-    });
-  }
-
-  const milestones = ((assignedRes.data as WorkerAssignedMilestone[] | null) ?? []).map(
-    (m) => ({
+  const assignedPromise = (async () =>
+    supabase.rpc("get_worker_assigned_milestones"))();
+  const milestonesPromise = assignedPromise.then((assignedRes) =>
+    ((assignedRes.data as WorkerAssignedMilestone[] | null) ?? []).map((m) => ({
       ...m,
       site_radius_meters: Number(m.site_radius_meters),
       max_acceptable_gps_accuracy_meters:
@@ -77,17 +72,29 @@ async function WorkerDashboardLoader() {
         m.gps_borderline_band_meters !== null
           ? Number(m.gps_borderline_band_meters)
           : null,
-    })
+    }))
   );
 
-  const { rows: submissionRows, loadError: subsLoadError } =
-    await loadWorkerOwnSubmissions({
+  const [assignedRes, milestones, subsRes] = await Promise.all([
+    assignedPromise,
+    milestonesPromise,
+    loadWorkerOwnSubmissions({
       supabase,
       userId: ctx.userId,
       workerProjectIds,
       limit: 20,
-      assignedMilestones: milestones,
+      signedLimit: 3,
+      assignedMilestones: milestonesPromise,
+    }),
+  ]);
+
+  if (assignedRes.error) {
+    console.error("[worker-dashboard:MILESTONES_LOAD_FAILED]", {
+      hasError: true,
     });
+  }
+
+  const { rows: submissionRows, loadError: subsLoadError } = subsRes;
 
   const loadError = Boolean(assignedRes.error || subsLoadError);
 

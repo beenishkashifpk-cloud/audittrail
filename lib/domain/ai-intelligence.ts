@@ -1,21 +1,25 @@
 import { z } from "zod";
 import { classifyMilestoneDeadline } from "@/lib/domain/manager-dashboard";
-import { pluralize } from "@/lib/domain/manager-labels";
+import {
+  BRIEF_PRIORITY_LEVELS,
+  SUGGESTED_ASSISTANT_QUESTIONS,
+  buildDeterministicBriefText,
+  computeWeeklyPeriodWindow,
+  formatCustomerFriendlyAiError,
+  type BriefPriority,
+} from "./ai-ui";
+
+export {
+  BRIEF_PRIORITY_LEVELS,
+  SUGGESTED_ASSISTANT_QUESTIONS,
+  buildDeterministicBriefText,
+  computeWeeklyPeriodWindow,
+  formatCustomerFriendlyAiError,
+};
+export type { BriefPriority };
 
 export const INTELLIGENCE_PROMPT_VERSION = "intelligence-v1";
 export const PORTFOLIO_BRIEF_SCOPE_ID = "00000000-0000-4000-8000-000000000000";
-
-export const SUGGESTED_ASSISTANT_QUESTIONS = [
-  "What needs my attention today?",
-  "Which milestones are overdue?",
-  "Which submissions are waiting for review?",
-  "Summarise my project progress.",
-  "What should I review next?",
-  "Which project activities need follow-up?",
-] as const;
-
-export const BRIEF_PRIORITY_LEVELS = ["high", "medium", "low"] as const;
-export type BriefPriority = (typeof BRIEF_PRIORITY_LEVELS)[number];
 
 export interface SanitizedOpenMilestoneSnapshot {
   title: string;
@@ -281,37 +285,6 @@ export const assistantRequestBodySchema = z
   })
   .strict();
 
-/**
- * Plain, customer-friendly error messages adhering to Section 4 wording rules.
- * Never exposes technical AI, model, token, or database implementation jargon.
- */
-export function formatCustomerFriendlyAiError(errorCode: string | null): string {
-  switch (errorCode) {
-    case "PROVIDER_QUOTA_EXHAUSTED":
-    case "APP_DAILY_CAP_REACHED":
-      return "Smart assistance has reached its current usage limit. You can still review all project numbers below.";
-    case "PROVIDER_TIMEOUT":
-      return "We couldn't generate the summary in time. Your project information is safe — please try again.";
-    case "PROVIDER_UNAVAILABLE":
-    case "PROVIDER_AUTH_ERROR":
-    case "AI_DISABLED":
-    case "AI_NOT_CONFIGURED":
-      return "Smart assistance is temporarily unavailable. You can still review all project information directly below.";
-    case "EMPTY_AI_OUTPUT":
-    case "INVALID_AI_JSON":
-    case "INVALID_AI_SCHEMA":
-      return "We couldn't generate the summary right now. Please try again.";
-    case "INSUFFICIENT_PROJECT_INFO":
-      return "Not enough project information is available yet.";
-    case "RATE_LIMITED":
-      return "Too many requests right now. Please wait a moment and try again.";
-    case "RATE_LIMIT_UNAVAILABLE":
-      return "Smart assistance is temporarily unavailable. Please try again in a moment.";
-    default:
-      return "Something went wrong. Please try again.";
-  }
-}
-
 export function extractStrictJsonObject<T>(
   rawText: string | null | undefined,
   schema: z.ZodType<T>
@@ -414,109 +387,6 @@ export function resolveSafeReferencedProjects(params: {
     }
   }
   return refs;
-}
-
-export function computeWeeklyPeriodWindow(now = new Date()): {
-  periodStartIso: string;
-  periodEndIso: string;
-  periodKey: string;
-  periodLabel: string;
-} {
-  // Exact 7-day rolling UTC window ending at today's UTC end so weekly metrics stay deterministic per day.
-  const end = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999)
-  );
-  const start = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6, 0, 0, 0, 0)
-  );
-
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  const startKey = start.toISOString().slice(0, 10);
-  const endKey = end.toISOString().slice(0, 10);
-  return {
-    periodStartIso: start.toISOString(),
-    periodEndIso: end.toISOString(),
-    periodKey: `${startKey}_${endKey}`,
-    periodLabel: `${fmt.format(start)} – ${fmt.format(end)}`,
-  };
-}
-
-/**
- * Deterministic fallback narrative for Progress Brief when data is insufficient
- * or when smart commentary is not requested yet. Never invents percentages or dates.
- */
-export function buildDeterministicBriefText(
-  snapshot: DeterministicProjectSnapshot
-): {
-  headline: string;
-  overallProgress: string;
-  milestoneAndBacklog: string;
-  weatherSummary: string;
-} {
-  if (snapshot.projectCount === 0) {
-    return {
-      headline: "No projects are assigned to you yet.",
-      overallProgress:
-        "Not enough information is available yet. Create or open a project to track milestones and photo submissions.",
-      milestoneAndBacklog:
-        "There are no milestones or photo submissions on record yet.",
-      weatherSummary: "Not enough information is available yet.",
-    };
-  }
-
-  if (snapshot.totalMilestones === 0) {
-    return {
-      headline: `Not enough project information is available yet for ${snapshot.projectName}.`,
-      overallProgress:
-        "Not enough information is available yet. Add milestones and site details to start tracking progress.",
-      milestoneAndBacklog: `${pluralize(snapshot.totalSubmissions, "submission")} recorded, with 0 milestones created so far.`,
-      weatherSummary: snapshot.hasWeatherData
-        ? `${pluralize(snapshot.weatherEvaluatedRecords, "weather check")} recorded on site.`
-        : "Not enough information is available yet.",
-    };
-  }
-
-  const headline =
-    snapshot.overdueMilestones > 0
-      ? `${pluralize(snapshot.overdueMilestones, "milestone")} overdue and ${pluralize(snapshot.pendingReviewSubmissions, "submission")} waiting for review.`
-      : snapshot.pendingReviewSubmissions > 0
-      ? `Your project is moving ahead with ${pluralize(snapshot.pendingReviewSubmissions, "submission")} waiting for review.`
-      : `${snapshot.completedMilestones} of ${pluralize(snapshot.totalMilestones, "milestone")} completed with no overdue deadlines.`;
-
-  const overallProgress = `${snapshot.completedMilestones} of ${pluralize(
-    snapshot.totalMilestones,
-    "milestone"
-  )} completed (${snapshot.completionPercent ?? 0}%). ${pluralize(
-    snapshot.pendingMilestones,
-    "milestone"
-  )} still open.`;
-
-  const milestoneAndBacklog = `${pluralize(
-    snapshot.pendingReviewSubmissions,
-    "submission"
-  )} waiting for your review, ${pluralize(
-    snapshot.overdueMilestones,
-    "overdue milestone"
-  )}, and ${pluralize(snapshot.dueSoonMilestones, "milestone")} due soon.`;
-
-  const weatherSummary = snapshot.hasWeatherData
-    ? `${pluralize(snapshot.weatherEvaluatedRecords, "weather record")} checked, with ${pluralize(
-        snapshot.rainExemptDays,
-        "rain-affected day"
-      )} recorded.${snapshot.maxRainfallMm !== null ? ` Highest recorded rainfall was ${snapshot.maxRainfallMm} mm.` : ""}`
-    : "Not enough information is available yet.";
-
-  return {
-    headline,
-    overallProgress,
-    milestoneAndBacklog,
-    weatherSummary,
-  };
 }
 
 export function classifyDeadlinesCount(

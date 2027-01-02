@@ -20,10 +20,12 @@ import { Alert, Badge, Button, LocalDateTime, type BadgeTone } from "@/component
 import {
   SUGGESTED_ASSISTANT_QUESTIONS,
   buildDeterministicBriefText,
-  type AssistantAnswerPayload,
   type BriefPriority,
-  type ProjectBriefResponsePayload,
-  type WeeklyReportResponsePayload,
+} from "@/lib/domain/ai-ui";
+import type {
+  AssistantAnswerPayload,
+  ProjectBriefResponsePayload,
+  WeeklyReportResponsePayload,
 } from "@/lib/domain/ai-intelligence";
 import { pluralize } from "@/lib/domain/manager-labels";
 import { cn } from "@/lib/utils/cn";

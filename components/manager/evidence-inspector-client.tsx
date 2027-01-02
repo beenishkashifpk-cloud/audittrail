@@ -35,7 +35,7 @@ import {
 import {
   getApproveModalAiWarning,
   hasRejectionLikeNoteWording,
-} from "@/lib/domain/ai-evidence";
+} from "@/lib/domain/ai-ui";
 import { formatCoordinates } from "@/lib/domain/geofence";
 import {
   formatImageFormatLabel,

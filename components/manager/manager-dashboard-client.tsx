@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -41,13 +42,17 @@ import {
   SystemVerificationPill,
   type BadgeTone,
 } from "@/components/ui";
-import { CreateProjectModal } from "./create-project-modal";
 import {
   formatAiMatchLabel,
   formatAiQualityLabel,
   type AiImageQuality,
   type AiMilestoneMatch,
-} from "@/lib/domain/ai-evidence";
+} from "@/lib/domain/ai-ui";
+
+const CreateProjectModal = dynamic(
+  () => import("./create-project-modal").then((m) => m.CreateProjectModal),
+  { ssr: false }
+);
 import { formatHumanDistanceAway } from "@/lib/domain/display-text";
 import {
   classifyMilestoneDeadline,
@@ -158,6 +163,7 @@ export interface ManagerDashboardClientProps {
   initialIntelligenceTab?: IntelligenceTabId;
   initialBrief?: ProjectBriefResponsePayload;
   initialWeeklyReport?: WeeklyReportResponsePayload;
+  intelligenceSlot?: React.ReactNode;
   hasAnyProjects?: boolean;
   reviewItems?: DashboardReviewCardItem[];
   aiInsights?: DashboardAiInsightItem[];
@@ -237,6 +243,7 @@ export function ManagerDashboardClient({
   initialIntelligenceTab = "brief",
   initialBrief,
   initialWeeklyReport,
+  intelligenceSlot,
   hasAnyProjects = false,
   reviewItems = [],
   aiInsights = [],
@@ -316,7 +323,7 @@ export function ManagerDashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {showAiInsights && initialBrief && (
+            {showAiInsights && (intelligenceSlot || initialBrief) && (
               <a
                 href="#project-intelligence"
                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/70 sm:text-sm"
@@ -1210,18 +1217,19 @@ export function ManagerDashboardClient({
         </div>
 
         {/* Section C-2 — Manager AI Intelligence Center (Progress Brief · Assistant · Weekly Report) */}
-        {showAiInsights && initialBrief && initialWeeklyReport && (
-          <AiIntelligenceCenter
-            projects={
-              intelligenceProjects ??
-              projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))
-            }
-            initialProjectId={initialIntelligenceProjectId}
-            initialTab={initialIntelligenceTab}
-            initialBrief={initialBrief}
-            initialWeeklyReport={initialWeeklyReport}
-          />
-        )}
+        {intelligenceSlot ??
+          (showAiInsights && initialBrief && initialWeeklyReport ? (
+            <AiIntelligenceCenter
+              projects={
+                intelligenceProjects ??
+                projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))
+              }
+              initialProjectId={initialIntelligenceProjectId}
+              initialTab={initialIntelligenceTab}
+              initialBrief={initialBrief}
+              initialWeeklyReport={initialWeeklyReport}
+            />
+          ) : null)}
 
         {/* Section D — Recent Activity (Balanced Full-Width Bottom Activity Feed) */}
         <section

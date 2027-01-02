@@ -65,37 +65,45 @@ async function WorkerSubmissionsLoader() {
     .filter((m) => m.role === "worker")
     .map((m) => m.project_id);
 
-  const assignedRes = await supabase.rpc("get_worker_assigned_milestones");
+  const assignedPromise = (async () =>
+    supabase.rpc("get_worker_assigned_milestones"))();
+  const mappedAssignedPromise = assignedPromise.then((assignedRes) =>
+    (
+      (assignedRes.data as Array<{
+        milestone_id: string;
+        project_name: string;
+        title: string;
+        site_name: string;
+        site_radius_meters: number;
+        status: MilestoneStatus;
+        submission_count: number;
+        review_notes: string | null;
+        max_resubmissions: number | null;
+      }> | null) ?? []
+    ).map((m) => ({
+      ...m,
+      site_radius_meters: Number(m.site_radius_meters),
+    }))
+  );
+
+  const [assignedRes, subsRes] = await Promise.all([
+    assignedPromise,
+    loadWorkerOwnSubmissions({
+      supabase,
+      userId: ctx.userId,
+      workerProjectIds,
+      limit: 50,
+      assignedMilestones: mappedAssignedPromise,
+    }),
+  ]);
+
   if (assignedRes.error) {
     console.error("[worker-submissions:MILESTONES_FAILED]", {
       hasError: true,
     });
   }
 
-  const assignedMilestones = (
-    (assignedRes.data as Array<{
-      milestone_id: string;
-      project_name: string;
-      title: string;
-      site_name: string;
-      site_radius_meters: number;
-      status: MilestoneStatus;
-      submission_count: number;
-      review_notes: string | null;
-      max_resubmissions: number | null;
-    }> | null) ?? []
-  ).map((m) => ({
-    ...m,
-    site_radius_meters: Number(m.site_radius_meters),
-  }));
-
-  const { rows, loadError: subsLoadError } = await loadWorkerOwnSubmissions({
-    supabase,
-    userId: ctx.userId,
-    workerProjectIds,
-    limit: 50,
-    assignedMilestones,
-  });
+  const { rows, loadError: subsLoadError } = subsRes;
 
   const loadError = Boolean(assignedRes.error || subsLoadError);
   const aiEnabled = isAiEvidenceFeatureActive();

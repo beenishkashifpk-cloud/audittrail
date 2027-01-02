@@ -15,13 +15,15 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Alert, Badge, Button } from "@/components/ui";
-import { computeWeeklyPeriodWindow } from "@/lib/domain/ai-intelligence";
 import {
   CLIENT_ASSISTANT_STARTER_QUESTIONS,
   buildClientDeterministicProgressFallback,
-  type ClientAssistantResponsePayload,
-  type ClientProgressSummaryResponse,
-  type ClientWeeklyUpdateResponse,
+  computeWeeklyPeriodWindow,
+} from "@/lib/domain/ai-ui";
+import type {
+  ClientAssistantResponsePayload,
+  ClientProgressSummaryResponse,
+  ClientWeeklyUpdateResponse,
 } from "@/lib/domain/client-ai";
 import { formatClientPlural } from "@/lib/domain/client-labels";
 import type { ClientPortalOverview } from "@/lib/domain/client-portal";

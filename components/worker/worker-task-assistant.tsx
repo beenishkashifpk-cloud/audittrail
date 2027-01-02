@@ -10,10 +10,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
-import {
-  WORKER_ASSISTANT_STARTER_QUESTIONS,
-  type WorkerAssistantResponsePayload,
-} from "@/lib/domain/worker-ai";
+import { WORKER_ASSISTANT_STARTER_QUESTIONS } from "@/lib/domain/ai-ui";
+import type { WorkerAssistantResponsePayload } from "@/lib/domain/worker-ai";
 import { cn } from "@/lib/utils/cn";
 
 interface WorkerTurn {

@@ -38,7 +38,6 @@ import type {
   AdminUserRecord,
 } from "@/lib/domain/admin";
 import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
-import { adminCreateUserSchema } from "@/lib/domain/schemas";
 import type { ProjectRole, ProjectStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -252,6 +251,7 @@ export function AdminDashboardClient({
       emailConfirmed: newEmailConfirmed,
     };
 
+    const { adminCreateUserSchema } = await import("@/lib/domain/schemas");
     const parsed = adminCreateUserSchema.safeParse(payload);
     if (!parsed.success) {
       setCreateError(

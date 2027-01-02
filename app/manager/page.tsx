@@ -6,7 +6,11 @@ import {
   type DashboardReviewCardItem,
   type DashboardWeatherSummary,
 } from "@/components/manager/manager-dashboard-client";
-import type { IntelligenceTabId } from "@/components/manager/ai-intelligence-center";
+import {
+  AiIntelligenceCenter,
+  type IntelligenceProjectOption,
+  type IntelligenceTabId,
+} from "@/components/manager/ai-intelligence-center";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
 import { aiAnalysisResultSchema } from "@/lib/domain/ai-evidence";
@@ -403,24 +407,24 @@ async function ManagerDashboardLoader({
       ? requestedProjectId
       : null;
 
-  const [initialBriefRes, initialWeeklyRes] = showAiInsights
-    ? await Promise.all([
-        getProjectIntelligenceBrief({
-          userId: ctx.userId,
-          projectId: initialScopedProjectId,
-        }),
-        getWeeklyProjectReport({
-          userId: ctx.userId,
-          projectId: initialScopedProjectId,
-        }),
-      ])
-    : [null, null];
+  const intelligenceProjects: IntelligenceProjectOption[] = projectsList.map(
+    (p) => ({
+      id: p.id as string,
+      name: p.name as string,
+      code: (p.code as string | null) ?? null,
+    })
+  );
 
-  const intelligenceProjects = projectsList.map((p) => ({
-    id: p.id as string,
-    name: p.name as string,
-    code: (p.code as string | null) ?? null,
-  }));
+  const intelligenceSlot = showAiInsights ? (
+    <Suspense fallback={<IntelligenceCenterSkeleton />}>
+      <ManagerIntelligenceSlot
+        userId={ctx.userId}
+        projects={intelligenceProjects}
+        initialProjectId={initialScopedProjectId}
+        initialTab={requestedIntelTab ?? "brief"}
+      />
+    </Suspense>
+  ) : undefined;
 
   return (
     <ManagerDashboardClient
@@ -432,10 +436,7 @@ async function ManagerDashboardLoader({
       intelligenceProjects={intelligenceProjects}
       initialIntelligenceProjectId={initialScopedProjectId}
       initialIntelligenceTab={requestedIntelTab}
-      initialBrief={initialBriefRes?.ok ? initialBriefRes.data : undefined}
-      initialWeeklyReport={
-        initialWeeklyRes?.ok ? initialWeeklyRes.data : undefined
-      }
+      intelligenceSlot={intelligenceSlot}
       hasAnyProjects={projectsList.length > 0}
       reviewItems={reviewItems}
       aiInsights={aiInsights}
@@ -444,6 +445,62 @@ async function ManagerDashboardLoader({
       milestonesNeedingAttention={milestonesNeedingAttention}
       recentActivity={recentActivity}
       loadErrors={loadErrors}
+    />
+  );
+}
+
+function IntelligenceCenterSkeleton() {
+  return (
+    <section
+      aria-label="Loading AI Intelligence Center"
+      className="manager-section-panel manager-no-print"
+    >
+      <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
+        <div className="h-5 w-48 animate-pulse rounded bg-[#E2E8F0]" />
+        <div className="h-8 w-36 animate-pulse rounded-lg bg-[#E2E8F0]" />
+      </div>
+      <div className="space-y-3 p-5">
+        <div className="h-4 w-3/4 animate-pulse rounded bg-[#EDF2F7]" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-[#EDF2F7]" />
+        <div className="h-24 w-full animate-pulse rounded-lg bg-[#F8FAFC]" />
+      </div>
+    </section>
+  );
+}
+
+async function ManagerIntelligenceSlot({
+  userId,
+  projects,
+  initialProjectId,
+  initialTab,
+}: {
+  userId: string;
+  projects: IntelligenceProjectOption[];
+  initialProjectId: string | null;
+  initialTab: IntelligenceTabId;
+}) {
+  const [initialBriefRes, initialWeeklyRes] = await Promise.all([
+    getProjectIntelligenceBrief({
+      userId,
+      projectId: initialProjectId,
+    }),
+    getWeeklyProjectReport({
+      userId,
+      projectId: initialProjectId,
+    }),
+  ]);
+
+  if (!initialBriefRes.ok || !initialWeeklyRes.ok) {
+    return null;
+  }
+
+  return (
+    <AiIntelligenceCenter
+      projects={projects}
+      initialProjectId={initialProjectId}
+      initialTab={initialTab}
+      initialBrief={initialBriefRes.data}
+      initialWeeklyReport={initialWeeklyRes.data}
     />
   );
 }

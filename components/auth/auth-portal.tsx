@@ -28,13 +28,9 @@ import {
 } from "@/lib/domain/auth-feedback";
 import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { sanitizeRedirectPath } from "@/lib/domain/routing";
-import {
-  loginSchema,
-  resetRequestSchema,
-  signUpWithConfirmSchema,
-  updatePasswordSchema,
-} from "@/lib/domain/schemas";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+const loadAuthSchemas = () => import("@/lib/domain/schemas");
+const loadBrowserSupabase = () =>
+  import("@/lib/supabase/client").then((m) => m.createBrowserSupabaseClient());
 import { cn } from "@/lib/utils/cn";
 
 export interface AuthPortalProps {
@@ -176,20 +172,46 @@ export function AuthPortal({
 
   React.useEffect(() => {
     if (!supabaseConfigured) return;
-    const supabase = createBrowserSupabaseClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setMode("reset");
-        setFeedback(null);
-        setFieldErrors({});
-        setRecoveryCompleted(false);
-        setRecoverySessionActive(true);
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+    let idleId: number | null = null;
+
+    const attachAuthListener = () => {
+      void loadBrowserSupabase().then((supabase) => {
+        if (!active) return;
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((event) => {
+          if (event === "PASSWORD_RECOVERY") {
+            setMode("reset");
+            setFeedback(null);
+            setFieldErrors({});
+            setRecoveryCompleted(false);
+            setRecoverySessionActive(true);
+          }
+        });
+        unsubscribe = () => subscription.unsubscribe();
+      });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function" && mode !== "reset") {
+      idleId = win.requestIdleCallback(attachAuthListener, { timeout: 1200 });
+    } else {
+      attachAuthListener();
+    }
+
+    return () => {
+      active = false;
+      if (idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
       }
-    });
-    return () => subscription.unsubscribe();
-  }, [supabaseConfigured]);
+      unsubscribe?.();
+    };
+  }, [supabaseConfigured, mode]);
 
   const clearFieldError = (field: keyof FieldErrors) => {
     setFieldErrors((prev) => {
@@ -224,6 +246,7 @@ export function AuthPortal({
     setShowResendVerification(false);
     setFieldErrors({});
 
+    const { loginSchema } = await loadAuthSchemas();
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
       const nextErrors: FieldErrors = {};
@@ -256,7 +279,7 @@ export function AuthPortal({
     setLoading(true);
     let navigating = false;
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await loadBrowserSupabase();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
@@ -317,6 +340,7 @@ export function AuthPortal({
     setShowResendVerification(false);
     setFieldErrors({});
 
+    const { signUpWithConfirmSchema } = await loadAuthSchemas();
     const parsed = signUpWithConfirmSchema.safeParse({
       fullName,
       email,
@@ -359,7 +383,7 @@ export function AuthPortal({
 
     setLoading(true);
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await loadBrowserSupabase();
       const redirectTo = `${window.location.origin}/auth/callback`;
       // SECURITY: Never send a role claim from public signup; DB trigger enforces 'member'
       const { data, error: signUpError } = await supabase.auth.signUp({
@@ -413,6 +437,7 @@ export function AuthPortal({
     setResendFeedback(null);
     setFieldErrors({});
 
+    const { resetRequestSchema } = await loadAuthSchemas();
     const parsed = resetRequestSchema.safeParse({ email });
     if (!parsed.success) {
       const message =
@@ -438,7 +463,7 @@ export function AuthPortal({
 
     setLoading(true);
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await loadBrowserSupabase();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         parsed.data.email,
         {
@@ -485,6 +510,7 @@ export function AuthPortal({
     setFeedback(null);
     setFieldErrors({});
 
+    const { updatePasswordSchema } = await loadAuthSchemas();
     const parsed = updatePasswordSchema.safeParse({
       newPassword,
       confirmPassword: confirmNewPassword,
@@ -603,7 +629,7 @@ export function AuthPortal({
 
     setResending(true);
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await loadBrowserSupabase();
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
         email: targetEmail,

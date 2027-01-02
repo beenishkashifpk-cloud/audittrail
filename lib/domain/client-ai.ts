@@ -1,16 +1,17 @@
 import { z } from "zod";
-import { formatClientPlural } from "@/lib/domain/client-labels";
+import {
+  CLIENT_ASSISTANT_STARTER_QUESTIONS,
+  buildClientDeterministicProgressFallback,
+  formatClientAiError,
+} from "./ai-ui";
+
+export {
+  CLIENT_ASSISTANT_STARTER_QUESTIONS,
+  buildClientDeterministicProgressFallback,
+  formatClientAiError,
+};
 
 export const CLIENT_AI_PROMPT_VERSION = "client-v1";
-
-export const CLIENT_ASSISTANT_STARTER_QUESTIONS = [
-  "What is the current progress of my project?",
-  "Which milestones are completed?",
-  "What is happening with the current milestone?",
-  "What happens next?",
-  "Has there been an update to my project?",
-  "Are there any confirmed delays?",
-] as const;
 
 export const clientProgressSummaryResultSchema = z
   .object({
@@ -292,27 +293,6 @@ export const clientAssistantRequestSchema = z
   })
   .strict();
 
-export function formatClientAiError(errorCode: string | null): string {
-  switch (errorCode) {
-    case "PROVIDER_QUOTA_EXHAUSTED":
-    case "APP_DAILY_CAP_REACHED":
-      return "Smart project summaries have reached today's usage limit. Your confirmed project details remain available below.";
-    case "PROVIDER_TIMEOUT":
-      return "We could not finish creating the summary in time. Your project information is safe — please try again.";
-    case "PROVIDER_UNAVAILABLE":
-    case "PROVIDER_AUTH_ERROR":
-    case "AI_DISABLED":
-    case "AI_NOT_CONFIGURED":
-      return "AI summaries are temporarily unavailable. All verified milestones and approved photos remain visible below.";
-    case "RATE_LIMITED":
-      return "Please wait a moment before requesting another AI summary.";
-    case "RATE_LIMIT_UNAVAILABLE":
-      return "Smart project summaries are temporarily unavailable. Please try again shortly.";
-    default:
-      return "We could not prepare the summary right now. Please try again.";
-  }
-}
-
 export function resolveSafeClientActions(params: {
   rawTargets: ClientAssistantAiRaw["action_targets"];
   authorizedProjectIds: ReadonlySet<string>;
@@ -363,65 +343,6 @@ export function resolveSafeClientActions(params: {
   }
 
   return links;
-}
-
-export function buildClientDeterministicProgressFallback(
-  snapshot: ClientSafeProjectSnapshot
-): ClientProgressSummaryAiResult {
-  if (snapshot.projectCount === 0 || snapshot.totalMilestones === 0) {
-    return {
-      headline: `No scheduled stages are recorded yet for ${snapshot.projectName}.`,
-      overall_progress_summary:
-        "Project milestones have not been published yet. Once your Project Manager schedules work stages and approves finished photos, confirmed progress will appear here.",
-      completed_milestones_summary: "0 milestones have been completed and approved so far.",
-      current_and_upcoming_summary:
-        "No upcoming milestone schedule is available yet.",
-      delays_and_changes_summary: snapshot.delayVisibilityEnabled
-        ? "No confirmed delays are currently recorded."
-        : "No client-visible delays are reported.",
-      what_to_expect_next: [
-        "Check back after your Project Manager publishes project milestones.",
-      ],
-      data_confidence_note:
-        "Limited project schedule details are available right now.",
-      insufficient_data: true,
-    };
-  }
-
-  const pct = snapshot.progressPercent ?? 0;
-  return {
-    headline: `${snapshot.completedMilestones} of ${formatClientPlural(
-      snapshot.totalMilestones,
-      "milestone"
-    )} completed (${pct}%) on ${snapshot.projectName}.`,
-    overall_progress_summary: `${snapshot.completedMilestones} of ${snapshot.totalMilestones} milestones are officially approved (${pct}%), with ${formatClientPlural(
-      snapshot.approvedPhotosCount,
-      "approved photo"
-    )} published for your review.`,
-    completed_milestones_summary:
-      snapshot.completedMilestoneTitles.length > 0
-        ? `Completed milestones: ${snapshot.completedMilestoneTitles.join(", ")}.`
-        : "No milestones have been marked completed yet.",
-    current_and_upcoming_summary: snapshot.currentOrNextMilestone
-      ? `Current active stage: ${snapshot.currentOrNextMilestone.title} at ${snapshot.currentOrNextMilestone.siteName} (target date ${snapshot.currentOrNextMilestone.dueDate}).`
-      : "All scheduled milestones are currently completed.",
-    delays_and_changes_summary:
-      snapshot.delayVisibilityEnabled && snapshot.confirmedDelayCount > 0
-        ? `${formatClientPlural(
-            snapshot.confirmedDelayCount,
-            "confirmed delay update"
-          )} recorded on your project schedule.`
-        : "No confirmed delays are recorded in your visible project updates.",
-    what_to_expect_next: snapshot.currentOrNextMilestone
-      ? [
-          `Next expected update is completion and review of ${snapshot.currentOrNextMilestone.title}.`,
-          "Approved site photos will appear in your Approved Photos gallery once verified.",
-        ]
-      : ["Review your completed milestones and approved photos in the gallery."],
-    data_confidence_note:
-      "Based strictly on confirmed project milestones and manager-approved photos.",
-    insufficient_data: false,
-  };
 }
 
 const CLIENT_SAFETY_HEADER = [

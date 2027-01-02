@@ -1,19 +1,24 @@
 import { z } from "zod";
 import {
   AI_IMAGE_QUALITY_ISSUES,
-  type AiImageQualityIssue,
-} from "@/lib/domain/ai-evidence";
+  NO_CLEAR_MANAGER_REASON_MESSAGE,
+  WORKER_ASSISTANT_STARTER_QUESTIONS,
+  formatWorkerAiError,
+  formatWorkerPhotoIssue,
+  formatWorkerPhotoQualityLabel,
+  formatWorkerVisibilityLabel,
+} from "./ai-ui";
+
+export {
+  NO_CLEAR_MANAGER_REASON_MESSAGE,
+  WORKER_ASSISTANT_STARTER_QUESTIONS,
+  formatWorkerAiError,
+  formatWorkerPhotoIssue,
+  formatWorkerPhotoQualityLabel,
+  formatWorkerVisibilityLabel,
+};
 
 export const WORKER_AI_PROMPT_VERSION = "worker-v1";
-
-export const WORKER_ASSISTANT_STARTER_QUESTIONS = [
-  "What work should I complete next?",
-  "Explain my current task.",
-  "Which submission needs my attention?",
-  "What should I include in my next photo?",
-  "What does this milestone require?",
-  "What should I correct before resubmitting?",
-] as const;
 
 export const workerPhotoCheckResultSchema = z
   .object({
@@ -174,104 +179,6 @@ export interface WorkerAssistantResponsePayload {
   followUpQuestions: string[];
   dailyRemaining: number;
   dailyLimit: number;
-}
-
-export const NO_CLEAR_MANAGER_REASON_MESSAGE =
-  "Please contact your Manager for clarification before submitting again.";
-
-/**
- * Maps internal/provider codes strictly to friendly non-technical Worker copy.
- */
-export function formatWorkerAiError(
-  errorCode: string | null,
-  context: "photo" | "guidance" | "rejection" | "assistant" = "photo"
-): string {
-  switch (errorCode) {
-    case "PROVIDER_QUOTA_EXHAUSTED":
-    case "APP_DAILY_CAP_REACHED":
-      return context === "photo"
-        ? "Smart assistance has reached its current usage limit. You can still submit your photo normally."
-        : "Smart assistance has reached its current usage limit. Please review your task details or try again tomorrow.";
-    case "RATE_LIMITED":
-      return context === "photo"
-        ? "You checked photos several times in a row. Wait a moment, or go ahead and submit your photo."
-        : "Too many questions right now. Please wait a moment and try again.";
-    case "FILE_TOO_LARGE":
-      return "This photo is too large to check. Take a fresh photo and try again.";
-    case "INVALID_IMAGE":
-      return "Only JPEG, PNG, or WebP site photos can be checked.";
-    case "AI_DISABLED":
-    case "AI_NOT_CONFIGURED":
-    case "PROVIDER_UNAVAILABLE":
-    case "PROVIDER_AUTH_ERROR":
-    case "PROVIDER_TIMEOUT":
-    case "RATE_LIMIT_UNAVAILABLE":
-      return context === "photo"
-        ? "We couldn't check this photo right now. You can still submit it."
-        : "Smart assistance is temporarily unavailable. Please try again shortly.";
-    case "EMPTY_AI_OUTPUT":
-    case "INVALID_AI_JSON":
-    case "INVALID_AI_SCHEMA":
-      return context === "photo"
-        ? "We couldn't check this photo right now. You can still submit it."
-        : "Something went wrong. Please try again.";
-    default:
-      return context === "photo"
-        ? "We couldn't check this photo right now. You can still submit it."
-        : "Something went wrong. Please try again.";
-  }
-}
-
-export function formatWorkerPhotoQualityLabel(
-  quality: WorkerPhotoCheckResult["photo_quality"]
-): string {
-  switch (quality) {
-    case "good":
-      return "Clear";
-    case "usable":
-      return "Usable";
-    case "poor":
-    default:
-      return "Needs retake";
-  }
-}
-
-export function formatWorkerVisibilityLabel(
-  visibility: WorkerPhotoCheckResult["work_visibility"]
-): string {
-  switch (visibility) {
-    case "clear":
-      return "Work clearly visible";
-    case "partly_visible":
-      return "Work partly visible";
-    case "unclear":
-      return "Work unclear";
-    case "not_visible":
-    default:
-      return "Work not visible";
-  }
-}
-
-export function formatWorkerPhotoIssue(issue: AiImageQualityIssue): string {
-  switch (issue) {
-    case "blur":
-      return "Blurry image";
-    case "low_light":
-      return "Too dark";
-    case "overexposed":
-      return "Too bright / washed out";
-    case "glare":
-      return "Strong glare";
-    case "obstruction":
-      return "View is blocked";
-    case "low_resolution":
-      return "Too small / low detail";
-    case "extreme_angle":
-      return "Hard-to-see angle";
-    case "none":
-    default:
-      return "No issues";
-  }
 }
 
 export function resolveSafeWorkerActions(params: {

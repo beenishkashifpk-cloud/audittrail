@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, FolderKanban, Plus, RefreshCw, Search } from "lucide-react";
@@ -16,11 +17,15 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
-import { CreateProjectModal } from "./create-project-modal";
 import {
   formatProjectStatusLabel,
   pluralize,
 } from "@/lib/domain/manager-labels";
+
+const CreateProjectModal = dynamic(
+  () => import("./create-project-modal").then((m) => m.CreateProjectModal),
+  { ssr: false }
+);
 
 export interface ManagedProjectSummary {
   id: string;
