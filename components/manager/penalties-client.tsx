@@ -41,6 +41,8 @@ import type {
   MilestoneWeatherCheckResponse,
   PenaltyOverviewItem,
 } from "@/lib/server/penalties";
+import { formatWorkerLocationLabel } from "@/lib/domain/worker-labels";
+import type { LocationStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/utils/cn";
 
 export interface PenaltiesClientProps {
@@ -215,8 +217,13 @@ function getAssessmentBadge(status: string | undefined, enforcementEnabled: bool
         <StatusPill tone="teal">Decision Recorded</StatusPill>
       );
     case "disabled_unconfirmed":
+      return <StatusPill tone="navy">Weather Checked</StatusPill>;
     default:
-      return <StatusPill tone="canvas">Late fees off</StatusPill>;
+      return (
+        <StatusPill tone="canvas">
+          {enforcementEnabled ? "Not checked yet" : "Ready for weather check"}
+        </StatusPill>
+      );
   }
 }
 
@@ -675,16 +682,28 @@ export function PenaltiesClient({
       }
     >
       <div className="flex flex-col gap-6">
-        {/* Page description */}
-        <header className="space-y-1">
-          <h2 className="font-headline text-lg font-semibold text-[#102A43] sm:text-xl">
-            Delays &amp; Weather
-          </h2>
-          <p className="max-w-2xl text-sm text-[#52677D]">
-            Review rainfall information and understand whether weather may have
-            affected project work.
-          </p>
-        </header>
+        {/* Page context strip */}
+        <section
+          aria-label="Delays and Weather overview"
+          className="manager-context-strip flex flex-wrap items-center justify-between gap-2.5 px-4 py-3"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[#334E68]">
+            <h2 className="font-headline text-sm font-bold text-[#102A43]">
+              Delays &amp; Weather
+            </h2>
+            <span className="hidden text-[#94A3B8] sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <p className="text-sm text-[#486581]">
+              Review rainfall information and understand whether weather may have
+              affected project work.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#334E68]">
+            <CloudRain className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+            Open-Meteo estimates
+          </span>
+        </section>
 
         {/* Four Calm Summary Cards */}
         <section
@@ -701,7 +720,7 @@ export function PenaltiesClient({
             }
             tone={overview.loadErrors.weather ? "warning" : "default"}
             icon={<CloudRain className="h-4 w-4" />}
-            className="flex flex-col justify-between border-[#D9E2EC] bg-white"
+            className="manager-kpi-accent-navy flex h-full flex-col justify-between border-[#CBD5E1] border-t-[3px] bg-white"
           />
           <MetricCard
             label="Weather-Related Delay Days"
@@ -709,7 +728,7 @@ export function PenaltiesClient({
             subtext="Days accepted under project weather rules"
             tone={overview.counts.totalRainExemptDays > 0 ? "verified" : "default"}
             icon={<CheckCircle2 className="h-4 w-4" />}
-            className="flex flex-col justify-between border-[#D9E2EC] bg-white"
+            className="manager-kpi-accent-teal flex h-full flex-col justify-between border-[#CBD5E1] border-t-[3px] bg-white"
           />
           <MetricCard
             label="Awaiting Review"
@@ -718,10 +737,10 @@ export function PenaltiesClient({
             tone={overview.counts.manualReviewRequired > 0 ? "warning" : "default"}
             icon={<AlertTriangle className="h-4 w-4" />}
             className={cn(
-              "flex flex-col justify-between bg-white",
+              "flex h-full flex-col justify-between border-t-[3px] bg-white",
               overview.counts.manualReviewRequired > 0
-                ? "border-[#F4B740]"
-                : "border-[#D9E2EC]"
+                ? "manager-kpi-accent-amber border-[#F4B740]"
+                : "manager-kpi-accent-neutral border-[#CBD5E1]"
             )}
           />
           <MetricCard
@@ -730,7 +749,12 @@ export function PenaltiesClient({
             subtext={lateFeeSubtext}
             tone={enforcementEnabled ? "verified" : "default"}
             icon={<Scale className="h-4 w-4" />}
-            className="flex flex-col justify-between border-[#D9E2EC] bg-white"
+            className={cn(
+              "flex h-full flex-col justify-between border-t-[3px] bg-white",
+              enforcementEnabled
+                ? "manager-kpi-accent-teal border-[#CBD5E1]"
+                : "manager-kpi-accent-neutral border-[#CBD5E1]"
+            )}
           />
         </section>
 
@@ -753,21 +777,19 @@ export function PenaltiesClient({
         )}
 
         {/* Project Selector & Primary Action */}
-        <section className="space-y-4 rounded-xl border border-[#D9E2EC] bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+        <section className="manager-section-panel space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
               <div className="min-w-[240px] flex-1 sm:min-w-[290px] sm:max-w-md">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor="penalty-project-select"
-                    className="text-xs font-semibold text-[#102A43]"
+                    className="text-xs font-bold tracking-[0.02em] text-[#102A43] uppercase"
                   >
                     Project
                   </label>
-                  {activeProject && (
-                    <StatusPill tone={enforcementEnabled ? "teal" : "canvas"}>
-                      {enforcementEnabled ? "Late fees on" : "Late fees off"}
-                    </StatusPill>
+                  {activeProject && enforcementEnabled && (
+                    <StatusPill tone="teal">Late fees on</StatusPill>
                   )}
                 </div>
                 <select
@@ -779,7 +801,7 @@ export function PenaltiesClient({
                     if (!next) return;
                     void refreshOverview(next, { switching: true });
                   }}
-                  className="h-10 w-full rounded-lg border border-[#D9E2EC] bg-white px-3 text-sm text-[#102A43] transition-colors hover:border-[#102A43]/40 focus:border-[#102A43] focus:outline-none disabled:opacity-60"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-sm font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none disabled:opacity-60"
                 >
                   {overview.projects.length === 0 ? (
                     <option value="">No configured projects yet</option>
@@ -793,7 +815,7 @@ export function PenaltiesClient({
                 </select>
               </div>
 
-              <div className="flex flex-col gap-1 sm:pt-[26px]">
+              <div className="flex flex-col gap-1 sm:pt-[24px]">
                 <Button
                   size="md"
                   variant="accent"
@@ -805,9 +827,9 @@ export function PenaltiesClient({
                   <CloudRain className="h-4 w-4" aria-hidden="true" />
                   <span>Check Weather</span>
                 </Button>
-                <p className="text-xs text-[#52677D]">
-                  Get rainfall information for this project&apos;s site and
-                  selected date.
+                <p className="text-xs text-[#486581]">
+                  Check rainfall across recent overdue dates for this
+                  project&apos;s sites.
                 </p>
               </div>
             </div>
@@ -815,7 +837,7 @@ export function PenaltiesClient({
             {effectiveProjectId && (
               <Link
                 href={`/manager/projects/${effectiveProjectId}#settings`}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-3.5 text-xs font-semibold text-[#102A43] whitespace-nowrap transition-colors hover:bg-white md:mt-[26px]"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 text-xs font-semibold text-[#102A43] whitespace-nowrap transition-colors hover:bg-white md:mt-[24px]"
               >
                 <span>Project Settings</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -834,7 +856,7 @@ export function PenaltiesClient({
                   href={`/manager/projects/${activeProject.id}#settings`}
                   className="font-semibold text-[#0F766E] underline hover:no-underline whitespace-nowrap"
                 >
-                  Project Settings
+                  Manage in Project Settings
                 </Link>
               </div>
             </QuietNotice>
@@ -901,7 +923,7 @@ export function PenaltiesClient({
             >
               <span>{tab.label}</span>
               {Boolean(tab.badge && tab.badge > 0) && (
-                <span className="telemetry rounded-full bg-[#F4B740] px-1.5 py-0.5 text-[11px] font-bold text-[#102A43]">
+                <span className="telemetry rounded-full bg-[#F4B740] px-1.5 py-0.5 text-xs font-bold text-[#102A43]">
                   {tab.badge}
                 </span>
               )}
@@ -945,18 +967,25 @@ export function PenaltiesClient({
                 return (
                   <article
                     key={item.milestoneId}
-                    className="space-y-4 rounded-xl border border-[#D9E2EC] bg-white p-4 shadow-[var(--shadow-card)] sm:p-5"
+                    className={cn(
+                      "manager-project-card space-y-4 border-t-[3px] p-4 sm:p-5",
+                      a?.status === "manual_review_required"
+                        ? "border-t-[#F4B740]"
+                        : a?.status === "overridden"
+                        ? "border-t-[#0F766E]"
+                        : "border-t-[#102A43]"
+                    )}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-headline text-base font-semibold text-[#102A43]">
+                          <h3 className="font-headline text-base font-bold text-[#102A43]">
                             {item.milestoneTitle}
                           </h3>
                           <MilestoneStatusPill status={item.milestoneStatus} />
                           {getAssessmentBadge(a?.status, item.enforcementEnabled)}
                         </div>
-                        <p className="text-xs text-[#52677D]">
+                        <p className="text-xs text-[#486581]">
                           {item.siteName} · Time zone:{" "}
                           <span className="telemetry">{item.siteTimezone}</span> ·
                           Due{" "}
@@ -971,8 +1000,8 @@ export function PenaltiesClient({
 
                       <div className="flex flex-wrap items-center gap-2">
                         {effectiveAmount !== null && (
-                          <div className="rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-3 py-1.5 text-right">
-                            <p className="text-[11px] font-semibold text-[#52677D] uppercase">
+                          <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-right">
+                            <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                               {a?.status === "overridden"
                                 ? "Adjusted Amount"
                                 : "Late-Fee Amount"}
@@ -1048,24 +1077,29 @@ export function PenaltiesClient({
                         </p>
                       </div>
                       <div>
-                        <p className="text-[#52677D]">Photo Review (Separate)</p>
+                        <p className="text-[#486581]">Photo Review (Separate)</p>
                         {item.latestSubmission ? (
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <Link
                               href={`/manager/reviews/${item.latestSubmission.id}`}
                               className="font-semibold text-[#0F766E] hover:underline"
                             >
-                              Attempt #{item.latestSubmission.attemptNumber} (
+                              Upload #{item.latestSubmission.attemptNumber} (
                               {formatSubmissionStatusLabel(
                                 item.latestSubmission.reviewStatus
                               )}
                               )
                             </Link>
-                            <span className="telemetry text-[#52677D]">
-                              · {item.latestSubmission.locationStatus.replaceAll("_", " ")}{" "}
-                              ({formatDistanceSummary(
-                                item.latestSubmission.distanceFromSiteMeters
-                              )})
+                            <span className="text-[#486581]">
+                              ·{" "}
+                              {formatWorkerLocationLabel(
+                                item.latestSubmission.locationStatus as LocationStatus
+                              )}
+                              {item.latestSubmission.distanceFromSiteMeters !==
+                                null &&
+                                ` (${formatDistanceSummary(
+                                  item.latestSubmission.distanceFromSiteMeters
+                                )})`}
                             </span>
                           </div>
                         ) : (
@@ -1279,32 +1313,36 @@ export function PenaltiesClient({
 
                     {/* Recorded assessment summary days */}
                     {a && (
-                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] p-3 text-xs sm:grid-cols-4">
-                        <div>
-                          <span className="text-[#52677D]">Late Days</span>
-                          <p className="telemetry mt-0.5 text-sm font-semibold text-[#102A43]">
+                      <div className="grid grid-cols-2 gap-2.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs sm:grid-cols-4">
+                        <div className="rounded-md border border-[#E6ECF2] bg-white px-3 py-2">
+                          <span className="font-medium text-[#486581]">
+                            Late Days
+                          </span>
+                          <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-[#102A43]">
                             {a.total_late_days}
                           </p>
                         </div>
-                        <div>
-                          <span className="text-[#52677D]">
+                        <div className="rounded-md border border-[#E6ECF2] bg-white px-3 py-2">
+                          <span className="font-medium text-[#486581]">
                             Weather-Related Delay Days
                           </span>
-                          <p className="telemetry mt-0.5 text-sm font-semibold text-[#0F766E]">
+                          <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-[#0F766E]">
                             {a.rain_exempt_days}
                           </p>
                         </div>
-                        <div>
-                          <span className="text-[#52677D]">Awaiting Review</span>
-                          <p className="telemetry mt-0.5 text-sm font-semibold text-[#102A43]">
+                        <div className="rounded-md border border-[#E6ECF2] bg-white px-3 py-2">
+                          <span className="font-medium text-[#486581]">
+                            Awaiting Review
+                          </span>
+                          <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-[#102A43]">
                             {a.manual_review_days}
                           </p>
                         </div>
-                        <div>
-                          <span className="text-[#52677D]">
+                        <div className="rounded-md border border-[#E6ECF2] bg-white px-3 py-2">
+                          <span className="font-medium text-[#486581]">
                             Counted as Chargeable
                           </span>
-                          <p className="telemetry mt-0.5 text-sm font-semibold text-[#102A43]">
+                          <p className="mt-0.5 font-headline text-base font-bold tabular-nums text-[#102A43]">
                             {a.chargeable_days}
                           </p>
                         </div>
@@ -1347,7 +1385,7 @@ export function PenaltiesClient({
                               expanded ? null : item.milestoneId
                             )
                           }
-                          className="text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                          className="-mx-2 inline-flex min-h-[36px] items-center rounded-lg px-2 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:underline cursor-pointer"
                         >
                           {expanded
                             ? "Hide daily details"
@@ -1553,23 +1591,23 @@ export function PenaltiesClient({
                   );
                 })()}
 
-              <div className="overflow-x-auto rounded-xl border border-[#D9E2EC] bg-white shadow-[var(--shadow-card)]">
+              <div className="manager-section-panel overflow-x-auto">
                 <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead className="border-b border-[#D9E2EC] bg-[#F5F7FA]">
+                  <thead className="border-b border-[#CBD5E1] bg-[#F8FAFC]">
                     <tr>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Site &amp; Time Zone
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Date
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Rainfall
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Data Type
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Retrieved
                       </th>
                     </tr>
@@ -1794,17 +1832,17 @@ export function PenaltiesClient({
                 description="Project activity updates will appear here when team members submit or review work."
               />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-[#D9E2EC] bg-white shadow-[var(--shadow-card)]">
+              <div className="manager-section-panel overflow-x-auto">
                 <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-                  <thead className="border-b border-[#D9E2EC] bg-[#F5F7FA]">
+                  <thead className="border-b border-[#CBD5E1] bg-[#F8FAFC]">
                     <tr>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Update
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Recipient
                       </th>
-                      <th className="px-4 py-3 font-semibold text-[#334E68]">
+                      <th className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                         Delivery Status
                       </th>
                     </tr>

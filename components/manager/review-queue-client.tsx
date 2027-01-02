@@ -303,10 +303,10 @@ export function ReviewQueueClient({
               tone="warning"
               icon={<Clock className="h-4 w-4" />}
               className={cn(
-                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                "manager-kpi-card-interactive manager-kpi-accent-amber flex h-full flex-col justify-between",
                 reviewStatus === "pending_review" && verificationStatus === "all" && duplicateStatus === "all"
-                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
-                  : "border-slate-200/90"
+                  ? "border-[#102A43] ring-2 ring-[#102A43]/15"
+                  : undefined
               )}
             />
           </button>
@@ -328,10 +328,10 @@ export function ReviewQueueClient({
               tone={queue.counts.verificationFailed > 0 ? "danger" : "warning"}
               icon={<ShieldAlert className="h-4 w-4" />}
               className={cn(
-                "flex h-full flex-col justify-between border-t-2 border-t-[#B42318]",
+                "manager-kpi-card-interactive manager-kpi-accent-danger flex h-full flex-col justify-between",
                 verificationStatus === "attention"
-                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
-                  : "border-slate-200/90"
+                  ? "border-[#102A43] ring-2 ring-[#102A43]/15"
+                  : undefined
               )}
             />
           </button>
@@ -353,10 +353,10 @@ export function ReviewQueueClient({
               tone="warning"
               icon={<AlertTriangle className="h-4 w-4" />}
               className={cn(
-                "flex h-full flex-col justify-between border-t-2 border-t-[#F4B740]",
+                "manager-kpi-card-interactive manager-kpi-accent-warning flex h-full flex-col justify-between",
                 duplicateStatus === "similar_match"
-                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
-                  : "border-slate-200/90"
+                  ? "border-[#102A43] ring-2 ring-[#102A43]/15"
+                  : undefined
               )}
             />
           </button>
@@ -377,17 +377,17 @@ export function ReviewQueueClient({
               tone="verified"
               icon={<CheckCircle2 className="h-4 w-4" />}
               className={cn(
-                "flex h-full flex-col justify-between border-t-2 border-t-[#0F766E]",
+                "manager-kpi-card-interactive manager-kpi-accent-teal flex h-full flex-col justify-between",
                 reviewStatus === "approved" && verificationStatus === "all" && duplicateStatus === "all"
-                  ? "border-[#102A43] ring-1 ring-[#102A43]/20"
-                  : "border-slate-200/90"
+                  ? "border-[#102A43] ring-2 ring-[#102A43]/15"
+                  : undefined
               )}
             />
           </button>
         </section>
 
         {/* Status Quick-Tabs + Filters */}
-        <section className="rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] space-y-4">
+        <section className="manager-section-panel space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
               role="tablist"
@@ -465,13 +465,13 @@ export function ReviewQueueClient({
           </div>
 
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="relative flex items-center">
+            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="relative flex h-10 items-center">
                 <label className="sr-only" htmlFor="queue-search">
                   Search submissions
                 </label>
                 <Search
-                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
+                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#627D98]"
                   aria-hidden="true"
                 />
                 <input
@@ -480,7 +480,7 @@ export function ReviewQueueClient({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search submissions..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] pr-3 pl-9 text-xs font-medium text-[#102A43] placeholder:text-[#627D98] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export function ReviewQueueClient({
                   id="filter-project"
                   value={projectId}
                   onChange={(e) => handleProjectChange(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                 >
                   <option value="">All Projects</option>
                   {queue.filters.projects.map((p) => (
@@ -511,7 +511,7 @@ export function ReviewQueueClient({
                   id="filter-site"
                   value={siteId}
                   onChange={(e) => handleSiteChange(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                 >
                   <option value="">All Sites</option>
                   {availableSites.map((s) => (
@@ -530,7 +530,7 @@ export function ReviewQueueClient({
                   id="filter-milestone"
                   value={milestoneId}
                   onChange={(e) => handleMilestoneChange(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                 >
                   <option value="">All Tasks</option>
                   {availableMilestones.map((m) => (
@@ -542,36 +542,47 @@ export function ReviewQueueClient({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-expanded={showMoreFilters || advancedFilterCount > 0}
-                onClick={() => setShowMoreFilters((prev) => !prev)}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle hover:text-ink cursor-pointer"
-              >
-                <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>
-                  {showMoreFilters || advancedFilterCount > 0
-                    ? "Hide Filters"
-                    : "Filters"}
-                </span>
-                {advancedFilterCount > 0 && (
-                  <span className="telemetry rounded-full bg-[#102A43] px-1.5 py-0.5 text-xs text-[#F4B740]">
-                    {advancedFilterCount}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={showMoreFilters || advancedFilterCount > 0}
+                  onClick={() => setShowMoreFilters((prev) => !prev)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#334E68] transition-colors hover:bg-[#F1F5F9] hover:text-[#102A43] cursor-pointer"
+                >
+                  <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {showMoreFilters || advancedFilterCount > 0
+                      ? "Hide Filters"
+                      : "More Filters"}
                   </span>
+                  {advancedFilterCount > 0 && (
+                    <span className="telemetry rounded-full bg-[#102A43] px-1.5 py-0.5 text-xs text-[#F4B740]">
+                      {advancedFilterCount}
+                    </span>
+                  )}
+                </button>
+                {(hasActiveFilters || reviewStatus !== "all") && (
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="inline-flex min-h-[38px] items-center rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 cursor-pointer"
+                  >
+                    Clear filters
+                  </button>
                 )}
-              </button>
-              <p className="text-xs text-ink-muted">
-                You decide.
+              </div>
+              <p className="text-xs font-medium text-[#486581]">
+                Showing {filteredItems.length} of {queue.counts.total} submissions
               </p>
             </div>
 
             {(showMoreFilters || advancedFilterCount > 0) && (
-              <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 border-t border-[#E6ECF2] pt-3 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="filter-verification"
-                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    className="mb-1.5 block text-xs font-semibold text-[#334E68]"
                   >
                     Warnings
                   </label>
@@ -583,7 +594,7 @@ export function ReviewQueueClient({
                       setVerificationStatus(next);
                       syncUrlParams({ checks: next });
                     }}
-                    className="h-10 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                   >
                     <option value="all">All Results</option>
                     <option value="attention">Has warnings</option>
@@ -596,7 +607,7 @@ export function ReviewQueueClient({
                 <div>
                   <label
                     htmlFor="filter-duplicate"
-                    className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    className="mb-1.5 block text-xs font-semibold text-[#334E68]"
                   >
                     Repeat photos
                   </label>
@@ -608,7 +619,7 @@ export function ReviewQueueClient({
                         e.target.value as "all" | DuplicateStatus
                       )
                     }
-                    className="h-9 w-full rounded-lg border border-border bg-canvas px-3 text-xs text-ink transition-colors hover:border-border-strong focus:border-accent focus:outline-none"
+                    className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
                   >
                     <option value="all">All Checks</option>
                     <option value="exact_match">Same photo used before</option>
@@ -675,49 +686,49 @@ export function ReviewQueueClient({
         ) : (
           <>
             {/* Desktop / Tablet Table (fits cleanly at 1280px without clipping Action button) */}
-            <div className="hidden overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)] lg:block">
+            <div className="manager-section-panel hidden overflow-x-auto lg:block">
               <table className="w-full table-auto border-collapse text-left text-sm">
-                <thead className="border-b border-slate-200/80 bg-canvas/80">
+                <thead className="border-b border-[#CBD5E1] bg-[#F8FAFC]">
                   <tr>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-4 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
                       Milestone &amp; Project
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
                       Worker
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
-                      Checks
+                      Automated Checks
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
                       Photo Reuse
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-xs font-semibold text-ink-secondary"
+                      className="px-3 py-3 text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
                       Status
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-right text-xs font-semibold text-ink-secondary"
+                      className="px-4 py-3 text-right text-xs font-bold tracking-[0.03em] text-[#486581] uppercase"
                     >
                       Action
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/80">
+                <tbody className="divide-y divide-[#E6ECF2]">
                   {filteredItems.map((item) => {
                     const gpsDetail =
                       item.distanceFromSiteMeters !== null
@@ -730,44 +741,44 @@ export function ReviewQueueClient({
                     return (
                       <tr
                         key={item.submissionId}
-                        className="transition-colors hover:bg-canvas/70"
+                        className="transition-colors hover:bg-[#F8FAFC]"
                       >
-                        <td className="max-w-[260px] px-3 py-3 align-top">
+                        <td className="min-w-[270px] max-w-[360px] px-4 py-3.5 align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
-                            className="line-clamp-2 font-semibold text-ink hover:text-accent"
+                            className="line-clamp-2 font-headline text-sm font-bold text-[#102A43] transition-colors hover:text-[#0F766E]"
                           >
                             {item.milestoneTitle}
                           </Link>
                           <p
                             title={`${item.projectName} · ${item.siteName}`}
-                            className="mt-0.5 truncate text-xs text-ink-secondary"
+                            className="mt-0.5 line-clamp-2 text-xs leading-snug text-[#486581]"
                           >
                             {item.projectName} · {item.siteName}
                           </p>
-                          <p className="mt-0.5 telemetry whitespace-nowrap text-xs text-ink-muted">
-                            #{item.attemptNumber} · #{item.shortCode}
+                          <p className="mt-1 telemetry whitespace-nowrap text-xs text-[#627D98]">
+                            Upload #{item.attemptNumber} · #{item.shortCode}
                           </p>
                         </td>
-                        <td className="px-3 py-3 align-top">
-                          <p className="whitespace-nowrap text-xs font-medium text-ink">
+                        <td className="px-3 py-3.5 align-top">
+                          <p className="whitespace-nowrap text-xs font-semibold text-[#102A43]">
                             {item.workerName}
                           </p>
-                          <p className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                          <p className="mt-0.5 telemetry whitespace-nowrap text-xs text-[#627D98]">
                             <LocalDateTime iso={item.receivedAt} variant="shortDate" />
                           </p>
                         </td>
-                        <td className="px-2.5 py-3 align-top">
+                        <td className="px-3 py-3.5 align-top">
                           <div className="flex flex-col items-start gap-1">
                             <SystemVerificationPill
                               status={item.systemVerificationStatus}
                             />
-                            <span className="telemetry whitespace-nowrap text-xs text-ink-muted">
+                            <span className="telemetry whitespace-nowrap text-xs text-[#486581]">
                               {gpsDetail}
                             </span>
                           </div>
                         </td>
-                        <td className="px-3 py-3 align-top">
+                        <td className="px-3 py-3.5 align-top">
                           <div className="flex flex-col items-start gap-1">
                             <DuplicateStatusPill status={item.duplicateStatus} />
                             {item.duplicateStatus === "similar_match" &&
@@ -778,17 +789,17 @@ export function ReviewQueueClient({
                               )}
                           </div>
                         </td>
-                        <td className="px-3 py-3 align-top">
+                        <td className="px-3 py-3.5 align-top">
                           <SubmissionReviewStatusPill status={item.reviewStatus} />
                         </td>
-                        <td className="px-3 py-3 text-right align-top">
+                        <td className="px-4 py-3.5 text-right align-top">
                           <Link
                             href={`/manager/reviews/${item.submissionId}`}
                             className={cn(
-                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                              "inline-flex min-h-[38px] whitespace-nowrap items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                               item.reviewStatus === "pending_review"
                                 ? "manager-btn-amber"
-                                : "border border-border bg-white text-ink hover:bg-subtle"
+                                : "border border-[#CBD5E1] bg-white text-[#102A43] hover:bg-[#F1F5F9]"
                             )}
                           >
                             <span>

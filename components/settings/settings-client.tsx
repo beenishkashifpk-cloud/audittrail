@@ -17,7 +17,6 @@ import {
   Input,
 } from "@/components/ui";
 import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
-import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
@@ -253,10 +252,15 @@ export function SettingsClient({
   const settingsBody = (
     <div className={inManagerShell ? "space-y-6" : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"}>
       {inManagerShell ? (
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-secondary">
+        <div className="manager-context-strip flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <p className="text-sm text-[#334E68]">
             Manage your display name, password, and assigned project access.
           </p>
+          {memberships.length > 0 && (
+            <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#102A43]">
+              {memberships.length} assigned {memberships.length === 1 ? "project" : "projects"}
+            </span>
+          )}
         </div>
       ) : (
         <div>
@@ -284,43 +288,64 @@ export function SettingsClient({
       <div
         className={
           inManagerShell
-            ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2"
+            ? "grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2"
             : "space-y-6"
         }
       >
-        <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+        <Card
+          className={
+            inManagerShell
+              ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : undefined
+          }
+        >
           <CardHeader>
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>
               Your team sees this name.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSave} className="max-w-md space-y-4">
-              <Input
-                label="Display Name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-              />
-              <Input
-                label="Registered Email"
-                value={email}
-                disabled
-                hint="Email can’t be changed."
-              />
-              <Button
-                type="submit"
-                loading={saving}
-                className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
-              >
-                Save Changes
-              </Button>
+          <CardContent className="flex flex-1 flex-col">
+            <form
+              onSubmit={handleSave}
+              className="flex max-w-md flex-1 flex-col justify-between space-y-4"
+            >
+              <div className="space-y-4">
+                <Input
+                  label="Display Name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+                <Input
+                  label="Registered Email"
+                  value={email}
+                  disabled
+                  hint="Email can’t be changed."
+                  className="disabled:bg-[#F1F5F9] disabled:text-[#334E68] disabled:opacity-100"
+                />
+              </div>
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  loading={saving}
+                  className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                >
+                  Save Changes
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
 
-        <Card id="password" className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+        <Card
+          id="password"
+          className={
+            inManagerShell
+              ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : undefined
+          }
+        >
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-[#102A43]" aria-hidden="true" />
@@ -330,75 +355,94 @@ export function SettingsClient({
               Change your password.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handlePasswordSave} className="max-w-md space-y-4">
-              {passwordStatus && (
-                <Alert tone={passwordStatus.tone}>
-                  <p>{passwordStatus.message}</p>
-                  {passwordNeedsFreshReset && (
-                    <Link
-                      href="/reset-password"
-                      className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
-                    >
-                      Request a new reset link
-                    </Link>
-                  )}
-                </Alert>
-              )}
-
-              <div className="space-y-1.5">
-                <PasswordField
-                  id="settings-new-password"
-                  label="New Password"
-                  value={newPassword}
-                  show={showNewPassword}
-                  onToggleShow={() => setShowNewPassword((v) => !v)}
-                  onChange={setNewPassword}
-                  disabled={!supabaseConfigured}
-                  placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
-                />
-                {(newPassword.length > 0 || passwordStatus?.tone === "danger") && (
-                  <PasswordPolicyChecklist
-                    id="settings-password-policy"
-                    password={newPassword}
-                    showErrors={passwordStatus?.tone === "danger"}
-                  />
+          <CardContent className="flex flex-1 flex-col">
+            <form
+              onSubmit={handlePasswordSave}
+              className="flex max-w-md flex-1 flex-col justify-between space-y-4"
+            >
+              <div className="space-y-4">
+                {passwordStatus && (
+                  <Alert tone={passwordStatus.tone}>
+                    <p>{passwordStatus.message}</p>
+                    {passwordNeedsFreshReset && (
+                      <Link
+                        href="/reset-password"
+                        className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
+                      >
+                        Request a new reset link
+                      </Link>
+                    )}
+                  </Alert>
                 )}
-              </div>
 
-              <div className="space-y-1.5">
-                <PasswordField
-                  id="settings-confirm-password"
-                  label="Confirm New Password"
-                  value={confirmPassword}
-                  show={showConfirmPassword}
-                  onToggleShow={() => setShowConfirmPassword((v) => !v)}
-                  onChange={setConfirmPassword}
-                  disabled={!supabaseConfigured}
-                  placeholder="Re-enter your new password"
-                />
-                {confirmPassword.length > 0 &&
-                  confirmPassword !== newPassword && (
-                    <p className="text-xs text-danger">Passwords do not match.</p>
+                <div className="space-y-1.5">
+                  <PasswordField
+                    id="settings-new-password"
+                    label="New Password"
+                    value={newPassword}
+                    show={showNewPassword}
+                    onToggleShow={() => setShowNewPassword((v) => !v)}
+                    onChange={setNewPassword}
+                    disabled={!supabaseConfigured}
+                    placeholder="Enter a new password"
+                  />
+                  {(newPassword.length > 0 || passwordStatus?.tone === "danger") && (
+                    <PasswordPolicyChecklist
+                      id="settings-password-policy"
+                      password={newPassword}
+                      showErrors={passwordStatus?.tone === "danger"}
+                    />
                   )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <PasswordField
+                    id="settings-confirm-password"
+                    label="Confirm New Password"
+                    value={confirmPassword}
+                    show={showConfirmPassword}
+                    onToggleShow={() => setShowConfirmPassword((v) => !v)}
+                    onChange={setConfirmPassword}
+                    disabled={!supabaseConfigured}
+                    placeholder="Re-enter your new password"
+                  />
+                  {confirmPassword.length > 0 &&
+                    confirmPassword !== newPassword && (
+                      <p className="text-xs text-danger">Passwords do not match.</p>
+                    )}
+                  <p className="text-xs text-[#486581]">
+                    Use at least 8 characters with letters, numbers, or a symbol.
+                  </p>
+                </div>
               </div>
 
-              <Button
-                type="submit"
-                loading={updatingPassword}
-                disabled={!supabaseConfigured}
-                className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
-              >
-                Update Password
-              </Button>
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  loading={updatingPassword}
+                  disabled={!supabaseConfigured}
+                  className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                >
+                  Update Password
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
       </div>
 
-      <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+      <Card
+        className={
+          inManagerShell
+            ? "manager-section-panel border-t-[3px] border-t-[#0F766E]"
+            : undefined
+        }
+      >
         <CardHeader>
           <CardTitle>Your projects</CardTitle>
+          <CardDescription>
+            Projects and roles assigned to your account.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {projectLoadWarning && (

@@ -538,7 +538,7 @@ export function ManagerDashboardClient({
                 {projects.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all
                   </Link>
@@ -747,7 +747,7 @@ export function ManagerDashboardClient({
                 {milestonesNeedingAttention.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all milestones
                   </Link>
@@ -954,7 +954,7 @@ export function ManagerDashboardClient({
                 </div>
                 <Link
                   href="/manager/reviews"
-                  className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                  className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                 >
                   Open all
                 </Link>
@@ -1198,7 +1198,7 @@ export function ManagerDashboardClient({
             {recentActivity.length > 0 && (
               <Link
                 href="/manager/reviews"
-                className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
+                className="-mx-1.5 inline-flex min-h-[32px] shrink-0 whitespace-nowrap items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
               >
                 View all
               </Link>
