@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { EvidenceCaptureClient } from "@/components/worker/evidence-capture-client";
 import type { WorkerAssignedMilestone } from "@/components/worker/worker-dashboard-client";
 import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import {
   getRequestSupabaseClient,
   getUserProjectMemberships,
@@ -92,6 +93,7 @@ async function WorkerCaptureLoader({
       authorizedRoles={authorizedRoles}
       milestones={milestones}
       initialMilestoneId={params.milestoneId}
+      aiEnabled={isAiEvidenceFeatureActive()}
       loadError={Boolean(error)}
     />
   );

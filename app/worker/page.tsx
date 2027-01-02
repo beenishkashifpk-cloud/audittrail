@@ -8,6 +8,7 @@ import {
 import { WorkerContentSkeleton } from "@/components/worker/worker-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
 import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import type { SubmissionReviewStatus } from "@/lib/domain/types";
 import {
   getRequestSupabaseClient,
@@ -120,6 +121,7 @@ async function WorkerDashboardLoader() {
       authorizedRoles={authorizedRoles}
       milestones={milestones}
       history={history}
+      aiEnabled={isAiEvidenceFeatureActive()}
       loadError={loadError}
     />
   );

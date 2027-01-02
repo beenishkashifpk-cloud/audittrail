@@ -39,6 +39,14 @@ import {
   formatWorkerLocationLabel,
 } from "@/lib/domain/worker-labels";
 import type {
+  WorkerGuidanceResponse,
+  WorkerPhotoCheckResult,
+} from "@/lib/domain/worker-ai";
+import {
+  WorkerPreSubmitPhotoCheckPanel,
+  WorkerSubmissionGuidancePanel,
+} from "./worker-capture-ai-panels";
+import type {
   DuplicateStatus,
   LocationStatus,
   SystemVerificationStatus,
@@ -98,6 +106,7 @@ export interface EvidenceCaptureClientProps {
   authorizedRoles: string[];
   milestones: WorkerAssignedMilestone[];
   initialMilestoneId?: string;
+  aiEnabled?: boolean;
   loadError?: boolean;
 }
 
@@ -114,6 +123,7 @@ export function EvidenceCaptureClient({
   authorizedRoles,
   milestones,
   initialMilestoneId,
+  aiEnabled = false,
   loadError = false,
 }: EvidenceCaptureClientProps) {
   const router = useRouter();
@@ -175,6 +185,15 @@ export function EvidenceCaptureClient({
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [receipt, setReceipt] = React.useState<ServerReceipt | null>(null);
   const [cameraReady, setCameraReady] = React.useState(false);
+  const [photoChecking, setPhotoChecking] = React.useState(false);
+  const [photoCheckResult, setPhotoCheckResult] =
+    React.useState<WorkerPhotoCheckResult | null>(null);
+  const [photoCheckError, setPhotoCheckError] = React.useState<string | null>(
+    null
+  );
+  const [guidanceByMilestone, setGuidanceByMilestone] = React.useState<
+    Record<string, WorkerGuidanceResponse>
+  >({});
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
@@ -462,6 +481,8 @@ export function EvidenceCaptureClient({
           capturedAt: new Date().toISOString(),
           idempotencyKey: generateIdempotencyKey(),
         });
+        setPhotoCheckResult(null);
+        setPhotoCheckError(null);
         setUploadError(null);
       },
       "image/jpeg",
@@ -472,8 +493,44 @@ export function EvidenceCaptureClient({
   function retakePhoto() {
     revokeCurrentPreview();
     setCamera({ status: "idle" });
+    setPhotoCheckResult(null);
+    setPhotoCheckError(null);
     setUploadError(null);
     void startLiveCamera();
+  }
+
+  async function handleRunPhotoCheck() {
+    if (!selectedMilestone || camera.status !== "captured" || photoChecking) {
+      return;
+    }
+    setPhotoChecking(true);
+    setPhotoCheckError(null);
+    try {
+      const form = new FormData();
+      form.append("milestoneId", selectedMilestone.milestone_id);
+      form.append("file", camera.blob, "live-capture.jpg");
+
+      const res = await fetch("/api/worker/ai/photo-check", {
+        method: "POST",
+        body: form,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok || !json.data?.result) {
+        setPhotoCheckError(
+          typeof json?.message === "string"
+            ? json.message
+            : "We couldn't check this photo right now. You can still submit it."
+        );
+        return;
+      }
+      setPhotoCheckResult(json.data.result as WorkerPhotoCheckResult);
+    } catch {
+      setPhotoCheckError(
+        "We couldn't check this photo right now. You can still submit it."
+      );
+    } finally {
+      setPhotoChecking(false);
+    }
   }
 
   function handleCaptureNextMilestone() {
@@ -482,6 +539,8 @@ export function EvidenceCaptureClient({
     const nextMilestoneId = eligibleMilestones[0]?.milestone_id ?? "";
     setReceipt(null);
     setCamera({ status: "idle" });
+    setPhotoCheckResult(null);
+    setPhotoCheckError(null);
     setWorkerNotes("");
     setUploadError(null);
     setAcknowledgeManualReview(false);
@@ -866,6 +925,8 @@ export function EvidenceCaptureClient({
                       stopCameraStream();
                       revokeCurrentPreview();
                       setCamera({ status: "idle" });
+                      setPhotoCheckResult(null);
+                      setPhotoCheckError(null);
                       setSelectedId(e.target.value);
                       setUploadError(null);
                       setAcknowledgeManualReview(false);
@@ -911,6 +972,19 @@ export function EvidenceCaptureClient({
                   </span>
                   <span>{safeTaskDescription}</span>
                 </div>
+              )}
+
+              {aiEnabled && (
+                <WorkerSubmissionGuidancePanel
+                  key={selectedMilestone.milestone_id}
+                  milestoneId={selectedMilestone.milestone_id}
+                  initialGuidance={
+                    guidanceByMilestone[selectedMilestone.milestone_id] ?? null
+                  }
+                  onGuidanceLoaded={(mId, data) =>
+                    setGuidanceByMilestone((prev) => ({ ...prev, [mId]: data }))
+                  }
+                />
               )}
             </section>
 
@@ -1119,6 +1193,15 @@ export function EvidenceCaptureClient({
                       Photo ready to send
                     </span>
                   </div>
+                  {aiEnabled && (
+                    <WorkerPreSubmitPhotoCheckPanel
+                      checking={photoChecking}
+                      result={photoCheckResult}
+                      errorMessage={photoCheckError}
+                      onRunCheck={() => void handleRunPhotoCheck()}
+                      onRetake={retakePhoto}
+                    />
+                  )}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#BCCCDC] bg-[#F5F7FA] px-4 py-5 text-center">

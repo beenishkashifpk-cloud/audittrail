@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
+import { WorkerTaskAssistant } from "./worker-task-assistant";
 import {
   Alert,
   Badge,
@@ -81,6 +82,7 @@ export interface WorkerDashboardClientProps {
   authorizedRoles: string[];
   milestones: WorkerAssignedMilestone[];
   history: WorkerSubmissionHistoryItem[];
+  aiEnabled?: boolean;
   loadError?: boolean;
 }
 
@@ -90,6 +92,7 @@ export function WorkerDashboardClient({
   authorizedRoles,
   milestones,
   history,
+  aiEnabled = false,
   loadError = false,
 }: WorkerDashboardClientProps) {
   const router = useRouter();
@@ -472,6 +475,10 @@ export function WorkerDashboardClient({
             </div>
           )}
         </section>
+
+        {aiEnabled && (
+          <WorkerTaskAssistant hasAssignedTasks={milestones.length > 0} />
+        )}
 
         {/* Recent Photos (Maximum 3) */}
         <section className="space-y-3" aria-label="Recent photos">

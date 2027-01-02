@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Camera, ChevronDown, History } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
 import { WorkerContentSkeleton } from "@/components/worker/worker-content-skeleton";
+import { WorkerRejectionAssistant } from "@/components/worker/worker-rejection-assistant";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import {
   Alert,
   EmptyState,
@@ -96,6 +98,7 @@ async function WorkerSubmissionsLoader() {
   });
 
   const loadError = Boolean(assignedRes.error || subsLoadError);
+  const aiEnabled = isAiEvidenceFeatureActive();
   const counts = {
     total: rows.length,
     waiting: rows.filter((r) => r.reviewStatus === "pending_review").length,
@@ -246,6 +249,14 @@ async function WorkerSubmissionsLoader() {
                       <span className="font-semibold">Manager says: </span>
                       {s.retakeNote}
                     </div>
+                  )}
+
+                  {aiEnabled && s.reviewStatus === "rejected" && (
+                    <WorkerRejectionAssistant
+                      submissionId={s.id}
+                      milestoneId={s.milestoneId}
+                      canRetake={canRetake}
+                    />
                   )}
 
                   {s.reviewStatus === "rejected" &&

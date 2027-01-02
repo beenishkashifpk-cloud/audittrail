@@ -9,6 +9,7 @@ import {
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const AI_ASSISTANT_QUOTA_ENDPOINT = "ai:provider:assistant";
+export const AI_WORKER_QUOTA_ENDPOINT = "ai:provider:worker";
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 
 export interface AiRuntimeConfig {
@@ -110,7 +111,7 @@ export async function countTotalDailyAiCalls(): Promise<number> {
         admin
           .from("api_rate_limits")
           .select("id", { count: "exact", head: true })
-          .eq("endpoint", AI_ASSISTANT_QUOTA_ENDPOINT)
+          .in("endpoint", [AI_ASSISTANT_QUOTA_ENDPOINT, AI_WORKER_QUOTA_ENDPOINT])
           .gte("created_at", dayStartIso)
       ),
     ]);
@@ -121,16 +122,23 @@ export async function countTotalDailyAiCalls(): Promise<number> {
   }
 }
 
-export async function recordAssistantProviderCall(actorId: string): Promise<void> {
+export async function recordAiProviderCall(
+  actorId: string,
+  endpoint: string = AI_ASSISTANT_QUOTA_ENDPOINT
+): Promise<void> {
   try {
     const admin = createAdminSupabaseClient();
     await admin.from("api_rate_limits").insert({
       actor_key: actorId,
-      endpoint: AI_ASSISTANT_QUOTA_ENDPOINT,
+      endpoint,
     });
   } catch {
     // Best-effort quota telemetry; rate-limit checks already enforce hard caps.
   }
+}
+
+export async function recordAssistantProviderCall(actorId: string): Promise<void> {
+  return recordAiProviderCall(actorId, AI_ASSISTANT_QUOTA_ENDPOINT);
 }
 
 function toOptionalNonNegativeInt(value: unknown): number | null {

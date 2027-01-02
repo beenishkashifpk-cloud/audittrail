@@ -233,12 +233,50 @@ export async function loadWorkerOwnSubmissions(params: {
         .filter((p): p is string => Boolean(p))
     )
   );
-  const signedUrls = await signWorkerOwnPaths(uniquePaths);
+  const rejectedSubIds = rawRows
+    .filter((r) => r.review_status === "rejected" && allowedProjectSet.has(r.project_id))
+    .map((r) => r.id);
+
+  const loadRejectionReasons = async (): Promise<Map<string, string | null>> => {
+    const map = new Map<string, string | null>();
+    if (rejectedSubIds.length === 0) return map;
+    try {
+      const admin = createAdminSupabaseClient();
+      const { data: histRows } = await admin
+        .from("milestone_status_history")
+        .select("submission_id, reason, created_at")
+        .in("submission_id", rejectedSubIds)
+        .eq("new_status", "rejected")
+        .order("created_at", { ascending: false });
+      for (const h of histRows ?? []) {
+        const sid = String(h.submission_id);
+        if (!map.has(sid)) {
+          map.set(
+            sid,
+            typeof h.reason === "string" ? sanitizeWorkerRetakeNote(h.reason) : null
+          );
+        }
+      }
+    } catch {
+      // Fallback to milestone review_notes if history query fails
+    }
+    return map;
+  };
+
+  const [signedUrls, rejectionReasonsBySubId] = await Promise.all([
+    signWorkerOwnPaths(uniquePaths),
+    loadRejectionReasons(),
+  ]);
 
   const enriched: EnrichedWorkerSubmissionRow[] = rawRows.map((s) => {
     const meta = metaMap.get(s.milestone_id);
     const revStatus =
       (s.review_status as SubmissionReviewStatus | null) ?? "pending_review";
+    const subReason = rejectionReasonsBySubId.get(s.id);
+    const fallbackMilestoneReason =
+      revStatus === "rejected" || meta?.status === "rejected"
+        ? sanitizeWorkerRetakeNote(meta?.reviewNotes)
+        : null;
     return {
       id: s.id,
       milestoneId: s.milestone_id,
@@ -248,9 +286,11 @@ export async function loadWorkerOwnSubmissions(params: {
       siteRadiusMeters: meta?.siteRadiusMeters ?? null,
       milestoneStatus: meta?.status ?? "pending",
       retakeNote:
-        revStatus === "rejected" || meta?.status === "rejected"
-          ? sanitizeWorkerRetakeNote(meta?.reviewNotes)
-          : null,
+        revStatus === "rejected"
+          ? subReason !== undefined
+            ? subReason
+            : fallbackMilestoneReason
+          : fallbackMilestoneReason,
       submissionCount: meta?.submissionCount ?? 1,
       maxResubmissions: meta?.maxResubmissions ?? null,
       attemptNumber: Number(s.attempt_number),
