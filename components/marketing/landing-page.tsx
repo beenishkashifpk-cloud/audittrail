@@ -5,14 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  Camera,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   CloudRain,
-  Eye,
   EyeOff,
   Fingerprint,
-  FolderKanban,
   Lock,
   MapPin,
   ShieldCheck,
@@ -157,27 +155,43 @@ function valueClasses(tone: StatusTone) {
 const workflowStages = [
   {
     step: "01",
-    icon: FolderKanban,
+    flowCue: "Project Setup",
     title: "Set Up",
-    desc: "Manager creates the project, site boundary, and milestones.",
+    desc: "Organize projects, sites, and milestones in one place.",
+    image: "/images/workflow-set-up.svg",
+    imageAlt:
+      "Product workflow illustration showing project setup, planned milestones, and highlighted site boundary map",
+    accent: "amber" as const,
   },
   {
     step: "02",
-    icon: Camera,
+    flowCue: "Field Evidence",
     title: "Capture",
-    desc: "Worker submits live milestone photos with site location.",
+    desc: "Capture and submit site evidence directly from the field.",
+    image: "/images/workflow-capture.svg",
+    imageAlt:
+      "Product workflow illustration showing a mobile device with a solar site photo preview ready to submit",
+    accent: "amber" as const,
   },
   {
     step: "03",
-    icon: ClipboardCheck,
+    flowCue: "Manager Review",
     title: "Review",
-    desc: "Checks surface review signals while your Manager decides.",
+    desc: "Review submitted evidence and make clear approval decisions.",
+    image: "/images/workflow-review.svg",
+    imageAlt:
+      "Product workflow illustration showing a Manager evidence review workspace with Approve and Reject or Retake controls",
+    accent: "teal" as const,
   },
   {
     step: "04",
-    icon: Eye,
+    flowCue: "Client Visibility",
     title: "Share",
-    desc: "Client views approved milestones and private photos only.",
+    desc: "Give clients a clear view of project progress and approved updates.",
+    image: "/images/workflow-share.svg",
+    imageAlt:
+      "Product workflow illustration showing a Client progress view with approved milestone updates separated from pending work",
+    accent: "teal" as const,
   },
 ];
 
@@ -568,63 +582,102 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 2. Four-Stage Workflow */}
+        {/* 2. Four-Stage Workflow Showcase */}
         <section
           id="how-it-works"
-          className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20"
+          className="lt-workflow-section border-b border-[#D9E2EC] bg-white"
         >
-          <div id="solution" className="sr-only" aria-hidden="true" />
-          <RevealOnScroll>
-            <div className="max-w-2xl space-y-2.5">
-              <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#0F766E] uppercase">
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
-                  aria-hidden="true"
-                />
-                <span>How It Works</span>
-              </p>
-              <h2 className="font-headline text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">
-                Four stages from project setup to client visibility
-              </h2>
-            </div>
-          </RevealOnScroll>
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+            <div id="solution" className="sr-only" aria-hidden="true" />
+            <RevealOnScroll>
+              <div className="max-w-2xl space-y-2.5">
+                <p className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#0F766E] uppercase">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-[#F4B740]"
+                    aria-hidden="true"
+                  />
+                  <span>How It Works</span>
+                </p>
+                <h2 className="font-headline text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">
+                  From Site Setup to Project Visibility
+                </h2>
+                <p className="text-sm leading-relaxed text-[#334E68] sm:text-base">
+                  One connected workflow for organizing projects, capturing
+                  evidence, reviewing progress, and keeping clients informed.
+                </p>
+              </div>
+            </RevealOnScroll>
 
-          <ol className="relative mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-11 right-12 left-12 hidden h-px bg-gradient-to-r from-[#D9E2EC] via-[#F4B740]/60 to-[#0F766E]/40 lg:block"
-            />
-            {workflowStages.map((stage, idx) => {
-              const Icon = stage.icon;
-              return (
-                <li key={stage.step} className="relative flex">
+            <div className="relative mt-10">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-[26px] right-12 left-12 hidden h-px bg-gradient-to-r from-[#D9E2EC] via-[#F4B740]/70 to-[#0F766E]/60 lg:block"
+              />
+              <ol className="relative grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+              {workflowStages.map((stage, idx) => (
+                <li
+                  key={stage.step}
+                  className="lt-workflow-item relative flex"
+                  data-accent={stage.accent}
+                >
                   <RevealOnScroll
                     delayMs={idx * 65}
                     className="flex w-full"
                   >
-                    <TiltCard maxTilt={3.2} className="flex w-full rounded-xl">
-                      <div className="lt-stage-card flex h-full w-full flex-col gap-3.5 rounded-xl p-5 sm:p-6">
-                        <div className="flex items-center justify-between">
-                          <span className="lt-stage-icon relative z-10 flex h-11 w-11 items-center justify-center rounded-xl">
-                            <Icon className="h-5 w-5" aria-hidden="true" />
+                    <article
+                      className="lt-workflow-card flex h-full w-full flex-col overflow-hidden rounded-2xl"
+                      data-accent={stage.accent}
+                    >
+                      <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3">
+                        <span className="inline-flex items-center gap-2 text-[13px] font-bold text-[#102A43]">
+                          <span
+                            className="lt-workflow-step-badge inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-xs font-bold"
+                            data-accent={stage.accent}
+                          >
+                            {stage.step}
                           </span>
-                          <span className="lt-stage-label telemetry rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                            Stage {stage.step}
-                          </span>
-                        </div>
-                        <h3 className="font-headline text-base font-bold text-[#F4B740]">
+                          <span>Stage {stage.step}</span>
+                        </span>
+                        <span className="text-[13px] font-medium text-[#52606D]">
+                          {stage.flowCue}
+                        </span>
+                      </div>
+
+                      <div className="lt-workflow-media mx-3 overflow-hidden rounded-xl border border-[#E6EDF4] bg-[#F5F7FA]">
+                        <Image
+                          src={stage.image}
+                          alt={stage.imageAlt}
+                          width={400}
+                          height={280}
+                          unoptimized
+                          className="lt-workflow-img block aspect-[10/7] h-auto w-full object-contain"
+                        />
+                      </div>
+
+                      <div className="flex flex-1 flex-col px-5 pt-4 pb-5">
+                        <h3 className="font-headline text-lg font-bold tracking-tight text-[#102A43]">
                           {stage.title}
                         </h3>
-                        <p className="text-sm leading-6 text-[#F4B740]">
+                        <p className="mt-1.5 text-sm leading-6 text-[#334E68]">
                           {stage.desc}
                         </p>
                       </div>
-                    </TiltCard>
+                    </article>
                   </RevealOnScroll>
+
+                  {idx < workflowStages.length - 1 ? (
+                    <span
+                      aria-hidden="true"
+                      className="lt-workflow-connector pointer-events-none absolute top-[18px] -right-[18px] z-20 hidden h-4 w-4 items-center justify-center rounded-full border border-[#D9E2EC] bg-white text-[#52606D] shadow-2xs lg:flex"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </span>
+                  ) : null}
                 </li>
-              );
-            })}
-          </ol>
+              ))}
+              </ol>
+            </div>
+          </div>
         </section>
 
         {/* 3. Keep Every Project Update in One Place — Navy ground, Amber heading & highlights, White cards */}

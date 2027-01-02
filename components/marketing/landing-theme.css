@@ -685,48 +685,91 @@
     transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* How It Works — Navy #102A43 stage cards with Amber #F4B740 content */
-.landing-theme .lt-stage-card {
+/* How It Works — Illustration-Led Workflow Showcase */
+.landing-theme .lt-workflow-card {
   position: relative;
-  background-color: var(--lt-navy);
-  border: 1px solid rgba(244, 183, 64, 0.28);
-  color: var(--lt-amber);
-  box-shadow: 0 4px 16px -4px rgba(16, 42, 67, 0.24);
+  background-color: var(--lt-white);
+  border: 1px solid var(--lt-surface-border);
+  box-shadow: var(--lt-shadow-card);
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease;
 }
 
-.landing-theme .lt-stage-card:hover {
+.landing-theme .lt-workflow-card:hover,
+.landing-theme .lt-workflow-card:focus-within {
+  border-color: var(--lt-surface-border-hover);
+  box-shadow: var(--lt-shadow-card-hover);
+  transform: translateY(-3px);
+}
+
+.landing-theme .lt-workflow-card[data-accent="amber"]:hover,
+.landing-theme .lt-workflow-card[data-accent="amber"]:focus-within {
   border-color: rgba(244, 183, 64, 0.65);
-  box-shadow: 0 18px 34px -10px rgba(16, 42, 67, 0.38),
-    0 0 0 1px rgba(244, 183, 64, 0.2);
-  transform: translateY(-4px);
 }
 
-.landing-theme .lt-stage-card .lt-stage-icon {
-  background-color: rgba(244, 183, 64, 0.14);
-  border: 1px solid rgba(244, 183, 64, 0.4);
-  color: var(--lt-amber);
+.landing-theme .lt-workflow-card[data-accent="teal"]:hover,
+.landing-theme .lt-workflow-card[data-accent="teal"]:focus-within {
+  border-color: rgba(15, 118, 110, 0.45);
+}
+
+.landing-theme .lt-workflow-step-badge {
+  background-color: var(--lt-amber-bg);
+  border: 1px solid var(--lt-amber-border);
+  color: var(--lt-amber-ink);
   transition:
-    background-color 220ms ease,
-    border-color 220ms ease,
-    color 220ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
 }
 
-.landing-theme .lt-stage-card:hover .lt-stage-icon {
+.landing-theme .lt-workflow-step-badge[data-accent="teal"] {
+  background-color: var(--lt-teal-bg);
+  border-color: var(--lt-teal-border);
+  color: var(--lt-teal-ink);
+}
+
+.landing-theme .lt-workflow-card:hover .lt-workflow-step-badge[data-accent="amber"] {
   background-color: var(--lt-amber);
   border-color: var(--lt-amber);
   color: var(--lt-navy);
-  transform: scale(1.05);
 }
 
-.landing-theme .lt-stage-card .lt-stage-label {
-  background-color: rgba(244, 183, 64, 0.14);
-  border: 1px solid rgba(244, 183, 64, 0.38);
-  color: var(--lt-amber);
+.landing-theme .lt-workflow-card:hover .lt-workflow-step-badge[data-accent="teal"] {
+  background-color: var(--lt-teal);
+  border-color: var(--lt-teal);
+  color: var(--lt-white);
+}
+
+.landing-theme .lt-workflow-media {
+  transition: border-color 220ms ease;
+}
+
+.landing-theme .lt-workflow-card:hover .lt-workflow-media {
+  border-color: #cfdbe6;
+}
+
+.landing-theme .lt-workflow-img {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+.landing-theme .lt-workflow-card:hover .lt-workflow-img {
+  transform: scale(1.022);
+}
+
+.landing-theme .lt-workflow-connector {
+  transition:
+    border-color 200ms ease,
+    color 200ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-theme .lt-workflow-item:hover .lt-workflow-connector {
+  border-color: var(--lt-navy);
+  color: var(--lt-navy);
+  transform: translateX(1px);
 }
 
 /* Section 1 (Keep Every Project Update in One Place) — Navy ground, White cards, Amber icons/highlights */
@@ -904,7 +947,10 @@
     display: none;
   }
 
-  .landing-theme .lt-magnetic {
+  .landing-theme .lt-magnetic,
+  .landing-theme .lt-workflow-card:hover,
+  .landing-theme .lt-workflow-card:hover .lt-workflow-img,
+  .landing-theme .lt-workflow-item:hover .lt-workflow-connector {
     transform: none !important;
   }
 }
@@ -931,7 +977,11 @@
   }
 
   .landing-theme .lt-tilt-card,
-  .landing-theme .lt-magnetic {
+  .landing-theme .lt-magnetic,
+  .landing-theme .lt-workflow-card,
+  .landing-theme .lt-workflow-img,
+  .landing-theme .lt-workflow-connector,
+  .landing-theme .lt-workflow-step-badge {
     transform: none !important;
     transition: none !important;
   }
@@ -952,7 +1002,9 @@
   }
 
   .landing-theme .lt-card:hover,
-  .landing-theme .lt-stage-card:hover,
+  .landing-theme .lt-workflow-card:hover,
+  .landing-theme .lt-workflow-card:hover .lt-workflow-img,
+  .landing-theme .lt-workflow-item:hover .lt-workflow-connector,
   .landing-theme .lt-cap-card:hover,
   .landing-theme .lt-btn-amber:hover,
   .landing-theme .lt-btn-outline:hover,
