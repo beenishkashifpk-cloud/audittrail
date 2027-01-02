@@ -126,7 +126,6 @@
 }
 
 /* Tier 1 — KPI / Statistics Cards (Crisp Elevated White + Semantic Top Accent + Tinted Footer) */
-.manager-kpi-card,
 .manager-kpi-card-interactive {
   position: relative;
   background-color: #ffffff;
@@ -134,9 +133,6 @@
   border-radius: 0.75rem;
   box-shadow: var(--shadow-card);
   overflow: hidden;
-}
-
-.manager-kpi-card-interactive {
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease,
@@ -279,7 +275,8 @@
 }
 
 .manager-progress-track {
-  background-color: #dce5ef;
+  background-color: #e2e8f0;
+  border: 1px solid #7a8ea3;
   border-radius: 9999px;
   overflow: hidden;
 }

@@ -236,6 +236,19 @@ function ManagerShellFrame({
   const [signingOut, setSigningOut] = React.useState(false);
   const [signOutError, setSignOutError] = React.useState<string | null>(null);
   const accountRef = React.useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const drawerCloseRef = React.useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (mobileOpen) {
+      wasMobileOpenRef.current = true;
+      drawerCloseRef.current?.focus();
+    } else if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
   React.useEffect(() => {
     if (!accountOpen && !mobileOpen) return;
@@ -308,6 +321,7 @@ function ManagerShellFrame({
             <BrandLogo size="md" tone="dark" />
           </Link>
           <button
+            ref={drawerCloseRef}
             type="button"
             onClick={closeMobile}
             aria-label="Close navigation menu"
@@ -353,6 +367,13 @@ function ManagerShellFrame({
 
   return (
     <div className="manager-portal flex min-h-screen bg-[#F5F7FA]">
+      <a
+        href="#manager-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:border focus:border-[#F4B740] focus:bg-[#102A43] focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Persistent 256px Navy Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#102A43] lg:flex lg:flex-col">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
@@ -361,6 +382,7 @@ function ManagerShellFrame({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
+          id="manager-mobile-drawer"
           className="fixed inset-0 z-50 flex bg-[#102A43]/60 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileOpen(false)}
         >
@@ -381,8 +403,11 @@ function ManagerShellFrame({
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[#CBD5E1] bg-white px-4 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMobileOpen(true)}
+              aria-expanded={mobileOpen}
+              aria-controls="manager-mobile-drawer"
               aria-label="Open navigation menu"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#102A43] transition-colors hover:bg-[#EDF2F7] lg:hidden cursor-pointer"
             >
@@ -475,7 +500,11 @@ function ManagerShellFrame({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+        <main
+          id="manager-main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6 lg:px-8"
+        >
           {children}
         </main>
       </div>

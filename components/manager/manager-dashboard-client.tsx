@@ -342,8 +342,8 @@ export function ManagerDashboardClient({
           >
             <div className="p-5 pb-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                <div className="min-w-0 space-y-2">
+                  <h2 className="min-h-[2rem] text-xs leading-4 font-bold tracking-[0.04em] text-[#334E68] uppercase">
                     Needs Your Review
                   </h2>
                   <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
@@ -362,13 +362,15 @@ export function ManagerDashboardClient({
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
-              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
+              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
                 Review now
               </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+              <span
                 aria-hidden="true"
-              />
+                className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
+              >
+                Open queue
+              </span>
             </div>
           </Link>
 
@@ -379,8 +381,8 @@ export function ManagerDashboardClient({
           >
             <div className="p-5 pb-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                <div className="min-w-0 space-y-2">
+                  <h2 className="min-h-[2rem] text-xs leading-4 font-bold tracking-[0.04em] text-[#334E68] uppercase">
                     Items to Check
                   </h2>
                   <p
@@ -413,13 +415,15 @@ export function ManagerDashboardClient({
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
-              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
+              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
                 View checks
               </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+              <span
                 aria-hidden="true"
-              />
+                className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
+              >
+                Inspect alerts
+              </span>
             </div>
           </Link>
 
@@ -430,8 +434,8 @@ export function ManagerDashboardClient({
           >
             <div className="p-5 pb-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                <div className="min-w-0 space-y-2">
+                  <h2 className="min-h-[2rem] text-xs leading-4 font-bold tracking-[0.04em] text-[#334E68] uppercase">
                     Approved Submissions
                   </h2>
                   <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
@@ -450,13 +454,15 @@ export function ManagerDashboardClient({
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
-              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
+              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
                 View approved
               </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+              <span
                 aria-hidden="true"
-              />
+                className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
+              >
+                Verified log
+              </span>
             </div>
           </Link>
 
@@ -467,8 +473,8 @@ export function ManagerDashboardClient({
           >
             <div className="p-5 pb-4">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-                  <h2 className="text-xs font-bold tracking-[0.04em] text-[#334E68] uppercase">
+                <div className="min-w-0 space-y-2">
+                  <h2 className="min-h-[2rem] text-xs leading-4 font-bold tracking-[0.04em] text-[#334E68] uppercase">
                     Active Projects
                   </h2>
                   <p className="telemetry text-3xl leading-none font-bold tracking-tight text-[#102A43]">
@@ -487,13 +493,15 @@ export function ManagerDashboardClient({
               </p>
             </div>
             <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
-              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0F766E]">
+              <span className="text-xs font-semibold text-[#102A43] transition-colors group-hover:text-[#0B5F59]">
                 View projects
               </span>
-              <ArrowRight
-                className="h-3.5 w-3.5 text-[#486581] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+              <span
                 aria-hidden="true"
-              />
+                className="text-xs font-medium text-[#486581] transition-colors group-hover:text-[#0B5F59]"
+              >
+                All sites
+              </span>
             </div>
           </Link>
         </section>
@@ -503,8 +511,11 @@ export function ManagerDashboardClient({
           {/* LEFT COLUMN (xl:col-span-7): Project Progress + Milestones Needing Attention + Recent Activity */}
           <div className="flex flex-col gap-6 xl:col-span-7">
             {/* 1. Project Progress Panel */}
-            <section className="manager-section-panel">
-              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-project-progress"
+              className="manager-section-panel"
+            >
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
@@ -512,7 +523,10 @@ export function ManagerDashboardClient({
                   >
                     <FolderKanban className="h-4 w-4" />
                   </span>
-                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                  <h2
+                    id="heading-project-progress"
+                    className="font-headline text-base font-bold text-[#102A43]"
+                  >
                     Project Progress
                   </h2>
                   {!loadErrors?.projects && projects.length > 0 && (
@@ -524,7 +538,7 @@ export function ManagerDashboardClient({
                 {projects.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all
                   </Link>
@@ -684,7 +698,7 @@ export function ManagerDashboardClient({
                               {pendingCount > 0 && (
                                 <Link
                                   href={`/manager/reviews?status=pending_review&projectId=${project.id}`}
-                                  className="inline-flex items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2 py-0.5 text-xs font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
+                                  className="inline-flex min-h-[28px] items-center rounded-full border border-[#F3CF7A] bg-[#FEF7E0] px-2.5 py-1 text-xs font-semibold text-[#78350F] transition-colors hover:bg-[#FCEFC7]"
                                 >
                                   {pluralize(pendingCount, "photo")} to review
                                 </Link>
@@ -693,7 +707,7 @@ export function ManagerDashboardClient({
 
                             <Link
                               href={`/manager/projects/${project.id}`}
-                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#F1F5F9]"
+                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#F1F5F9]"
                             >
                               <span>View project</span>
                               <ArrowRight
@@ -711,8 +725,11 @@ export function ManagerDashboardClient({
             </section>
 
             {/* 2. Milestones Needing Attention (Sized strictly to actual content — zero blank void) */}
-            <section className="manager-support-card">
-              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-milestones-attention"
+              className="manager-support-card"
+            >
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
@@ -720,14 +737,17 @@ export function ManagerDashboardClient({
                   >
                     <CalendarClock className="h-4 w-4" />
                   </span>
-                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                  <h2
+                    id="heading-milestones-attention"
+                    className="font-headline text-base font-bold text-[#102A43]"
+                  >
                     Milestones Needing Attention
                   </h2>
                 </div>
                 {milestonesNeedingAttention.length > 0 && (
                   <Link
                     href="/manager/projects"
-                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all milestones
                   </Link>
@@ -808,8 +828,11 @@ export function ManagerDashboardClient({
             </section>
 
             {/* 3. Recent Activity (Compact Semantic Timeline) */}
-            <section className="manager-support-card">
-              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-recent-activity"
+              className="manager-support-card"
+            >
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
@@ -817,14 +840,17 @@ export function ManagerDashboardClient({
                   >
                     <History className="h-4 w-4" />
                   </span>
-                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                  <h2
+                    id="heading-recent-activity"
+                    className="font-headline text-base font-bold text-[#102A43]"
+                  >
                     Recent Activity
                   </h2>
                 </div>
                 {recentActivity.length > 0 && (
                   <Link
                     href="/manager/reviews"
-                    className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                    className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                   >
                     View all
                   </Link>
@@ -887,8 +913,11 @@ export function ManagerDashboardClient({
           {/* RIGHT COLUMN (xl:col-span-5): Submissions for Review + AI Photo Insights + Weather & Delays */}
           <div className="flex flex-col gap-6 xl:col-span-5">
             {/* 1. Submissions for Review Panel */}
-            <section className="manager-section-panel">
-              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-submissions-review"
+              className="manager-section-panel"
+            >
+              <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
@@ -896,7 +925,10 @@ export function ManagerDashboardClient({
                   >
                     <ClipboardCheck className="h-4 w-4" />
                   </span>
-                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                  <h2
+                    id="heading-submissions-review"
+                    className="font-headline text-base font-bold text-[#102A43]"
+                  >
                     Submissions for Review
                   </h2>
                   {!loadErrors?.submissions && metrics.needsReview > 0 && (
@@ -907,7 +939,7 @@ export function ManagerDashboardClient({
                 </div>
                 <Link
                   href="/manager/reviews"
-                  className="text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                  className="-mx-1.5 inline-flex min-h-[32px] items-center rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                 >
                   Open all
                 </Link>
@@ -1008,8 +1040,8 @@ export function ManagerDashboardClient({
                               href={`/manager/reviews/${item.id}`}
                               className={
                                 item.reviewStatus === "pending_review"
-                                  ? "manager-btn-amber inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
-                                  : "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#EDF2F7]"
+                                  ? "manager-btn-amber inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-[#102A43]"
+                                  : "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#102A43] hover:bg-[#EDF2F7]"
                               }
                             >
                               <span>
@@ -1032,14 +1064,20 @@ export function ManagerDashboardClient({
             </section>
 
             {/* 2. AI Photo Insights (Restrained Navy Header + Slate-Tinted Advisory Body) */}
-            <section className="manager-ai-card">
-              <div className="manager-ai-header flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-ai-insights"
+              className="manager-ai-card"
+            >
+              <div className="manager-ai-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                 <div className="flex items-center gap-2">
                   <Sparkles
                     className="h-4 w-4 text-[#F4B740]"
                     aria-hidden="true"
                   />
-                  <h2 className="font-headline text-base font-bold text-white">
+                  <h2
+                    id="heading-ai-insights"
+                    className="font-headline text-base font-bold text-white"
+                  >
                     AI Photo Insights
                   </h2>
                 </div>
@@ -1077,10 +1115,10 @@ export function ManagerDashboardClient({
                         </div>
 
                         <div>
-                          <h3 className="truncate text-sm font-bold text-[#102A43]">
+                          <h3 className="line-clamp-2 break-words text-sm leading-snug font-bold text-[#102A43]">
                             {insight.milestoneTitle}
                           </h3>
-                          <p className="truncate text-xs text-[#486581]">
+                          <p className="mt-0.5 truncate text-xs text-[#486581]">
                             {insight.projectName}
                           </p>
                         </div>
@@ -1089,7 +1127,7 @@ export function ManagerDashboardClient({
                           {insight.explanation}
                         </p>
 
-                        <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2.5">
+                        <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-2">
                           <LocalDateTime
                             iso={insight.createdAt}
                             variant="shortDate"
@@ -1098,7 +1136,7 @@ export function ManagerDashboardClient({
                           />
                           <Link
                             href={`/manager/reviews/${insight.submissionId}`}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                            className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                           >
                             <span>Inspect photo</span>
                             <ArrowRight
@@ -1120,8 +1158,11 @@ export function ManagerDashboardClient({
             </section>
 
             {/* 3. Weather & Delays Supporting Card */}
-            <section className="manager-support-card">
-              <div className="manager-section-header flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+            <section
+              aria-labelledby="heading-weather-delays"
+              className="manager-support-card"
+            >
+              <div className="manager-section-header flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                 <div className="flex items-center gap-2.5">
                   <span
                     aria-hidden="true"
@@ -1129,7 +1170,10 @@ export function ManagerDashboardClient({
                   >
                     <CloudRain className="h-4 w-4" />
                   </span>
-                  <h2 className="font-headline text-base font-bold text-[#102A43]">
+                  <h2
+                    id="heading-weather-delays"
+                    className="font-headline text-base font-bold text-[#102A43]"
+                  >
                     Weather &amp; Delays
                   </h2>
                 </div>
@@ -1142,7 +1186,7 @@ export function ManagerDashboardClient({
 
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                     <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Weather Checks
                     </p>
@@ -1154,7 +1198,7 @@ export function ManagerDashboardClient({
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                     <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Rain-Exempt Days
                     </p>
@@ -1166,7 +1210,7 @@ export function ManagerDashboardClient({
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                     <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Needs Decision
                     </p>
@@ -1178,7 +1222,7 @@ export function ManagerDashboardClient({
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <div className="flex h-full flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
                     <p className="text-xs font-bold tracking-[0.03em] text-[#486581] uppercase">
                       Late-Fee Rules
                     </p>
@@ -1196,13 +1240,13 @@ export function ManagerDashboardClient({
                 </div>
               </div>
 
-              <div className="manager-kpi-footer flex items-center justify-between px-5 py-3">
+              <div className="manager-kpi-footer flex items-center justify-between px-5 py-2.5">
                 <span className="text-xs font-medium text-[#486581]">
                   Rainfall &amp; delay assessments
                 </span>
                 <Link
                   href="/manager/penalties"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0B5F59] hover:underline"
+                  className="-mx-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 hover:text-[#0B5F59] hover:underline"
                 >
                   <span>Open Delays &amp; Weather</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

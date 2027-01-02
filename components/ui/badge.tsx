@@ -50,7 +50,7 @@ export function Badge({
     <span
       className={cn(
         !hasDisplayOverride && "inline-flex",
-        "items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs leading-snug font-semibold sm:whitespace-nowrap [&>svg]:shrink-0",
         toneClasses[tone],
         className
       )}

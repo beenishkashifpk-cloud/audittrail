@@ -162,4 +162,26 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(dashboard).toContain("View submission");
     expect(aiPanel).toContain("manager-ai-card");
   });
+
+  it("enforces WCAG 2.2 accessibility, target sizes, landmarks, and progress contrast", () => {
+    const shell = readRepoFile("components/layout/manager-shell.tsx");
+    const theme = readRepoFile("components/manager/manager-theme.css");
+    const dashboard = readRepoFile(
+      "components/manager/manager-dashboard-client.tsx"
+    );
+    const badge = readRepoFile("components/ui/badge.tsx");
+
+    expect(shell).toContain('href="#manager-main-content"');
+    expect(shell).toContain('id="manager-main-content"');
+    expect(shell).toContain('aria-controls="manager-mobile-drawer"');
+    expect(theme).toContain("border: 1px solid #7a8ea3;");
+    expect(badge).toContain("sm:whitespace-nowrap");
+    expect(dashboard).toContain('aria-labelledby="heading-project-progress"');
+    expect(dashboard).toContain('aria-labelledby="heading-milestones-attention"');
+    expect(dashboard).toContain('aria-labelledby="heading-recent-activity"');
+    expect(dashboard).toContain('aria-labelledby="heading-submissions-review"');
+    expect(dashboard).toContain('aria-labelledby="heading-ai-insights"');
+    expect(dashboard).toContain('aria-labelledby="heading-weather-delays"');
+    expect(dashboard).toContain("min-h-[32px]");
+  });
 });
