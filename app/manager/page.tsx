@@ -6,6 +6,7 @@ import {
   type DashboardReviewCardItem,
   type DashboardWeatherSummary,
 } from "@/components/manager/manager-dashboard-client";
+import type { IntelligenceTabId } from "@/components/manager/ai-intelligence-center";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
 import { aiAnalysisResultSchema } from "@/lib/domain/ai-evidence";
@@ -17,6 +18,10 @@ import type {
   LocationStatus,
   SubmissionReviewStatus,
 } from "@/lib/domain/types";
+import {
+  getProjectIntelligenceBrief,
+  getWeeklyProjectReport,
+} from "@/lib/server/ai-intelligence";
 import {
   getRequestSupabaseClient,
   getUserProjectMemberships,
@@ -31,7 +36,13 @@ function DashboardFallback() {
   return <ManagerContentSkeleton variant="dashboard" />;
 }
 
-async function ManagerDashboardLoader() {
+async function ManagerDashboardLoader({
+  requestedProjectId,
+  requestedIntelTab,
+}: {
+  requestedProjectId?: string | null;
+  requestedIntelTab?: IntelligenceTabId;
+}) {
   const ctx = await requireAuthenticatedPage();
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
@@ -387,6 +398,30 @@ async function ManagerDashboardLoader() {
     ? roleLabels
     : ["Manager"];
 
+  const initialScopedProjectId =
+    requestedProjectId && managerProjectIds.includes(requestedProjectId)
+      ? requestedProjectId
+      : null;
+
+  const [initialBriefRes, initialWeeklyRes] = showAiInsights
+    ? await Promise.all([
+        getProjectIntelligenceBrief({
+          userId: ctx.userId,
+          projectId: initialScopedProjectId,
+        }),
+        getWeeklyProjectReport({
+          userId: ctx.userId,
+          projectId: initialScopedProjectId,
+        }),
+      ])
+    : [null, null];
+
+  const intelligenceProjects = projectsList.map((p) => ({
+    id: p.id as string,
+    name: p.name as string,
+    code: (p.code as string | null) ?? null,
+  }));
+
   return (
     <ManagerDashboardClient
       userName={currentUserDisplayName}
@@ -394,6 +429,13 @@ async function ManagerDashboardLoader() {
       authorizedRoles={authorizedRoles}
       metrics={metrics}
       projects={projectProgressItems}
+      intelligenceProjects={intelligenceProjects}
+      initialIntelligenceProjectId={initialScopedProjectId}
+      initialIntelligenceTab={requestedIntelTab}
+      initialBrief={initialBriefRes?.ok ? initialBriefRes.data : undefined}
+      initialWeeklyReport={
+        initialWeeklyRes?.ok ? initialWeeklyRes.data : undefined
+      }
       hasAnyProjects={projectsList.length > 0}
       reviewItems={reviewItems}
       aiInsights={aiInsights}
@@ -406,10 +448,24 @@ async function ManagerDashboardLoader() {
   );
 }
 
-export default function ManagerDashboardPage() {
+export default async function ManagerDashboardPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ projectId?: string; tab?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : undefined;
+  const tabParam: IntelligenceTabId =
+    sp?.tab === "assistant"
+      ? "assistant"
+      : sp?.tab === "weekly"
+      ? "weekly"
+      : "brief";
   return (
     <Suspense fallback={<DashboardFallback />}>
-      <ManagerDashboardLoader />
+      <ManagerDashboardLoader
+        requestedProjectId={sp?.projectId ?? null}
+        requestedIntelTab={tabParam}
+      />
     </Suspense>
   );
 }

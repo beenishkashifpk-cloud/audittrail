@@ -407,8 +407,8 @@ describe("SQL Migration Security & Architecture Invariants", () => {
     );
   });
 
-  it("enables Row Level Security across all 17 public tables created in 0001-0015 (comment-safe)", () => {
-    expect(migrationFiles.length).toBeGreaterThanOrEqual(15);
+  it("enables Row Level Security across all 18 public tables created in 0001-0016 (comment-safe)", () => {
+    expect(migrationFiles.length).toBeGreaterThanOrEqual(16);
     const createdTables = new Set<string>();
     const rlsEnabledTables = new Set<string>();
 
@@ -426,7 +426,7 @@ describe("SQL Migration Security & Architecture Invariants", () => {
       }
     }
 
-    expect(createdTables.size).toBe(17);
+    expect(createdTables.size).toBe(18);
     for (const table of createdTables) {
       expect(
         rlsEnabledTables.has(table),

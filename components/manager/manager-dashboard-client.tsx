@@ -22,6 +22,15 @@ import {
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
 import {
+  AiIntelligenceCenter,
+  type IntelligenceProjectOption,
+  type IntelligenceTabId,
+} from "./ai-intelligence-center";
+import type {
+  ProjectBriefResponsePayload,
+  WeeklyReportResponsePayload,
+} from "@/lib/domain/ai-intelligence";
+import {
   Alert,
   Badge,
   Button,
@@ -144,6 +153,11 @@ export interface ManagerDashboardClientProps {
     activeProjects: number;
   };
   projects: DashboardProjectProgressItem[];
+  intelligenceProjects?: IntelligenceProjectOption[];
+  initialIntelligenceProjectId?: string | null;
+  initialIntelligenceTab?: IntelligenceTabId;
+  initialBrief?: ProjectBriefResponsePayload;
+  initialWeeklyReport?: WeeklyReportResponsePayload;
   hasAnyProjects?: boolean;
   reviewItems?: DashboardReviewCardItem[];
   aiInsights?: DashboardAiInsightItem[];
@@ -218,6 +232,11 @@ export function ManagerDashboardClient({
   authorizedRoles,
   metrics,
   projects,
+  intelligenceProjects,
+  initialIntelligenceProjectId = null,
+  initialIntelligenceTab = "brief",
+  initialBrief,
+  initialWeeklyReport,
   hasAnyProjects = false,
   reviewItems = [],
   aiInsights = [],
@@ -284,7 +303,7 @@ export function ManagerDashboardClient({
         {/* Section A — Workspace Summary Strip */}
         <section
           aria-label="Dashboard introduction"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:px-5"
+          className="manager-no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:px-5"
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span
@@ -296,20 +315,31 @@ export function ManagerDashboardClient({
             </p>
           </div>
 
-          {!loadErrors?.milestones && metrics.needsReview > 0 ? (
-            <Link
-              href="/manager/reviews?status=pending_review"
-              className="manager-btn-amber inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-[#102A43] sm:text-sm"
-            >
-              <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Review {pluralize(metrics.needsReview, "photo")}</span>
-            </Link>
-          ) : !loadErrors?.milestones ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              All photos reviewed
-            </span>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {showAiInsights && initialBrief && (
+              <a
+                href="#project-intelligence"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/70 sm:text-sm"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+                <span>Intelligence Center</span>
+              </a>
+            )}
+            {!loadErrors?.milestones && metrics.needsReview > 0 ? (
+              <Link
+                href="/manager/reviews?status=pending_review"
+                className="manager-btn-amber inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-[#102A43] sm:text-sm"
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Review {pluralize(metrics.needsReview, "photo")}</span>
+              </Link>
+            ) : !loadErrors?.milestones ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59]">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                All photos reviewed
+              </span>
+            ) : null}
+          </div>
         </section>
 
         {hasLoadError && (
@@ -335,7 +365,7 @@ export function ManagerDashboardClient({
         {/* Section B — KPI / Statistics Cards (Semantic Accents + Tinted Action Footers) */}
         <section
           aria-label="Overview summary"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          className="manager-no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           {/* KPI 1: Needs Your Review — Amber Accent */}
           <Link
@@ -509,7 +539,7 @@ export function ManagerDashboardClient({
         </section>
 
         {/* Section C — Balanced Two-Column Enterprise Workspace Grid (No Stretched Empty Boxes) */}
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="manager-no-print grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
           {/* LEFT COLUMN (xl:col-span-7): Project Progress + Milestones Needing Attention + Weather & Delays */}
           <div className="flex flex-col gap-6 xl:col-span-7">
             {/* 1. Project Progress Panel */}
@@ -1179,10 +1209,24 @@ export function ManagerDashboardClient({
           </div>
         </div>
 
+        {/* Section C-2 — Manager AI Intelligence Center (Progress Brief · Assistant · Weekly Report) */}
+        {showAiInsights && initialBrief && initialWeeklyReport && (
+          <AiIntelligenceCenter
+            projects={
+              intelligenceProjects ??
+              projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))
+            }
+            initialProjectId={initialIntelligenceProjectId}
+            initialTab={initialIntelligenceTab}
+            initialBrief={initialBrief}
+            initialWeeklyReport={initialWeeklyReport}
+          />
+        )}
+
         {/* Section D — Recent Activity (Balanced Full-Width Bottom Activity Feed) */}
         <section
           aria-labelledby="heading-recent-activity"
-          className="manager-support-card"
+          className="manager-support-card manager-no-print"
         >
           <div className="manager-section-header flex items-center justify-between gap-3 px-5 py-3">
             <div className="flex items-center gap-2.5">

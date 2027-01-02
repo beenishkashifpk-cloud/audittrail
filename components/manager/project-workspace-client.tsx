@@ -76,6 +76,7 @@ export interface ProjectWorkspaceClientProps {
   milestones: Milestone[];
   members: ProjectMemberRow[];
   assignments: AssignmentRow[];
+  showAiInsights?: boolean;
   loadError?: boolean;
 }
 
@@ -120,6 +121,7 @@ export function ProjectWorkspaceClient({
   milestones,
   members,
   assignments,
+  showAiInsights = false,
   loadError = false,
 }: ProjectWorkspaceClientProps) {
   const router = useRouter();
@@ -855,6 +857,14 @@ export function ProjectWorkspaceClient({
               Back to Projects
             </Link>
             <div className="flex flex-wrap items-center gap-2">
+              {showAiInsights && (
+                <Link
+                  href={`/manager?projectId=${project.id}&tab=brief#project-intelligence`}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#99DFD7] bg-[#E6F4F2] px-3 py-1 text-xs font-semibold text-[#0B5F59] transition-colors hover:bg-[#D5EEE9]"
+                >
+                  <span>AI Brief &amp; Weekly Report</span>
+                </Link>
+              )}
               {project.code && (
                 <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs text-ink-secondary">
                   {project.code}

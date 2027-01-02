@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ProjectWorkspaceClient } from "@/components/manager/project-workspace-client";
 import { ManagerContentSkeleton } from "@/components/manager/manager-content-skeleton";
 import { UnauthorizedState } from "@/components/ui";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import type {
   Milestone,
   Project,
@@ -174,6 +175,7 @@ async function ProjectWorkspaceLoader({
       milestones={milestonesData}
       members={formattedMembers}
       assignments={formattedAssignments}
+      showAiInsights={isAiEvidenceFeatureActive()}
       loadError={loadError}
     />
   );

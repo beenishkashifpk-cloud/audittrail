@@ -19,6 +19,7 @@ import {
   formatAiIssueLabel,
   formatAiMatchLabel,
   formatAiQualityLabel,
+  type AiAnalysisStatus,
   type AiEvidenceSummary,
   type AiMilestoneMatch,
 } from "@/lib/domain/ai-evidence";
@@ -61,6 +62,27 @@ function getQualityTone(quality: "good" | "usable" | "poor"): BadgeTone {
   if (quality === "good") return "verified";
   if (quality === "usable") return "warning";
   return "danger";
+}
+
+function formatHistoryOutcome(
+  status: AiAnalysisStatus,
+  match: AiMilestoneMatch | undefined
+): string {
+  if (status === "completed" && match) {
+    return formatAiMatchLabel(match);
+  }
+  switch (status) {
+    case "completed":
+      return "Completed";
+    case "processing":
+    case "queued":
+      return "In progress";
+    case "quota_limited":
+      return "Usage limit reached";
+    case "failed":
+    default:
+      return "Could not complete";
+  }
 }
 
 export function AiEvidencePanel({
@@ -120,19 +142,19 @@ export function AiEvidencePanel({
         setErrorMsg(
           typeof json?.message === "string"
             ? json.message
-            : "AI visual inspection could not be completed right now."
+            : "We couldn't complete the photo check right now. Review manually or try again."
         );
         return;
       }
 
       setNoticeMsg(
         json.replayed
-          ? "Loaded the saved AI inspection for this exact photo and milestone (0 extra Neurons used)."
-          : "AI visual inspection completed and saved. Review alongside GPS and duplicate checks."
+          ? "Loaded the saved observation for this submitted photo."
+          : "Photo check saved. Review these suggested observations alongside location and repeat-photo checks."
       );
     } catch {
       setErrorMsg(
-        "Connection error while running AI inspection. Your submission and review controls remain available."
+        "Something went wrong. Please try again. Your submission and review controls remain available."
       );
     } finally {
       setRunning(false);
@@ -140,7 +162,7 @@ export function AiEvidencePanel({
   }
 
   return (
-    <div className="manager-ai-card space-y-3 p-5">
+    <div className="manager-ai-card space-y-3.5 p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -152,27 +174,27 @@ export function AiEvidencePanel({
         </div>
 
         {summary && (
-          <span className="telemetry text-xs text-ink-muted">
-            {summary.dailyRemaining}/{summary.dailyLimit} left today
+          <span className="telemetry text-xs font-medium text-ink-muted">
+            {summary.dailyRemaining}/{summary.dailyLimit} checks remaining today
           </span>
         )}
       </div>
 
       {/* Inline status banners */}
       {errorMsg && (
-        <Alert tone="warning" title="AI inspection unavailable">
+        <Alert tone="warning" title="Smart assistance update">
           {errorMsg}
         </Alert>
       )}
       {noticeMsg && !errorMsg && (
-        <Alert tone="info" title="AI inspection updated">
+        <Alert tone="info" title="Observation updated">
           {noticeMsg}
         </Alert>
       )}
 
       {/* Environment unavailable / disabled notice */}
       {summary?.unavailableReason && !completedResult && (
-        <Alert tone="info" title="AI inspection not active">
+        <Alert tone="info" title="Smart assistance is temporarily unavailable">
           {summary.unavailableReason}
         </Alert>
       )}
@@ -183,68 +205,93 @@ export function AiEvidencePanel({
           tone={current.status === "quota_limited" ? "warning" : "danger"}
           title={
             current.status === "quota_limited"
-              ? "Free daily AI quota reached"
+              ? "Smart assistance usage limit reached"
               : current.status === "queued"
-              ? "Inspection queued"
-              : "Last AI inspection failed"
+              ? "Photo check ready"
+              : "Previous check could not be completed"
           }
         >
           {current.status === "queued"
-            ? "This photo has not been analyzed yet. Click below to run AI inspection."
+            ? "This photo has not been reviewed by smart assistance yet. Click Check photo below for suggested observations."
             : formatAiErrorMessage(current.errorCode)}
         </Alert>
       )}
 
-      {/* Completed AI findings */}
+      {/* Completed customer-friendly findings */}
       {completedResult && current && (
-        <div className="space-y-3 rounded-lg border border-slate-200/80 bg-canvas p-3.5 text-xs">
-          {/* Match + Quality header strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge tone={getMatchTone(completedResult.milestone_match)}>
-              <MatchIcon match={completedResult.milestone_match} />
-              {formatAiMatchLabel(completedResult.milestone_match)}
-            </Badge>
-            <Badge tone={getQualityTone(completedResult.image_quality)}>
-              <Camera className="h-3 w-3" aria-hidden="true" />
-              Image: {formatAiQualityLabel(completedResult.image_quality)}
-            </Badge>
+        <div className="space-y-3 rounded-lg border border-slate-200/80 bg-white p-4 text-sm">
+          {/* Customer-friendly header labels: Photo Summary + Image Quality */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#486581] uppercase">
+                Photo Summary
+              </span>
+              <Badge tone={getMatchTone(completedResult.milestone_match)}>
+                <MatchIcon match={completedResult.milestone_match} />
+                {formatAiMatchLabel(completedResult.milestone_match)}
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#486581]">
+                Image Quality:
+              </span>
+              <Badge tone={getQualityTone(completedResult.image_quality)}>
+                <Camera className="h-3 w-3" aria-hidden="true" />
+                {formatAiQualityLabel(completedResult.image_quality)}
+              </Badge>
+            </div>
           </div>
 
           {completedResult.prompt_injection_suspected && (
-            <Alert tone="danger" title="Suspicious text inside photo">
-              This photo has text that may mislead the AI. Check it yourself.
+            <Alert tone="danger" title="Check this photo carefully">
+              Text inside this image may be trying to mislead automated checks. Review the photo yourself before making a decision.
             </Alert>
           )}
 
-          {/* Concise Explanation + Suggested Retake */}
-          <p className="text-sm leading-relaxed text-ink">
+          <p className="text-sm leading-relaxed text-[#102A43]">
             {completedResult.explanation}
           </p>
 
-          {completedResult.additional_evidence_recommended &&
-            completedResult.recommended_photo && (
-              <div className="rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-2.5 text-[var(--status-warning-ink)]">
-                <strong>Suggested retake:</strong>{" "}
-                {completedResult.recommended_photo}
-              </div>
-            )}
+          <p className="text-xs font-medium text-[#486581]">
+            Suggested observation only — verify directly against the milestone requirements before deciding.
+          </p>
 
-          {/* Collapsible detailed breakdown */}
-          <details className="rounded-md border border-slate-200/80 bg-surface px-3 py-2 text-xs">
-            <summary className="cursor-pointer font-semibold text-accent hover:underline">
+          {/* Suggested Next Step */}
+          <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm">
+            <p className="text-xs font-bold tracking-wide text-[#102A43] uppercase">
+              Suggested Next Step
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-[#334E68]">
+              {completedResult.additional_evidence_recommended &&
+              completedResult.recommended_photo
+                ? completedResult.recommended_photo
+                : completedResult.milestone_match === "match"
+                ? "Review the site location and repeat-photo checks, then record your decision."
+                : "Inspect the photo details carefully and ask for a clearer retake if required work is hard to confirm."}
+            </p>
+          </div>
+
+          {/* Expandable Work Visibility + Items to Review */}
+          <details className="rounded-md border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5 text-sm">
+            <summary className="cursor-pointer font-semibold text-[#0F766E] hover:underline">
               Show details
             </summary>
-            <div className="mt-2.5 space-y-2.5 border-t border-slate-200/80 pt-2.5">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="rounded-md border border-slate-200/80 bg-canvas p-2.5">
-                  <p className="mb-1 flex items-center gap-1 font-semibold text-[#0F766E]">
-                    <Eye className="h-3 w-3" aria-hidden="true" />
+            <div className="mt-3 space-y-3 border-t border-slate-200/80 pt-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-md border border-slate-200/80 bg-white p-3">
+                  <p className="mb-1 text-xs font-bold tracking-wide text-[#0F766E] uppercase">
+                    Work Visibility
+                  </p>
+                  <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#334E68]">
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     AI can see
                   </p>
                   {completedResult.observed_elements.length === 0 ? (
-                    <p className="text-ink-muted">No task items clearly visible.</p>
+                    <p className="text-sm text-ink-muted">
+                      No specific work items clearly visible.
+                    </p>
                   ) : (
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
+                    <ul className="list-disc space-y-1 pl-4 text-sm text-[#334E68]">
                       {completedResult.observed_elements.map((item, idx) => (
                         <li key={`obs-${idx}`}>{item}</li>
                       ))}
@@ -252,17 +299,29 @@ export function AiEvidencePanel({
                   )}
                 </div>
 
-                <div className="rounded-md border border-slate-200/80 bg-canvas p-2.5">
-                  <p className="mb-1 flex items-center gap-1 font-semibold text-ink">
-                    <ShieldAlert className="h-3 w-3 text-[#F4B740]" aria-hidden="true" />
+                <div className="rounded-md border border-slate-200/80 bg-white p-3">
+                  <p className="mb-1 text-xs font-bold tracking-wide text-[#78350F] uppercase">
+                    Items to Review
+                  </p>
+                  <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#334E68]">
+                    <ShieldAlert
+                      className="h-3.5 w-3.5 text-[#F4B740]"
+                      aria-hidden="true"
+                    />
                     AI can&apos;t confirm
                   </p>
-                  {completedResult.unverified_elements.length === 0 ? (
-                    <p className="text-ink-muted">No missing items noted.</p>
+                  {completedResult.unverified_elements.length === 0 &&
+                  completedResult.evidence_gaps.length === 0 ? (
+                    <p className="text-sm text-ink-muted">
+                      No extra gaps noted, though final review stays with you.
+                    </p>
                   ) : (
-                    <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
+                    <ul className="list-disc space-y-1 pl-4 text-sm text-[#334E68]">
                       {completedResult.unverified_elements.map((item, idx) => (
                         <li key={`unv-${idx}`}>{item}</li>
+                      ))}
+                      {completedResult.evidence_gaps.map((gap, idx) => (
+                        <li key={`gap-${idx}`}>{gap}</li>
                       ))}
                     </ul>
                   )}
@@ -275,7 +334,9 @@ export function AiEvidencePanel({
                   completedResult.image_quality_issues[0] === "none"
                 ) && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-ink-secondary">Photo problems:</span>
+                    <span className="text-xs font-semibold text-[#334E68]">
+                      Image clarity notes:
+                    </span>
                     {completedResult.image_quality_issues
                       .filter((i) => i !== "none")
                       .map((issue) => (
@@ -285,14 +346,6 @@ export function AiEvidencePanel({
                       ))}
                   </div>
                 )}
-
-              {completedResult.evidence_gaps.length > 0 && (
-                <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
-                  {completedResult.evidence_gaps.map((gap, idx) => (
-                    <li key={`gap-${idx}`}>{gap}</li>
-                  ))}
-                </ul>
-              )}
             </div>
           </details>
         </div>
@@ -314,77 +367,50 @@ export function AiEvidencePanel({
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           )}
           {isProcessing
-            ? "Checking..."
+            ? "Reviewing the submitted photo..."
             : completedResult
-            ? "Run again"
+            ? "Check again"
             : "Check photo"}
         </Button>
 
         {summary && summary.dailyRemaining === 0 && summary.enabled && (
           <span className="text-xs font-medium text-[var(--status-warning-ink)]">
-            No AI checks left today. Review the photo yourself.
+            Smart assistance has reached its current usage limit. Review the photo yourself.
           </span>
         )}
       </div>
 
-      {/* Collapsible Run Metadata & History */}
+      {/* Customer-friendly Check History (no model IDs, prompt versions, or token/Neuron telemetry) */}
       {summary && summary.history.length > 0 && (
-        <details className="rounded-lg border border-slate-200/80 bg-canvas px-3 py-2 text-xs">
-          <summary className="cursor-pointer font-medium text-ink-secondary hover:text-ink">
-            Technical details ({summary.history.length})
+        <details className="rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs">
+          <summary className="cursor-pointer font-semibold text-[#334E68] hover:text-[#102A43]">
+            Previous photo checks ({summary.history.length})
           </summary>
-          <div className="mt-2 space-y-2 border-t border-slate-200/80 pt-2">
-            {current && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Model</span>
-                  <span className="telemetry text-right text-ink">
-                    {current.modelId}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink-secondary">Prompt Version</span>
-                  <span className="telemetry text-right text-ink">
-                    {current.promptVersion}
-                  </span>
-                </div>
-                {current.latencyMs !== null && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-secondary">Time taken</span>
-                    <span className="telemetry text-right text-ink">
-                      {(current.latencyMs / 1000).toFixed(2)}s
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <ul className="space-y-1 border-t border-slate-200/80 pt-2">
-              {summary.history.map((run) => (
-                <li
-                  key={run.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-ink-secondary"
-                >
-                  <span className="telemetry inline-flex items-center gap-1.5">
-                    <Clock className="h-3 w-3" aria-hidden="true" />
-                    Run #{run.runNumber} · {run.status}
-                    {run.result ? ` (${formatAiMatchLabel(run.result.milestone_match)})` : ""}
-                  </span>
-                  <LocalDateTime
-                    iso={run.createdAt}
-                    variant="dateTime"
-                    className="telemetry text-ink-muted"
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="mt-2 space-y-1.5 border-t border-slate-200/80 pt-2">
+            {summary.history.map((run) => (
+              <li
+                key={run.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-[#334E68]"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Clock className="h-3 w-3 text-[#486581]" aria-hidden="true" />
+                  Check #{run.runNumber} ·{" "}
+                  {formatHistoryOutcome(run.status, run.result?.milestone_match)}
+                </span>
+                <LocalDateTime
+                  iso={run.createdAt}
+                  variant="dateTime"
+                  className="telemetry text-[#486581]"
+                />
+              </li>
+            ))}
+          </ul>
         </details>
       )}
 
       {/* Concise independence disclaimer (always visible) */}
-      <p className="border-t border-border pt-2.5 text-xs leading-relaxed text-ink-muted">
-        AI only checks what&apos;s visible. It does not verify location, originality, or completion. You decide.
+      <p className="border-t border-border pt-2.5 text-xs leading-relaxed text-[#486581]">
+        Suggested observations only highlight what appears visible. Location, originality, and final work approval are always confirmed by you. You decide.
       </p>
     </div>
   );

@@ -17,7 +17,7 @@ export const DEFAULT_AI_DAILY_CALL_LIMIT = 40;
 export const AI_LEASE_SECONDS = 90;
 
 export const AI_LIMITATIONS_NOTE =
-  "AI visual inspection is decision support only. It does not verify GPS location, photo originality, physical completion, safety compliance, or worker identity. Review Site Location and Photo Reuse checks separately. Final approval always requires a human Manager.";
+  "This photo check is a suggested observation only. It does not confirm site location, photo originality, work completion, or worker identity. Review location and repeat-photo checks separately before making your decision.";
 
 export const AI_IMAGE_QUALITY_ISSUES = [
   "blur",
@@ -249,25 +249,23 @@ export function formatAiIssueLabel(issue: AiImageQualityIssue): string {
 export function formatAiErrorMessage(errorCode: string | null): string {
   switch (errorCode) {
     case "PROVIDER_QUOTA_EXHAUSTED":
-      return "Today's free Cloudflare Workers AI quota is exhausted. No paid fallback is used. Review the photo manually or retry after 00:00 UTC.";
     case "APP_DAILY_CAP_REACHED":
-      return "Today's AuditTrail AI inspection cap has been reached to protect the free quota. Review manually or retry tomorrow.";
+      return "Smart assistance has reached its current usage limit. Review the photo manually or try again tomorrow.";
     case "PROVIDER_TIMEOUT":
-      return "The AI vision service timed out. Your photo is unaffected — retry shortly or complete your review manually.";
+      return "We couldn't generate the summary in time. Your photo is unaffected — review manually or try again shortly.";
     case "PROVIDER_UNAVAILABLE":
-      return "The AI vision service is temporarily unavailable. Retry shortly or complete your review manually.";
     case "PROVIDER_AUTH_ERROR":
-      return "AI provider credentials could not be verified by the server. Contact your project administrator.";
+      return "Smart assistance is temporarily unavailable. Review the photo manually or try again shortly.";
     case "EMPTY_AI_OUTPUT":
     case "INVALID_AI_JSON":
     case "INVALID_AI_SCHEMA":
-      return "The AI model returned an unusable response format. You can retry once or review the photo manually.";
+      return "We couldn't generate the summary right now. Review the photo manually or try again.";
     case "LEASE_EXPIRED":
-      return "A previous AI inspection attempt did not finish in time. You can safely run it again.";
+      return "An earlier photo check did not finish in time. You can safely run it again.";
     case "STORAGE_READ_FAILED":
-      return "Could not read the private evidence image for AI inspection.";
+      return "Could not open the submitted photo for inspection right now.";
     default:
-      return "AI inspection could not be completed. Review the photo manually or try again.";
+      return "Something went wrong while checking this photo. Review manually or please try again.";
   }
 }
 
@@ -306,15 +304,15 @@ export function getApproveModalAiWarning(
     reasons.push("Image: Poor");
   }
   if (prompt_injection_suspected) {
-    reasons.push("Possible prompt-injection text inside image");
+    reasons.push("Suspicious text noticed inside photo");
   }
   const isDanger = milestone_match === "mismatch" || prompt_injection_suspected;
   return {
     tone: isDanger ? "danger" : "warning",
     title: isDanger
-      ? "AI Inspection Flagged Concerns"
-      : "AI Inspection Needs Careful Review",
-    message: `AI visual inspection reported: ${reasons.join(" · ")}. Confirm you personally inspected this photo before approving.`,
+      ? "Photo Check Flagged Concerns"
+      : "Photo Needs Careful Review",
+    message: `Suggested observation noted: ${reasons.join(" · ")}. Confirm you personally reviewed this photo before approving.`,
   };
 }
 

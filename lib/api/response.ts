@@ -2,6 +2,19 @@ import { NextResponse } from "next/server";
 import type { ZodError } from "zod";
 import type { ApiError, ApiSuccess } from "@/lib/domain/types";
 
+export function isSameOriginRequest(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host =
+    request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export function apiSuccess<T>(
   data: T,
   status = 200,

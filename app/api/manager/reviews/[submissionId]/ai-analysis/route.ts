@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { apiError, apiSuccess, apiValidationError } from "@/lib/api/response";
+import {
+  apiError,
+  apiSuccess,
+  apiValidationError,
+  isSameOriginRequest,
+} from "@/lib/api/response";
 import { triggerAiAnalysisSchema } from "@/lib/domain/ai-evidence";
 import {
   getSubmissionAiEvidenceSummary,
@@ -11,19 +16,6 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 export const maxDuration = 60;
 
 const uuidSchema = z.string().uuid();
-
-function isSameOriginIfPresent(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host =
-    request.headers.get("x-forwarded-host") || request.headers.get("host");
-  if (!host) return false;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
 
 export async function GET(
   _request: Request,
@@ -69,7 +61,7 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ submissionId: string }> }
 ) {
-  if (!isSameOriginIfPresent(request)) {
+  if (!isSameOriginRequest(request)) {
     return apiError("FORBIDDEN", "Cross-origin AI inspection request blocked.", 403);
   }
 

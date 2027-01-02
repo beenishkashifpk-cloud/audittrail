@@ -324,3 +324,35 @@
     transform: none;
   }
 }
+
+@media print {
+  body.printing-weekly-report .manager-no-print,
+  body.printing-weekly-report aside,
+  body.printing-weekly-report header,
+  body.printing-weekly-report nav {
+    display: none !important;
+  }
+
+  body.printing-weekly-report,
+  body.printing-weekly-report .manager-portal,
+  body.printing-weekly-report main {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-weekly-report .manager-ai-card,
+  body.printing-weekly-report .manager-printable-report {
+    border: none !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  body.printing-weekly-report .manager-print-only {
+    display: block !important;
+  }
+}

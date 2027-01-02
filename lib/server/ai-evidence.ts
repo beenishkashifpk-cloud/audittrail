@@ -13,8 +13,6 @@ import {
   estimateNeuronsForModel,
   extractAndValidateAiJson,
   formatAiErrorMessage,
-  resolveAllowedAiModelId,
-  resolveDailyCallLimit,
   type AiAnalysisRecord,
   type AiAnalysisResult,
   type AiAnalysisStatus,
@@ -24,12 +22,16 @@ import {
 import {
   verifyProjectRole,
 } from "@/lib/server/auth";
+import {
+  countTotalDailyAiCalls,
+  getAiRuntimeConfig,
+  invokeCloudflareAi,
+} from "@/lib/server/cloudflare-ai";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const uuidSchema = z.string().uuid();
-const AI_REQUEST_TIMEOUT_MS = 30_000;
 const AI_IMAGE_MAX_EDGE = 1024;
 const AI_IMAGE_QUALITY = 80;
 const AI_MAX_OUTPUT_TOKENS = 700;
@@ -110,238 +112,15 @@ export function buildAiInspectionMessages(params: {
   ].join("\n");
 
   return [
-    { role: "system", content: systemPrompt },
+    { role: "system" as const, content: systemPrompt },
     {
-      role: "user",
+      role: "user" as const,
       content: [
-        { type: "text", text: userText },
-        { type: "image_url", image_url: { url: params.imageDataUri } },
+        { type: "text" as const, text: userText },
+        { type: "image_url" as const, image_url: { url: params.imageDataUri } },
       ],
     },
   ];
-}
-
-interface CloudflareCallResult {
-  ok: boolean;
-  httpStatus: number;
-  errorCode: string | null;
-  textOutput: string | null;
-  inputTokens: number | null;
-  outputTokens: number | null;
-  reasoningTokens: number | null;
-  measuredNeurons: number | null;
-  latencyMs: number;
-  returnedModel: string | null;
-}
-
-function toOptionalNonNegativeInt(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? Math.floor(value)
-    : null;
-}
-
-function toOptionalNonNegativeFloat(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? Number(value.toFixed(4))
-    : null;
-}
-
-function extractCloudflareText(result: Record<string, unknown> | null): string | null {
-  if (!result) return null;
-  const choices = result.choices;
-  if (Array.isArray(choices) && choices.length > 0) {
-    const first = choices[0] as Record<string, unknown> | undefined;
-    const message = first?.message as Record<string, unknown> | undefined;
-    if (typeof message?.content === "string") {
-      return message.content;
-    }
-  }
-  if (typeof result.response === "string") {
-    return result.response;
-  }
-  return null;
-}
-
-/**
- * Direct server-side Cloudflare Workers AI REST call.
- * Zero silent fallback to paid models or external providers.
- */
-async function invokeCloudflareVision(params: {
-  accountId: string;
-  apiToken: string;
-  modelId: AiModelId;
-  messages: ReturnType<typeof buildAiInspectionMessages>;
-  includeThinkingToggle?: boolean;
-}): Promise<CloudflareCallResult> {
-  const {
-    accountId,
-    apiToken,
-    modelId,
-    messages,
-    includeThinkingToggle = modelId === "@cf/google/gemma-4-26b-a4b-it",
-  } = params;
-
-  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${modelId}`;
-  const payload: Record<string, unknown> = {
-    messages,
-    max_tokens: AI_MAX_OUTPUT_TOKENS,
-    temperature: 0.1,
-    ...(includeThinkingToggle
-      ? { chat_template_kwargs: { enable_thinking: false } }
-      : {}),
-  };
-
-  const t0 = Date.now();
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
-      cache: "no-store",
-    });
-    const latencyMs = Date.now() - t0;
-
-    let json: Record<string, unknown> | null = null;
-    try {
-      json = (await res.json()) as Record<string, unknown>;
-    } catch {
-      json = null;
-    }
-
-    // Retry ONCE without `chat_template_kwargs` if the endpoint rejects that optional param
-    if (
-      res.status === 400 &&
-      includeThinkingToggle &&
-      /chat_template_kwargs|enable_thinking|unknown|unexpected/i.test(
-        JSON.stringify(json?.errors ?? "")
-      )
-    ) {
-      return invokeCloudflareVision({
-        accountId,
-        apiToken,
-        modelId,
-        messages,
-        includeThinkingToggle: false,
-      });
-    }
-
-    if (res.status === 429) {
-      return {
-        ok: false,
-        httpStatus: 429,
-        errorCode: "PROVIDER_QUOTA_EXHAUSTED",
-        textOutput: null,
-        inputTokens: null,
-        outputTokens: null,
-        reasoningTokens: null,
-        measuredNeurons: null,
-        latencyMs,
-        returnedModel: null,
-      };
-    }
-
-    if (res.status === 401 || res.status === 403) {
-      return {
-        ok: false,
-        httpStatus: res.status,
-        errorCode: "PROVIDER_AUTH_ERROR",
-        textOutput: null,
-        inputTokens: null,
-        outputTokens: null,
-        reasoningTokens: null,
-        measuredNeurons: null,
-        latencyMs,
-        returnedModel: null,
-      };
-    }
-
-    if (!res.ok || json?.success === false) {
-      const errBlob = JSON.stringify(json?.errors ?? "");
-      const quotaLike = /quota|neuron|limit|capacity/i.test(errBlob);
-      return {
-        ok: false,
-        httpStatus: res.status,
-        errorCode: quotaLike
-          ? "PROVIDER_QUOTA_EXHAUSTED"
-          : "PROVIDER_UNAVAILABLE",
-        textOutput: null,
-        inputTokens: null,
-        outputTokens: null,
-        reasoningTokens: null,
-        measuredNeurons: null,
-        latencyMs,
-        returnedModel: null,
-      };
-    }
-
-    const resultObj =
-      json?.result && typeof json.result === "object"
-        ? (json.result as Record<string, unknown>)
-        : null;
-    const usage =
-      resultObj?.usage && typeof resultObj.usage === "object"
-        ? (resultObj.usage as Record<string, unknown>)
-        : null;
-    const completionDetails =
-      usage?.completion_tokens_details &&
-      typeof usage.completion_tokens_details === "object"
-        ? (usage.completion_tokens_details as Record<string, unknown>)
-        : null;
-
-    return {
-      ok: true,
-      httpStatus: res.status,
-      errorCode: null,
-      textOutput: extractCloudflareText(resultObj),
-      inputTokens: toOptionalNonNegativeInt(usage?.prompt_tokens),
-      outputTokens: toOptionalNonNegativeInt(usage?.completion_tokens),
-      reasoningTokens: toOptionalNonNegativeInt(
-        completionDetails?.reasoning_tokens ?? usage?.reasoning_tokens
-      ),
-      measuredNeurons: toOptionalNonNegativeFloat(usage?.neurons),
-      latencyMs,
-      returnedModel:
-        typeof resultObj?.model === "string" ? resultObj.model : null,
-    };
-  } catch (err) {
-    const latencyMs = Date.now() - t0;
-    const isTimeout =
-      err instanceof Error &&
-      (err.name === "TimeoutError" || err.name === "AbortError");
-    return {
-      ok: false,
-      httpStatus: isTimeout ? 504 : 502,
-      errorCode: isTimeout ? "PROVIDER_TIMEOUT" : "PROVIDER_UNAVAILABLE",
-      textOutput: null,
-      inputTokens: null,
-      outputTokens: null,
-      reasoningTokens: null,
-      measuredNeurons: null,
-      latencyMs,
-      returnedModel: null,
-    };
-  }
-}
-
-function getAiRuntimeConfig() {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
-  const enabled = process.env.AI_EVIDENCE_ENABLED?.trim() === "true";
-  const configured = Boolean(accountId && apiToken);
-  const activeModelId = resolveAllowedAiModelId(process.env.AI_MODEL_ID?.trim());
-  const dailyLimit = resolveDailyCallLimit(process.env.AI_DAILY_CALL_LIMIT?.trim());
-  return {
-    enabled,
-    configured,
-    accountId,
-    apiToken,
-    activeModelId,
-    dailyLimit,
-  };
 }
 
 function mapRowToRecord(row: Record<string, unknown>): AiAnalysisRecord {
@@ -396,28 +175,6 @@ function mapRowToRecord(row: Record<string, unknown>): AiAnalysisRecord {
   };
 }
 
-function getUtcDayStartIso(): string {
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0)
-  ).toISOString();
-}
-
-async function countDailyAiCalls(): Promise<number> {
-  try {
-    const admin = createAdminSupabaseClient();
-    const { count, error } = await admin
-      .from("ai_evidence_analyses")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", getUtcDayStartIso())
-      .in("status", ["processing", "completed", "failed"]);
-    if (error || typeof count !== "number") return 0;
-    return count;
-  } catch {
-    return 0;
-  }
-}
-
 /**
  * Loads RLS-scoped AI inspection state for the Manager Evidence Inspector.
  * Safely returns an empty unavailable summary if migration 0015 is not yet applied
@@ -441,11 +198,7 @@ export async function getSubmissionAiEvidenceSummary(params: {
   });
 
   if (!cfg.enabled || !cfg.configured) {
-    return unavailableBase(
-      !cfg.enabled
-        ? "AI visual inspection is currently turned off in this environment."
-        : "Cloudflare Workers AI credentials are not configured in this environment."
-    );
+    return unavailableBase("Smart assistance is temporarily unavailable.");
   }
 
   try {
@@ -459,20 +212,20 @@ export async function getSubmissionAiEvidenceSummary(params: {
         .eq("submission_id", params.submissionId)
         .order("run_number", { ascending: false })
         .limit(10),
-      countDailyAiCalls(),
+      countTotalDailyAiCalls(),
     ]);
 
     if (rowsRes.error) {
       const { isMissingObject } = sanitizeDatabaseError(
         rowsRes.error,
-        "AI inspection history is unavailable right now."
+        "Smart photo checks are unavailable right now."
       );
       if (isMissingObject) {
         return unavailableBase(
-          "AI inspection database migration (0015) has not been applied to this environment yet."
+          "Smart photo checks are not ready yet in this environment."
         );
       }
-      return unavailableBase("Unable to load AI inspection results right now.");
+      return unavailableBase("Unable to load saved photo checks right now.");
     }
 
     const history = (rowsRes.data ?? []).map((r) =>
@@ -484,11 +237,10 @@ export async function getSubmissionAiEvidenceSummary(params: {
       history[0] ??
       null;
 
-    const unavailableReason = !cfg.enabled
-      ? "AI visual inspection is currently turned off in this environment."
-      : !cfg.configured
-      ? "Cloudflare Workers AI credentials are not configured in this environment."
-      : null;
+    const unavailableReason =
+      !cfg.enabled || !cfg.configured
+        ? "Smart assistance is temporarily unavailable."
+        : null;
 
     return {
       configured: cfg.configured,
@@ -590,7 +342,7 @@ export async function triggerSubmissionAiAnalysis(params: {
       ok: false,
       status: 503,
       code: "AI_DISABLED",
-      message: "AI visual inspection is currently turned off in this environment.",
+      message: "Smart assistance is temporarily unavailable.",
     };
   }
 
@@ -599,7 +351,7 @@ export async function triggerSubmissionAiAnalysis(params: {
       ok: false,
       status: 503,
       code: "AI_NOT_CONFIGURED",
-      message: "Cloudflare Workers AI credentials are not configured yet.",
+      message: "Smart assistance is temporarily unavailable.",
     };
   }
 
@@ -628,8 +380,8 @@ export async function triggerSubmissionAiAnalysis(params: {
       status: unavailable ? 503 : 429,
       code: unavailable ? "RATE_LIMIT_UNAVAILABLE" : "RATE_LIMITED",
       message: unavailable
-        ? "AI rate-limit check is temporarily unavailable. Please try again shortly."
-        : "Too many AI inspection requests. Wait a few minutes before retrying.",
+        ? "Smart assistance is temporarily unavailable. Please try again shortly."
+        : "Too many photo check requests right now. Please wait a few minutes and try again.",
     };
   }
 
@@ -680,7 +432,7 @@ export async function triggerSubmissionAiAnalysis(params: {
   }
 
   // Hard application-level daily cap protects the free 10,000 Neurons/day pool
-  const dailyUsed = await countDailyAiCalls();
+  const dailyUsed = await countTotalDailyAiCalls();
   if (dailyUsed >= cfg.dailyLimit) {
     return {
       ok: false,
@@ -849,11 +601,12 @@ export async function triggerSubmissionAiAnalysis(params: {
     imageDataUri: sanitized.dataUri,
   });
 
-  const aiResp = await invokeCloudflareVision({
+  const aiResp = await invokeCloudflareAi({
     accountId: cfg.accountId,
     apiToken: cfg.apiToken,
     modelId: cfg.activeModelId,
     messages,
+    maxTokens: AI_MAX_OUTPUT_TOKENS,
   });
 
   if (!aiResp.ok) {
