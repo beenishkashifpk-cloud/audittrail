@@ -5,7 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LandingPage } from "@/components/marketing/landing-page";
 
-const WORKFLOW_ASSETS = [
+const WORKFLOW_PHOTOS = [
+  "public/images/workflow-set-up.webp",
+  "public/images/workflow-capture.webp",
+  "public/images/workflow-review.webp",
+  "public/images/workflow-share.webp",
+] as const;
+
+const LEGACY_WORKFLOW_SVGS = [
   "public/images/workflow-set-up.svg",
   "public/images/workflow-capture.svg",
   "public/images/workflow-review.svg",
@@ -16,28 +23,26 @@ function readRepoFile(relPath: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
 }
 
-describe("Landing Page Visual Workflow Showcase", () => {
-  it("stores lightweight, consistent 400x280 product SVG artwork locally without fake claims", () => {
-    for (const relPath of WORKFLOW_ASSETS) {
+describe("Landing Page Natural Photography Workflow Showcase", () => {
+  it("stores optimized local WebP photographs for all four workflow stages within strict size budgets", () => {
+    for (const relPath of WORKFLOW_PHOTOS) {
       const fullPath = path.resolve(process.cwd(), relPath);
       expect(fs.existsSync(fullPath)).toBe(true);
       const stat = fs.statSync(fullPath);
-      expect(stat.size).toBeGreaterThan(500);
-      expect(stat.size).toBeLessThanOrEqual(20 * 1024);
+      expect(stat.size).toBeGreaterThan(5 * 1024);
+      expect(stat.size).toBeLessThanOrEqual(75 * 1024);
 
-      const svg = fs.readFileSync(fullPath, "utf8");
-      expect(svg).toContain('viewBox="0 0 400 280"');
-      expect(svg).toContain('width="400"');
-      expect(svg).toContain('height="280"');
-      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(
-        /https?:\/\//i
-      );
-      expect(svg).not.toMatch(/data:image\//i);
-      expect(svg).not.toMatch(/\bAI\b|confidence|score|SOC\s*2|99\./i);
+      const header = fs.readFileSync(fullPath).subarray(0, 12).toString("ascii");
+      expect(header.startsWith("RIFF")).toBe(true);
+      expect(header.endsWith("WEBP")).toBe(true);
+    }
+
+    for (const legacyPath of LEGACY_WORKFLOW_SVGS) {
+      expect(fs.existsSync(path.resolve(process.cwd(), legacyPath))).toBe(false);
     }
   });
 
-  it("renders all four illustration-led stages in #how-it-works and preserves hero CTAs and role preview", () => {
+  it("renders lazy-loaded 720x504 photography across #how-it-works while preserving Hero CTAs and 244dba2 interactions", () => {
     const html = renderToStaticMarkup(React.createElement(LandingPage));
 
     expect(html).toContain('id="how-it-works"');
@@ -45,10 +50,10 @@ describe("Landing Page Visual Workflow Showcase", () => {
     expect(html).toContain("One connected workflow for organizing projects");
 
     for (const src of [
-      "/images/workflow-set-up.svg",
-      "/images/workflow-capture.svg",
-      "/images/workflow-review.svg",
-      "/images/workflow-share.svg",
+      "workflow-set-up.webp",
+      "workflow-capture.webp",
+      "workflow-review.webp",
+      "workflow-share.webp",
     ]) {
       expect(html).toContain(src);
     }
@@ -57,9 +62,9 @@ describe("Landing Page Visual Workflow Showcase", () => {
     expect(html).toContain("Capture");
     expect(html).toContain("Review");
     expect(html).toContain("Share");
-
-    // Ensure illustrations are described honestly without claiming to be live app screenshots
+    expect(html).not.toContain("workflow-set-up.svg");
     expect(html).not.toMatch(/alt="[^"]*screenshot/i);
+    expect(html).not.toMatch(/alt="[^"]*illustration/i);
 
     // Preserve Landing button redesign (244dba2) and hero navigation
     expect(html).toContain("lt-magnetic");
@@ -70,10 +75,14 @@ describe("Landing Page Visual Workflow Showcase", () => {
     expect(html).toContain('href="/#how-it-works"');
   });
 
-  it("keeps workflow transitions, touch guards, and reduced-motion rules strictly scoped to .landing-theme", () => {
+  it("enables AVIF + WebP optimization in next.config.ts and scopes calm workflow transitions under .landing-theme", () => {
+    const nextConfig = readRepoFile("next.config.ts");
     const landingCss = readRepoFile("components/marketing/landing-theme.css");
     const globalsCss = readRepoFile("app/globals.css");
     const uiButton = readRepoFile("components/ui/button.tsx");
+
+    expect(nextConfig).toContain("image/avif");
+    expect(nextConfig).toContain("image/webp");
 
     expect(landingCss).toContain(".landing-theme .lt-workflow-card");
     expect(landingCss).toContain(".landing-theme .lt-workflow-img");

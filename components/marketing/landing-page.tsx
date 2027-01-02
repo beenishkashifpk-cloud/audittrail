@@ -158,9 +158,9 @@ const workflowStages = [
     flowCue: "Project Setup",
     title: "Set Up",
     desc: "Organize projects, sites, and milestones in one place.",
-    image: "/images/workflow-set-up.svg",
+    image: "/images/workflow-set-up.webp",
     imageAlt:
-      "Product workflow illustration showing project setup, planned milestones, and highlighted site boundary map",
+      "Wide natural-daylight view of a commercial rooftop solar panel installation across an industrial site",
     accent: "amber" as const,
   },
   {
@@ -168,9 +168,9 @@ const workflowStages = [
     flowCue: "Field Evidence",
     title: "Capture",
     desc: "Capture and submit site evidence directly from the field.",
-    image: "/images/workflow-capture.svg",
+    image: "/images/workflow-capture.webp",
     imageAlt:
-      "Product workflow illustration showing a mobile device with a solar site photo preview ready to submit",
+      "Field worker wearing a hard hat and safety vest holding a smartphone on a construction project site",
     accent: "amber" as const,
   },
   {
@@ -178,9 +178,9 @@ const workflowStages = [
     flowCue: "Manager Review",
     title: "Review",
     desc: "Review submitted evidence and make clear approval decisions.",
-    image: "/images/workflow-review.svg",
+    image: "/images/workflow-review.webp",
     imageAlt:
-      "Product workflow illustration showing a Manager evidence review workspace with Approve and Reject or Retake controls",
+      "Project engineers in safety helmets reviewing site plans and project details together on a laptop",
     accent: "teal" as const,
   },
   {
@@ -188,9 +188,9 @@ const workflowStages = [
     flowCue: "Client Visibility",
     title: "Share",
     desc: "Give clients a clear view of project progress and approved updates.",
-    image: "/images/workflow-share.svg",
+    image: "/images/workflow-share.webp",
     imageAlt:
-      "Product workflow illustration showing a Client progress view with approved milestone updates separated from pending work",
+      "Client and project representative reviewing updates calmly on a laptop and tablet in a sunlit office",
     accent: "teal" as const,
   },
 ];
@@ -419,7 +419,7 @@ export function LandingPage() {
                       height={800}
                       priority
                       fetchPriority="high"
-                      sizes="(max-width: 1024px) 100vw, 58vw"
+                      sizes="(max-width: 1023px) calc(100vw - 32px), (max-width: 1279px) 56vw, 688px"
                       className="h-full w-full object-cover object-center"
                     />
                     <div
@@ -643,14 +643,16 @@ export function LandingPage() {
                         </span>
                       </div>
 
-                      <div className="lt-workflow-media mx-3 overflow-hidden rounded-xl border border-[#E6EDF4] bg-[#F5F7FA]">
+                      <div className="lt-workflow-media mx-3 overflow-hidden rounded-xl border border-[#D9E2EC] bg-[#EAF0F6]">
                         <Image
                           src={stage.image}
                           alt={stage.imageAlt}
-                          width={400}
-                          height={280}
-                          unoptimized
-                          className="lt-workflow-img block aspect-[10/7] h-auto w-full object-contain"
+                          width={720}
+                          height={504}
+                          quality={75}
+                          loading="lazy"
+                          sizes="(max-width: 767px) calc(100vw - 56px), (max-width: 1023px) calc(50vw - 64px), 288px"
+                          className="lt-workflow-img block aspect-[10/7] h-full w-full object-cover"
                         />
                       </div>
 
