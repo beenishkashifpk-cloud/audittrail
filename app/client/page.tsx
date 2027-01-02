@@ -18,8 +18,7 @@ function ClientFallback() {
       <div className="h-16 border-b border-slate-200/80 bg-surface" />
       <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <CardSkeleton />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <CardSkeleton />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />

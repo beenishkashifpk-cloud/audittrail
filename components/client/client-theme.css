@@ -60,8 +60,27 @@
 }
 
 .client-portal :focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.client-portal header a:focus-visible,
+.client-portal header button:focus-visible {
   outline: 2px solid var(--client-amber);
   outline-offset: 2px;
+}
+
+.client-portal header button[aria-label="In-app notifications"] {
+  min-width: 40px;
+  min-height: 40px;
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  color: #102a43;
+}
+
+.client-portal header button[aria-label="In-app notifications"]:hover {
+  background-color: #edf2f7;
+  border-color: #94a3b8;
 }
 
 .client-card {
@@ -83,6 +102,14 @@
   border-color: #0f766e;
   box-shadow: var(--shadow-elevated);
   transform: translateY(-1px);
+}
+
+.client-context-strip {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #d9e2ec;
+  border-left: 3px solid #f4b740;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
 }
 
 .client-btn-navy {

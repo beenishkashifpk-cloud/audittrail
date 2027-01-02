@@ -10,6 +10,7 @@ import {
   Images,
   LogOut,
   Settings,
+  User,
 } from "lucide-react";
 import { BrandLogo, Badge } from "@/components/ui";
 import { NotificationBell } from "@/components/layout/notification-bell";
@@ -44,6 +45,7 @@ const useIsomorphicLayoutEffect =
 const clientNav = [
   { href: "/client", label: "Overview", icon: FolderKanban, exact: true },
   { href: "/client/evidence", label: "Approved Photos", icon: Images },
+  { href: "/settings", label: "Profile", icon: User, exact: true },
 ];
 
 function ClientDesktopNavItems({ pathname }: { pathname: string }) {
@@ -61,13 +63,16 @@ function ClientDesktopNavItems({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors",
               active
-                ? "bg-[#102A43] text-white"
+                ? "bg-[#102A43] text-white shadow-xs"
                 : "text-[#334E68] hover:bg-[#EDF2F7] hover:text-[#102A43]"
             )}
           >
-            <Icon className="h-4 w-4" aria-hidden="true" />
+            <Icon
+              className={cn("h-4 w-4", active ? "text-[#F4B740]" : "text-[#52677D]")}
+              aria-hidden="true"
+            />
             <span>{item.label}</span>
           </Link>
         );
@@ -83,7 +88,7 @@ function ClientMobileNavItems({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Mobile Client Navigation"
-      className="flex items-center gap-2 overflow-x-auto border-t border-[#D9E2EC] px-4 py-2 md:hidden"
+      className="flex items-center gap-1.5 overflow-x-auto border-t border-[#D9E2EC] bg-[#F8FAFC] px-4 py-2 md:hidden"
     >
       {clientNav.map((item) => {
         const Icon = item.icon;
@@ -94,13 +99,16 @@ function ClientMobileNavItems({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+              "inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
               active
-                ? "bg-[#102A43] text-white"
+                ? "bg-[#102A43] text-white shadow-xs"
                 : "text-[#334E68] hover:bg-[#EDF2F7] hover:text-[#102A43]"
             )}
           >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+            <Icon
+              className={cn("h-3.5 w-3.5", active ? "text-[#F4B740]" : "text-[#52677D]")}
+              aria-hidden="true"
+            />
             <span>{item.label}</span>
           </Link>
         );
@@ -202,7 +210,7 @@ function ClientShellFrame({
 
   return (
     <div className="client-portal flex min-h-screen flex-col bg-[#F5F7FA]">
-      <header className="sticky top-0 z-30 border-b border-[#D9E2EC] bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-t-[3px] border-t-[#102A43] border-b border-[#CBD5E1] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <Link href="/client" className="shrink-0">

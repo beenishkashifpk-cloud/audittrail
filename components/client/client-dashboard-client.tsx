@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  Archive,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
@@ -48,6 +49,16 @@ function projectStatusTone(status: string) {
   }
 }
 
+function ProjectStatusIcon({ status }: { status: string }) {
+  if (status === "completed") {
+    return <CheckCircle2 className="h-3 w-3" aria-hidden="true" />;
+  }
+  if (status === "archived") {
+    return <Archive className="h-3 w-3" aria-hidden="true" />;
+  }
+  return <Clock className="h-3 w-3" aria-hidden="true" />;
+}
+
 export function ClientDashboardClient({
   userName,
   userEmail,
@@ -67,6 +78,12 @@ export function ClientDashboardClient({
     setSelectedProjectId(nextProjectId);
     setLoading(true);
     setLoadError(null);
+    if (typeof window !== "undefined") {
+      const nextUrl = nextProjectId
+        ? `/client?projectId=${encodeURIComponent(nextProjectId)}`
+        : "/client";
+      window.history.replaceState(null, "", nextUrl);
+    }
     try {
       const qs = nextProjectId
         ? `?projectId=${encodeURIComponent(nextProjectId)}`
@@ -99,6 +116,13 @@ export function ClientDashboardClient({
     : overview.projects.length === 1
     ? overview.projects[0] ?? null
     : null;
+  const focusedDescription = focusedProject
+    ? sanitizeUserFacingDescription(focusedProject.description)
+    : null;
+  const nextUpcomingStage = overview.milestones.find((m) => m.status !== "approved") ?? null;
+  const evidencePageHref = selectedProjectId
+    ? `/client/evidence?projectId=${encodeURIComponent(selectedProjectId)}`
+    : "/client/evidence";
 
   return (
     <ClientShell
@@ -108,11 +132,14 @@ export function ClientDashboardClient({
     >
       <div className="flex flex-col gap-6">
         {/* Top Header & Project Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
               Project Overview
             </h1>
+            <p className="text-sm text-[#52677D]">
+              Track verified project progress, upcoming stages, and approved site photos.
+            </p>
           </div>
 
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
@@ -121,7 +148,7 @@ export function ClientDashboardClient({
                 aria-label="Filter by project"
                 value={selectedProjectId}
                 onChange={(e) => void handleSelectProject(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent sm:flex-none"
+                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink focus:border-accent sm:flex-none min-h-[40px] sm:min-w-[210px]"
               >
                 <option value="">My Projects</option>
                 {overview.projects.map((p) => (
@@ -137,6 +164,7 @@ export function ClientDashboardClient({
               variant="secondary"
               loading={loading}
               onClick={() => void handleSelectProject(selectedProjectId)}
+              className="min-h-[40px] shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Refresh</span>
@@ -155,11 +183,12 @@ export function ClientDashboardClient({
         ) : (
           <>
             {/* Hero Progress Card */}
-            <section className="grid grid-cols-1 gap-6 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6 lg:grid-cols-12 lg:items-center">
-              <div className="space-y-2.5 lg:col-span-8">
+            <section className="client-card grid grid-cols-1 gap-6 border-t-[3px] border-t-[#102A43] p-5 sm:p-6 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-3 lg:col-span-7">
                 <div className="flex flex-wrap items-center gap-2">
                   {isSingleProjectFocused && focusedProject && (
                     <Badge tone={projectStatusTone(focusedProject.status)}>
+                      <ProjectStatusIcon status={focusedProject.status} />
                       {formatClientProjectStatus(focusedProject.status)}
                     </Badge>
                   )}
@@ -168,31 +197,56 @@ export function ClientDashboardClient({
                     View only
                   </Badge>
                   {isSingleProjectFocused && focusedProject?.code && (
-                    <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                    <span className="telemetry rounded-md border border-[#D9E2EC] bg-[#EDF2F7] px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
                       {focusedProject.code}
                     </span>
                   )}
                 </div>
-                <h2 className="font-headline text-2xl font-bold text-ink">
-                  {isSingleProjectFocused && focusedProject
-                    ? focusedProject.name
-                    : `My Projects (${overview.aggregate.assignedProjects})`}
-                </h2>
-                <p className="text-sm leading-relaxed text-ink-secondary">
-                  <span className="telemetry font-semibold text-ink">
+
+                <div>
+                  <h2 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
+                    {isSingleProjectFocused && focusedProject
+                      ? focusedProject.name
+                      : `My Projects (${overview.aggregate.assignedProjects})`}
+                  </h2>
+                  {isSingleProjectFocused && focusedDescription ? (
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#334E68]">
+                      {focusedDescription}
+                    </p>
+                  ) : !isSingleProjectFocused ? (
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#52677D]">
+                      Combined progress across all projects shared with your account.
+                    </p>
+                  ) : null}
+                </div>
+
+                <p className="text-sm leading-relaxed text-[#334E68]">
+                  <span className="telemetry font-semibold text-[#102A43]">
                     {overview.aggregate.completedMilestones} of{" "}
                     {overview.aggregate.totalMilestones}
                   </span>{" "}
-                  tasks done. Counts approved work only.
+                  stages approved by your Project Manager.
+                  {isSingleProjectFocused && nextUpcomingStage && (
+                    <>
+                      {" "}
+                      Next stage due{" "}
+                      <LocalDateTime
+                        iso={nextUpcomingStage.dueAt}
+                        variant="date"
+                        className="telemetry font-semibold text-[#102A43]"
+                      />
+                      .
+                    </>
+                  )}
                 </p>
               </div>
 
-              <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-canvas p-5 lg:col-span-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-secondary">
+              <div className="space-y-3 rounded-xl border border-[#D9E2EC] bg-[#F8FAFC] p-5 lg:col-span-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-semibold tracking-wide text-[#52677D] uppercase">
                     Overall Progress
                   </span>
-                  <span className="telemetry font-headline text-2xl font-bold text-verified">
+                  <span className="telemetry font-headline text-3xl font-bold text-[#0F766E]">
                     {overview.aggregate.overallProgressPercent}%
                   </span>
                 </div>
@@ -202,156 +256,181 @@ export function ClientDashboardClient({
                   showPercent={false}
                   tone="verified"
                 />
-                <p className="text-xs text-ink-muted">
-                  {formatClientPlural(
-                    overview.aggregate.approvedEvidenceCount,
-                    "approved photo"
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#52677D]">
+                  <span>
+                    {formatClientPlural(
+                      overview.aggregate.approvedEvidenceCount,
+                      "approved photo"
+                    )}
+                  </span>
+                  {focusedProject && focusedProject.siteCount > 0 && (
+                    <span>{formatClientPlural(focusedProject.siteCount, "site")}</span>
                   )}
-                </p>
+                </div>
               </div>
             </section>
 
-            {/* 4 KPI Summary Cards (aligned single-line labels) */}
+            {/* 3 Genuine Project Metrics */}
             <section
               aria-label="Progress summary"
-              className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
             >
               <MetricCard
-                label="All tasks"
-                value={overview.aggregate.totalMilestones}
-                subtext={formatClientPlural(
-                  overview.aggregate.assignedProjects,
-                  "project"
-                )}
-                tone="default"
-                icon={<FolderKanban className="h-4 w-4" />}
-                className="flex flex-col justify-between border-t-2 border-t-[#102A43]"
-              />
-              <MetricCard
-                label="Done"
+                label="Completed Stages"
                 value={overview.aggregate.completedMilestones}
-                subtext="Approved"
+                subtext={`of ${overview.aggregate.totalMilestones} total stages`}
                 tone="verified"
                 icon={<CheckCircle2 className="h-4 w-4" />}
-                className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
+                className="flex flex-col justify-between border-t-[3px] border-t-[#0F766E]"
               />
               <MetricCard
-                label="Left"
+                label="Upcoming Stages"
                 value={overview.aggregate.pendingMilestones}
-                subtext=""
+                subtext={
+                  overview.aggregate.pendingMilestones > 0
+                    ? "Remaining in project schedule"
+                    : "All scheduled stages approved"
+                }
                 tone="warning"
                 icon={<Clock className="h-4 w-4" />}
-                className="flex flex-col justify-between border-t-2 border-t-[#F4B740]"
+                className="flex flex-col justify-between border-t-[3px] border-t-[#F4B740]"
               />
               <MetricCard
-                label="Approved photos"
+                label="Approved Photos"
                 value={overview.aggregate.approvedEvidenceCount}
-                subtext="Ready to view"
-                tone="verified"
+                subtext={
+                  overview.aggregate.approvedEvidenceCount > 0
+                    ? "Verified & ready to view"
+                    : "Photos appear after manager approval"
+                }
+                tone="default"
                 icon={<ImageIcon className="h-4 w-4" />}
-                className="flex flex-col justify-between border-t-2 border-t-[#0F766E]"
+                className="flex flex-col justify-between border-t-[3px] border-t-[#102A43]"
               />
             </section>
 
             {/* Your Projects */}
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-headline text-lg font-semibold text-ink">
-                  Your Projects
+                <h2 className="font-headline text-lg font-bold text-[#102A43]">
+                  {overview.projects.length === 1 ? "Project Sites & Details" : "Your Projects"}
                 </h2>
                 <Link
-                  href="/client/evidence"
-                  className="text-xs font-semibold text-accent hover:underline"
+                  href={evidencePageHref}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
                 >
-                  View Approved Photos &rarr;
+                  <span>View Approved Photos</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
               <div
                 className={
                   overview.projects.length === 1
-                    ? "grid max-w-2xl grid-cols-1 gap-4"
+                    ? "grid grid-cols-1 gap-4"
                     : "grid grid-cols-1 gap-4 md:grid-cols-2"
                 }
               >
                 {overview.projects.map((p) => {
                   const safeDescription = sanitizeUserFacingDescription(p.description);
+                  const isFocusedCard = selectedProjectId === p.id;
                   return (
-                  <article
-                    key={p.id}
-                    className="client-card flex flex-col justify-between gap-4 border-t-2 border-t-[#0F766E] p-5"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="font-headline text-base font-semibold text-ink">
-                            {p.name}
-                          </h3>
-                          {p.code && (
-                            <p className="telemetry text-xs text-ink-muted">
-                              {p.code}
-                            </p>
+                    <article
+                      key={p.id}
+                      className={`client-card flex flex-col justify-between gap-4 border-t-[3px] p-5 transition-shadow ${
+                        isFocusedCard
+                          ? "border-t-[#102A43] ring-1 ring-[#102A43]/15"
+                          : "border-t-[#0F766E]"
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="font-headline text-base font-bold text-[#102A43]">
+                              {p.name}
+                            </h3>
+                            {p.code && (
+                              <p className="telemetry mt-0.5 text-xs font-medium text-[#52677D]">
+                                {p.code}
+                              </p>
+                            )}
+                          </div>
+                          <Badge tone={projectStatusTone(p.status)}>
+                            <ProjectStatusIcon status={p.status} />
+                            {formatClientProjectStatus(p.status)}
+                          </Badge>
+                        </div>
+
+                        {safeDescription && (
+                          <p className="line-clamp-2 text-sm leading-relaxed text-[#334E68]">
+                            {safeDescription}
+                          </p>
+                        )}
+
+                        {overview.projects.length > 1 && (
+                          <div className="flex items-center justify-between gap-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-xs">
+                            <span className="font-medium text-[#334E68]">
+                              {p.progress.completedMilestones} of {p.progress.totalMilestones} stages approved
+                            </span>
+                            <span className="telemetry font-bold text-[#0F766E]">
+                              {p.progress.progressPercent}%
+                            </span>
+                          </div>
+                        )}
+
+                        {p.sites.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-0.5">
+                            {p.sites.map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9E2EC] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#334E68]"
+                              >
+                                <MapPin className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+                                <span>{s.name}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D9E2EC] pt-3 text-xs text-[#52677D]">
+                        <span className="telemetry font-medium">
+                          {formatClientPlural(p.approvedEvidenceCount, "photo")} ·{" "}
+                          {formatClientPlural(p.siteCount, "site")}
+                          {p.penaltiesVisible
+                            ? ` · ${formatClientPlural(p.recordedPenaltiesCount, "delay")}`
+                            : ""}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {p.nextMilestoneDueAt && (
+                            <LocalDateTime
+                              iso={p.nextMilestoneDueAt}
+                              variant="date"
+                              prefix="Due "
+                              className="telemetry text-xs text-[#52677D]"
+                            />
+                          )}
+                          {overview.projects.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSelectProject(isFocusedCard ? "" : p.id)
+                              }
+                              className="font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              {isFocusedCard ? "Show All" : "View Project"}
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/client/evidence?projectId=${encodeURIComponent(p.id)}`}
+                              className="font-semibold text-[#0F766E] hover:underline"
+                            >
+                              Browse Photos
+                            </Link>
                           )}
                         </div>
-                        <Badge tone={projectStatusTone(p.status)}>
-                          {formatClientProjectStatus(p.status)}
-                        </Badge>
                       </div>
-
-                      {safeDescription && (
-                        <p className="line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                          {safeDescription}
-                        </p>
-                      )}
-
-                      <ProgressBar
-                        label={`${p.progress.completedMilestones} of ${p.progress.totalMilestones} completed`}
-                        value={p.progress.progressPercent}
-                        tone="verified"
-                      />
-
-                      {p.sites.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {p.sites.map((s) => (
-                            <span
-                              key={s.id}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-canvas px-2 py-1 text-xs text-ink-secondary"
-                            >
-                              <MapPin className="h-3 w-3 text-accent" aria-hidden="true" />
-                              <span>{s.name}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 text-xs text-ink-secondary">
-                      <span className="telemetry">
-                        {formatClientPlural(p.approvedEvidenceCount, "photo")} ·{" "}
-                        {formatClientPlural(p.siteCount, "site")}
-                        {p.penaltiesVisible
-                          ? ` · ${formatClientPlural(p.recordedPenaltiesCount, "delay")}`
-                          : ""}
-                      </span>
-                      <div className="flex items-center gap-3">
-                        {p.nextMilestoneDueAt && (
-                          <LocalDateTime
-                            iso={p.nextMilestoneDueAt}
-                            variant="date"
-                            prefix="Due "
-                            className="telemetry text-xs text-ink-muted"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => void handleSelectProject(p.id)}
-                          className="font-semibold text-accent hover:underline cursor-pointer"
-                        >
-                          View Project
-                        </button>
-                      </div>
-                    </div>
-                  </article>
+                    </article>
                   );
                 })}
               </div>
@@ -361,16 +440,16 @@ export function ClientDashboardClient({
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-headline text-lg font-semibold text-ink">
+                  <h2 className="font-headline text-lg font-bold text-[#102A43]">
                     Recent Approved Photos
                   </h2>
-                  <p className="text-xs text-ink-secondary">
-                    Approved photos only
+                  <p className="text-sm text-[#52677D]">
+                    Verified work photos approved by your Project Manager.
                   </p>
                 </div>
                 <Link
-                  href="/client/evidence"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                  href={evidencePageHref}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
                 >
                   <span>View All Photos</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -391,7 +470,7 @@ export function ClientDashboardClient({
                       href={`/client/evidence/${item.submissionId}`}
                       className="client-card-interactive group flex flex-col overflow-hidden"
                     >
-                      <div className="relative h-44 w-full overflow-hidden bg-canvas">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDF2F7]">
                         {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -406,21 +485,22 @@ export function ClientDashboardClient({
                             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                           />
                         ) : (
-                          <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                            Tap to load photo
+                          <div className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-[#52677D]">
+                            <ImageIcon className="h-5 w-5 text-[#52677D]" aria-hidden="true" />
+                            <span>Tap to view photo</span>
                           </div>
                         )}
                       </div>
-                      <div className="flex flex-1 flex-col justify-between gap-2 p-4">
+                      <div className="flex flex-1 flex-col justify-between gap-2.5 p-4">
                         <div>
-                          <p className="text-xs font-semibold text-accent">
+                          <p className="text-xs font-semibold text-[#0F766E]">
                             {item.projectName} · {item.siteName}
                           </p>
-                          <h3 className="mt-0.5 text-sm font-semibold text-ink group-hover:text-accent">
+                          <h3 className="mt-1 text-sm font-bold text-[#102A43] group-hover:text-[#0F766E]">
                             {item.milestoneTitle}
                           </h3>
                         </div>
-                        <div className="flex items-center justify-between border-t border-slate-200/80 pt-2.5">
+                        <div className="flex items-center justify-between border-t border-[#D9E2EC] pt-2.5">
                           <Badge tone="verified">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Approved
@@ -428,7 +508,7 @@ export function ClientDashboardClient({
                           <LocalDateTime
                             iso={item.approvedAt ?? item.receivedAt}
                             variant="date"
-                            className="telemetry text-xs text-ink-muted"
+                            className="telemetry text-xs text-[#52677D]"
                           />
                         </div>
                       </div>
@@ -443,7 +523,7 @@ export function ClientDashboardClient({
               <div
                 role="tablist"
                 aria-label="Project schedule and updates"
-                className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-2"
+                className="flex flex-wrap items-center gap-2 border-b border-[#D9E2EC] pb-2.5"
               >
                 <button
                   type="button"
@@ -452,8 +532,8 @@ export function ClientDashboardClient({
                   onClick={() => setActiveBottomTab("timeline")}
                   className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                     activeBottomTab === "timeline"
-                      ? "bg-[#102A43] text-white"
-                      : "bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                      ? "bg-[#102A43] text-white shadow-xs"
+                      : "bg-white text-[#334E68] border border-[#D9E2EC] hover:bg-[#EDF2F7] hover:text-[#102A43]"
                   }`}
                 >
                   Timeline ({overview.milestones.length})
@@ -465,8 +545,8 @@ export function ClientDashboardClient({
                   onClick={() => setActiveBottomTab("updates")}
                   className={`inline-flex min-h-[40px] items-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                     activeBottomTab === "updates"
-                      ? "bg-[#102A43] text-white"
-                      : "bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
+                      ? "bg-[#102A43] text-white shadow-xs"
+                      : "bg-white text-[#334E68] border border-[#D9E2EC] hover:bg-[#EDF2F7] hover:text-[#102A43]"
                   }`}
                 >
                   Recent Updates ({overview.recentActivity.length})
@@ -477,100 +557,168 @@ export function ClientDashboardClient({
                 overview.milestones.length === 0 ? (
                   <EmptyState
                     icon={<CalendarClock className="h-5 w-5" />}
-                    title="No tasks scheduled yet"
-                    description="Tasks added by your manager will appear here."
+                    title="No stages scheduled yet"
+                    description="Stages added by your Project Manager will appear here."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200/90 bg-surface shadow-[var(--shadow-card)]">
-                    <table className="w-full min-w-[540px] border-collapse text-left text-xs">
-                      <thead className="border-b border-slate-200/80 bg-canvas/80">
-                        <tr>
-                          <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Task
-                          </th>
-                          <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Project &amp; Site
-                          </th>
-                          <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Due date
-                          </th>
-                          <th className="px-4 py-3 font-semibold text-ink-secondary">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200/80">
-                        {overview.milestones.map((m) => (
-                          <tr key={m.id} className="hover:bg-canvas/70">
-                            <td className="px-4 py-3">
+                  <>
+                    {/* Mobile stacked cards — prevents horizontal scrollbars on narrow viewports */}
+                    <div className="space-y-3 md:hidden">
+                      {overview.milestones.map((m) => (
+                        <div
+                          key={m.id}
+                          className="client-card flex flex-col gap-2.5 p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
                               {m.approvedSubmissionId ? (
                                 <Link
                                   href={`/client/evidence/${m.approvedSubmissionId}`}
-                                  className="font-semibold text-accent hover:underline"
+                                  className="text-sm font-bold text-[#0F766E] hover:underline"
                                 >
                                   {m.title}
                                 </Link>
                               ) : (
-                                <span className="font-semibold text-ink">
+                                <p className="text-sm font-bold text-[#102A43]">
                                   {m.title}
-                                </span>
+                                </p>
                               )}
-                            </td>
-                            <td className="px-4 py-3 text-ink-secondary">
-                              {m.projectName} · {m.siteName}
-                            </td>
-                            <td className="telemetry whitespace-nowrap px-4 py-3 text-ink-muted">
-                              <LocalDateTime iso={m.dueAt} variant="date" />
-                            </td>
-                            <td className="px-4 py-3">
-                              {m.status === "approved" ? (
-                                <Badge tone="verified">
-                                  <CheckCircle2
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  Approved
-                                </Badge>
-                              ) : (
-                                <Badge tone="warning">
-                                  <Clock className="h-3 w-3" aria-hidden="true" />
-                                  In progress
-                                </Badge>
-                              )}
-                            </td>
+                              <p className="mt-0.5 text-xs text-[#52677D]">
+                                {m.projectName} · {m.siteName}
+                              </p>
+                            </div>
+                            {m.status === "approved" ? (
+                              <Badge tone="verified">
+                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                Approved
+                              </Badge>
+                            ) : (
+                              <Badge tone="warning">
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                In progress
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between border-t border-[#D9E2EC] pt-2 text-xs text-[#52677D]">
+                            <span>
+                              Due{" "}
+                              <LocalDateTime
+                                iso={m.dueAt}
+                                variant="date"
+                                className="telemetry font-medium text-[#334E68]"
+                              />
+                            </span>
+                            {m.approvedSubmissionId && (
+                              <Link
+                                href={`/client/evidence/${m.approvedSubmissionId}`}
+                                className="font-semibold text-[#0F766E] hover:underline"
+                              >
+                                View photo &rarr;
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop clean table */}
+                    <div className="hidden overflow-x-auto rounded-xl border border-[#D9E2EC] bg-white shadow-[var(--shadow-card)] md:block">
+                      <table className="w-full border-collapse text-left text-sm">
+                        <thead className="border-b border-[#D9E2EC] bg-[#F8FAFC]">
+                          <tr>
+                            <th className="px-4 py-3 text-xs font-semibold tracking-wide text-[#52677D] uppercase">
+                              Work Stage
+                            </th>
+                            <th className="px-4 py-3 text-xs font-semibold tracking-wide text-[#52677D] uppercase">
+                              Project &amp; Site
+                            </th>
+                            <th className="px-4 py-3 text-xs font-semibold tracking-wide text-[#52677D] uppercase">
+                              Due Date
+                            </th>
+                            <th className="px-4 py-3 text-xs font-semibold tracking-wide text-[#52677D] uppercase">
+                              Status
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-[#D9E2EC]">
+                          {overview.milestones.map((m) => (
+                            <tr key={m.id} className="hover:bg-[#F8FAFC]">
+                              <td className="px-4 py-3.5">
+                                {m.approvedSubmissionId ? (
+                                  <Link
+                                    href={`/client/evidence/${m.approvedSubmissionId}`}
+                                    className="font-semibold text-[#0F766E] hover:underline"
+                                  >
+                                    {m.title}
+                                  </Link>
+                                ) : (
+                                  <span className="font-semibold text-[#102A43]">
+                                    {m.title}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5 text-[#334E68]">
+                                {m.projectName} · {m.siteName}
+                              </td>
+                              <td className="telemetry whitespace-nowrap px-4 py-3.5 text-[#52677D]">
+                                <LocalDateTime iso={m.dueAt} variant="date" />
+                              </td>
+                              <td className="px-4 py-3.5">
+                                {m.status === "approved" ? (
+                                  <Badge tone="verified">
+                                    <CheckCircle2
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    Approved
+                                  </Badge>
+                                ) : (
+                                  <Badge tone="warning">
+                                    <Clock className="h-3 w-3" aria-hidden="true" />
+                                    In progress
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )
               ) : (
-                <div className="rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]">
+                <div className="client-card p-5">
                   {overview.recentActivity.length === 0 ? (
-                    <p className="text-sm leading-relaxed text-ink-secondary">
-                      Updates appear here once your manager approves finished work.
+                    <p className="text-sm leading-relaxed text-[#52677D]">
+                      Updates appear here once your Project Manager approves finished work.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-slate-200/80">
+                    <ul className="divide-y divide-[#D9E2EC]">
                       {overview.recentActivity.map((act) => (
-                        <li key={act.id} className="py-3 first:pt-0 last:pb-0">
+                        <li key={act.id} className="py-3.5 first:pt-0 last:pb-0">
                           <Link
                             href={`/client/evidence/${act.submissionId}`}
-                            className="group block"
+                            className="group flex items-center justify-between gap-3"
                           >
-                            <p className="text-sm font-semibold text-ink group-hover:text-accent">
-                              {act.milestoneTitle}
-                            </p>
-                            <p className="text-xs text-ink-secondary">
-                              {act.projectName} · {act.siteName}
-                            </p>
-                            <p className="telemetry mt-0.5 text-xs text-verified">
-                              <LocalDateTime
-                                iso={act.approvedAt}
-                                variant="dateTime"
-                                prefix="Approved "
-                              />
-                            </p>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-[#102A43] group-hover:text-[#0F766E]">
+                                {act.milestoneTitle}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[#52677D]">
+                                {act.projectName} · {act.siteName}
+                              </p>
+                              <p className="telemetry mt-1 text-xs font-medium text-[#0F766E]">
+                                <LocalDateTime
+                                  iso={act.approvedAt}
+                                  variant="dateTime"
+                                  prefix="Approved "
+                                />
+                              </p>
+                            </div>
+                            <ArrowRight
+                              className="h-4 w-4 shrink-0 text-[#52677D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#0F766E]"
+                              aria-hidden="true"
+                            />
                           </Link>
                         </li>
                       ))}

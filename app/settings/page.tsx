@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { ClientLayoutProvider, ClientShell } from "@/components/layout/client-shell";
 import { ManagerShell } from "@/components/layout/manager-shell";
 import { WorkerLayoutProvider, WorkerShell } from "@/components/layout/worker-shell";
 import { SettingsClient } from "@/components/settings/settings-client";
@@ -32,6 +33,8 @@ async function SettingsLoader({
   const isManagerOrAdmin =
     rolesSet.has("manager") || ctx.profile?.account_role === "admin";
   const isWorkerOnlyShell = !isManagerOrAdmin && rolesSet.has("worker");
+  const isClientOnlyShell =
+    !isManagerOrAdmin && !isWorkerOnlyShell && rolesSet.has("client");
 
   const defaultWorkspace = resolveWorkspaceForMemberships(
     memberships,
@@ -75,6 +78,7 @@ async function SettingsLoader({
       supabaseConfigured={supabaseConfigured}
       inManagerShell={isManagerOrAdmin}
       inWorkerShell={isWorkerOnlyShell}
+      inClientShell={isClientOnlyShell}
     />
   );
 
@@ -119,6 +123,24 @@ async function SettingsLoader({
           {settingsContent}
         </WorkerShell>
       </WorkerLayoutProvider>
+    );
+  }
+
+  if (isClientOnlyShell) {
+    const roleLabels = Array.from(rolesSet).map(
+      (r) => r[0].toUpperCase() + r.slice(1)
+    );
+
+    return (
+      <ClientLayoutProvider>
+        <ClientShell
+          userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
+          userEmail={ctx.email}
+          authorizedRoles={roleLabels.length > 0 ? roleLabels : ["Client"]}
+        >
+          {settingsContent}
+        </ClientShell>
+      </ClientLayoutProvider>
     );
   }
 

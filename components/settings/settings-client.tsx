@@ -41,6 +41,7 @@ export interface SettingsClientProps {
   supabaseConfigured?: boolean;
   inManagerShell?: boolean;
   inWorkerShell?: boolean;
+  inClientShell?: boolean;
 }
 
 interface PasswordFieldProps {
@@ -113,6 +114,7 @@ export function SettingsClient({
   supabaseConfigured = true,
   inManagerShell = false,
   inWorkerShell = false,
+  inClientShell = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
@@ -254,7 +256,7 @@ export function SettingsClient({
   const settingsBody = (
     <div
       className={
-        inManagerShell
+        inManagerShell || inClientShell
           ? "space-y-6"
           : inWorkerShell
           ? "mx-auto max-w-2xl space-y-5"
@@ -269,6 +271,22 @@ export function SettingsClient({
           {memberships.length > 0 && (
             <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#102A43]">
               {memberships.length} assigned {memberships.length === 1 ? "project" : "projects"}
+            </span>
+          )}
+        </div>
+      ) : inClientShell ? (
+        <div className="client-context-strip flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div>
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
+              Profile &amp; Account
+            </h1>
+            <p className="mt-0.5 text-sm text-[#334E68]">
+              Update your name, change your password, and check your shared projects.
+            </p>
+          </div>
+          {memberships.length > 0 && (
+            <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold text-[#102A43]">
+              {memberships.length} {memberships.length === 1 ? "project" : "projects"} shared
             </span>
           )}
         </div>
@@ -299,6 +317,8 @@ export function SettingsClient({
         className={
           inManagerShell
             ? "grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2"
+            : inClientShell
+            ? "grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2"
             : "space-y-6"
         }
       >
@@ -306,6 +326,8 @@ export function SettingsClient({
           className={
             inManagerShell
               ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inClientShell
+              ? "client-card flex h-full flex-col border-t-[3px] border-t-[#102A43]"
               : inWorkerShell
               ? "worker-card border-t-[3px] border-t-[#102A43]"
               : undefined
@@ -360,6 +382,8 @@ export function SettingsClient({
           className={
             inManagerShell
               ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inClientShell
+              ? "client-card flex h-full flex-col border-t-[3px] border-t-[#102A43]"
               : inWorkerShell
               ? "worker-card border-t-[3px] border-t-[#102A43]"
               : undefined
@@ -459,6 +483,8 @@ export function SettingsClient({
         className={
           inManagerShell
             ? "manager-section-panel border-t-[3px] border-t-[#0F766E]"
+            : inClientShell
+            ? "client-card border-t-[3px] border-t-[#0F766E]"
             : inWorkerShell
             ? "worker-card border-t-[3px] border-t-[#0F766E]"
             : undefined
@@ -513,7 +539,7 @@ export function SettingsClient({
     </div>
   );
 
-  if (inManagerShell || inWorkerShell) {
+  if (inManagerShell || inWorkerShell || inClientShell) {
     return settingsBody;
   }
 
