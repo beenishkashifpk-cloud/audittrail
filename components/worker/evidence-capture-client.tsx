@@ -30,6 +30,11 @@ import {
 } from "@/lib/domain/geofence";
 import { canSubmitForMilestone } from "@/lib/domain/state-machine";
 import {
+  formatPlainDistance,
+  sanitizeUserFacingDescription,
+  sanitizeWorkerRetakeNote,
+} from "@/lib/domain/display-text";
+import {
   formatDistanceCompact,
   formatWorkerLocationLabel,
 } from "@/lib/domain/worker-labels";
@@ -43,7 +48,7 @@ import type { WorkerAssignedMilestone } from "./worker-dashboard-client";
 type GpsState =
   | { status: "idle" }
   | { status: "waiting" }
-  | { status: "denied"; message: string }
+  | { status: "denied"; message: string; permanentlyDenied?: boolean }
   | { status: "unavailable"; message: string }
   | {
       status: "locked";
@@ -161,9 +166,7 @@ export function EvidenceCaptureClient({
   const selectedMilestone =
     eligibleMilestones.find((m) => m.milestone_id === selectedId) ?? null;
 
-  const [gps, setGps] = React.useState<GpsState>(() =>
-    defaultId ? { status: "waiting" } : { status: "idle" }
-  );
+  const [gps, setGps] = React.useState<GpsState>({ status: "idle" });
   const [camera, setCamera] = React.useState<CameraState>({ status: "idle" });
   const [workerNotes, setWorkerNotes] = React.useState("");
   const [acknowledgeManualReview, setAcknowledgeManualReview] =
@@ -247,23 +250,23 @@ export function EvidenceCaptureClient({
       if (err.code === err.PERMISSION_DENIED) {
         setGps({
           status: "denied",
-          message:
-            "Location access is turned off. Allow location in your browser settings, then tap Refresh.",
+          message: "Turn on location, then tap Try again.",
+          permanentlyDenied: true,
         });
       } else {
         setGps({
           status: "unavailable",
           message:
             err.code === err.TIMEOUT
-              ? "Location took too long to load. Step outside and tap Refresh."
-              : "Could not read your GPS signal right now. Step outside and try again.",
+              ? "Location took too long. Step outside and tap Try again."
+              : "Location is unavailable. Turn on location and try again.",
         });
       }
     },
     []
   );
 
-  // Triggered by user action (Refresh button)
+  // Triggered explicitly by user tap ("Share Location" / "Try again")
   const requestGps = React.useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setGps({
@@ -280,7 +283,8 @@ export function EvidenceCaptureClient({
     );
   }, [handleGeolocationSuccess, handleGeolocationError]);
 
-  // Initial geolocation check (setState called only inside async callbacks)
+  // Only auto-fetch location without a button tap if browser permission was
+  // already granted; otherwise wait for user action after showing our explanation.
   React.useEffect(() => {
     if (!selectedMilestone) return;
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -294,15 +298,46 @@ export function EvidenceCaptureClient({
     }
 
     let cancelled = false;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        if (!cancelled) handleGeolocationSuccess(pos);
-      },
-      (err) => {
-        if (!cancelled) handleGeolocationError(err);
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-    );
+    async function checkPermissionAndLocate() {
+      try {
+        if (navigator.permissions?.query) {
+          const perm = await navigator.permissions.query({
+            name: "geolocation",
+          });
+          if (cancelled) return;
+          if (perm.state === "denied") {
+            setGps({
+              status: "denied",
+              message: "Turn on location, then tap Try again.",
+              permanentlyDenied: true,
+            });
+            return;
+          }
+          if (perm.state === "prompt") {
+            // Stay in "idle" so Worker reads "We use location to confirm you're at the site."
+            // before tapping Share Location.
+            setGps({ status: "idle" });
+            return;
+          }
+        }
+      } catch {
+        // Fallback when Permissions API is not supported
+      }
+
+      if (cancelled) return;
+      setGps({ status: "waiting" });
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (!cancelled) handleGeolocationSuccess(pos);
+        },
+        (err) => {
+          if (!cancelled) handleGeolocationError(err);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    void checkPermissionAndLocate();
     return () => {
       cancelled = true;
     };
@@ -507,28 +542,78 @@ export function EvidenceCaptureClient({
   }
 
   const locationStepDone =
-    gps.status !== "waiting" &&
-    gps.status !== "idle" &&
-    (!gpsHasWarningOrBlock || acknowledgeManualReview);
+    gps.status === "locked" && !isLowAccuracy && !isOutsideAdvisory;
+  const locationChecked = gps.status !== "idle" && gps.status !== "waiting";
   const photoStepDone = camera.status === "captured";
 
   const canSubmit =
     Boolean(selectedMilestone) &&
     photoStepDone &&
     !uploading &&
-    gps.status !== "waiting" &&
-    gps.status !== "idle" &&
+    locationChecked &&
     (!gpsHasWarningOrBlock || acknowledgeManualReview);
 
   const submitHelperText = !selectedMilestone
     ? null
-    : gps.status === "waiting" || gps.status === "idle"
-    ? "Waiting for your location check to finish..."
-    : gpsHasWarningOrBlock && !acknowledgeManualReview
-    ? "Check the confirmation box under Your Location to continue."
+    : gps.status === "idle"
+    ? "Tap Share Location above to continue."
+    : gps.status === "waiting"
+    ? "Checking location..."
     : !photoStepDone
-    ? "Take a live photo above before sending."
+    ? "Take a photo first."
+    : gpsHasWarningOrBlock && !acknowledgeManualReview
+    ? "Tick the confirmation box above to send."
     : null;
+
+  const safeRetakeNote = selectedMilestone
+    ? sanitizeWorkerRetakeNote(selectedMilestone.review_notes)
+    : null;
+  const safeTaskDescription = selectedMilestone
+    ? sanitizeUserFacingDescription(selectedMilestone.description)
+    : null;
+
+  const locationBadgeInfo = (() => {
+    if (gps.status === "idle") {
+      return {
+        label: "Turn on location",
+        cls: "bg-[#EDF2F7] text-[#102A43] border-[#CBD5E1]",
+      };
+    }
+    if (gps.status === "waiting") {
+      return {
+        label: "Checking location",
+        cls: "bg-[#EDF2F7] text-[#102A43] border-[#CBD5E1]",
+      };
+    }
+    if (gps.status === "denied") {
+      return {
+        label: "Turn on location",
+        cls: "bg-[#FEECEB] text-[#8A1B12] border-[#F6C2BE]",
+      };
+    }
+    if (gps.status === "unavailable") {
+      return {
+        label: "Location needs review",
+        cls: "bg-[#FEECEB] text-[#8A1B12] border-[#F6C2BE]",
+      };
+    }
+    if (isLowAccuracy) {
+      return {
+        label: "Weak signal",
+        cls: "bg-[#FEF7E0] text-[#78350F] border-[#F4D685]",
+      };
+    }
+    if (isOutsideAdvisory) {
+      return {
+        label: "Location needs review",
+        cls: "bg-[#FEF7E0] text-[#78350F] border-[#F4D685]",
+      };
+    }
+    return {
+      label: "Location ready",
+      cls: "bg-[#E6F4F2] text-[#0B5F59] border-[#B2DFD9]",
+    };
+  })();
 
   return (
     <WorkerShell
@@ -538,7 +623,7 @@ export function EvidenceCaptureClient({
       userEmail={userEmail}
       authorizedRoles={authorizedRoles}
     >
-      <div className="mx-auto flex max-w-md flex-col gap-4 pb-8">
+      <div className="mx-auto flex max-w-lg flex-col gap-3.5 pb-8">
         {loadError && (
           <Alert tone="danger" title="Some Information Couldn't Load">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -550,6 +635,7 @@ export function EvidenceCaptureClient({
                 variant="secondary"
                 size="sm"
                 onClick={() => router.refresh()}
+                className="min-h-[40px]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Refresh
@@ -559,80 +645,83 @@ export function EvidenceCaptureClient({
         )}
 
         {receipt ? (
-          /* Confirmed Receipt Card (shown only after server confirms) */
-          <section className="flex flex-col gap-4 rounded-xl border border-verified bg-surface p-5 shadow-[var(--shadow-card)]">
+          /* Confirmed Receipt Card (shown ONLY after server confirms) */
+          <section className="worker-card flex flex-col gap-4 border-t-4 border-t-[#0F766E] p-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--status-verified-bg)] text-verified">
-                <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--status-verified-bg)] text-verified">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="font-headline text-lg font-semibold text-ink">
-                  Photo Sent
+                <h2 className="font-headline text-lg font-bold text-[#102A43]">
+                  Sent! Your manager will check it.
                 </h2>
-                <p className="text-xs text-ink-secondary">
-                  Saved · Attempt #{receipt.attempt_number}
+                <p className="text-xs font-medium text-[#52677D]">
+                  Work photo saved cleanly.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <SystemVerificationPill status={receipt.system_verification_status} />
-              <DuplicateStatusPill status={receipt.duplicate_status ?? "none"} />
-              <MilestoneStatusPill status="submitted" />
-            </div>
-
-            <div className="space-y-2 rounded-lg border border-slate-200/80 bg-canvas p-3.5 text-xs">
+            <div className="space-y-2 rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] p-4 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Distance from Site</span>
-                <span className="telemetry font-semibold text-ink">
-                  {receipt.distance_from_site_meters !== null
-                    ? formatDistanceCompact(
-                        receipt.distance_from_site_meters,
-                        receipt.site_radius_meters
-                      )
-                    : "Unavailable (will be reviewed)"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Location Result</span>
-                <span className="font-semibold text-ink">
-                  {formatWorkerLocationLabel(receipt.location_status)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Confirmation ID</span>
-                <span className="telemetry text-ink">
+                <span className="text-[#52677D]">Receipt number</span>
+                <span className="telemetry font-bold text-[#102A43]">
                   #{receipt.submission_id.slice(0, 8).toUpperCase()}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Time Received</span>
+                <span className="text-[#52677D]">Location</span>
+                <span className="font-semibold text-[#102A43]">
+                  {formatWorkerLocationLabel(receipt.location_status)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#52677D]">Sent time</span>
                 <LocalDateTime
                   iso={receipt.received_at}
                   variant="dateTime"
-                  className="telemetry text-ink"
+                  className="telemetry font-medium text-[#102A43]"
                 />
               </div>
             </div>
 
-            {receipt.duplicate_explanation && (
-              <Alert
-                tone={
-                  receipt.duplicate_status === "exact_match"
-                    ? "danger"
-                    : receipt.duplicate_status === "similar_match"
-                    ? "warning"
-                    : "info"
-                }
-              >
-                {receipt.duplicate_explanation}
-              </Alert>
-            )}
+            {receipt.duplicate_explanation &&
+              receipt.duplicate_status !== "none" && (
+                <Alert
+                  tone={
+                    receipt.duplicate_status === "exact_match"
+                      ? "danger"
+                      : "warning"
+                  }
+                >
+                  {receipt.duplicate_explanation}
+                </Alert>
+              )}
 
-            <p className="text-xs leading-relaxed text-ink-secondary">
-              {receipt.geofence_explanation} Your Manager will review this photo
-              and mark the task Approved or ask for a retake.
-            </p>
+            <details className="border-t border-[#D9E2EC] pt-2 text-xs text-[#334E68]">
+              <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 text-sm font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60">
+                <span>Details</span>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </summary>
+              <div className="mt-2 space-y-2 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <SystemVerificationPill status={receipt.system_verification_status} />
+                  <DuplicateStatusPill status={receipt.duplicate_status ?? "none"} />
+                  <MilestoneStatusPill status="submitted" />
+                </div>
+                <p>
+                  Distance from site:{" "}
+                  <span className="telemetry font-semibold text-[#102A43]">
+                    {receipt.distance_from_site_meters !== null
+                      ? formatDistanceCompact(
+                          receipt.distance_from_site_meters,
+                          receipt.site_radius_meters
+                        )
+                      : "Location not captured"}
+                  </span>
+                </p>
+                <p>Photo upload #{receipt.attempt_number}</p>
+              </div>
+            </details>
 
             {eligibleMilestones.length > 0 && (
               <Button
@@ -640,15 +729,16 @@ export function EvidenceCaptureClient({
                 size="field"
                 fullWidth
                 onClick={handleCaptureNextMilestone}
+                className="min-h-[48px]"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                Capture Next Milestone
+                Next task
               </Button>
             )}
 
             <Link
               href="/worker"
-              className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold"
+              className="worker-btn-amber flex min-h-[48px] items-center justify-center rounded-xl px-4 py-3 text-base font-semibold"
             >
               Back to My Tasks
             </Link>
@@ -656,29 +746,29 @@ export function EvidenceCaptureClient({
         ) : requestedMilestone && requestedBlockedReason && !dismissedBlocked ? (
           <section
             aria-label="Task unavailable for photo upload"
-            className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)]"
+            className="worker-card flex flex-col gap-4 p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <MilestoneStatusPill status={requestedMilestone.status} />
               <Badge tone="neutral">{requestedMilestone.project_name}</Badge>
             </div>
             <div className="space-y-1">
-              <h2 className="font-headline text-lg font-semibold text-ink">
+              <h2 className="font-headline text-lg font-bold text-[#102A43]">
                 {requestedMilestone.status === "approved"
                   ? "Task Already Approved"
                   : requestedMilestone.status === "submitted"
                   ? "Already Sent for Review"
                   : "Photo Upload Not Available"}
               </h2>
-              <p className="text-sm font-medium text-ink">
+              <p className="text-sm font-semibold text-[#102A43]">
                 {requestedMilestone.title}
               </p>
-              <p className="text-xs text-ink-secondary">
+              <p className="text-xs text-[#52677D]">
                 {requestedMilestone.site_name}
               </p>
             </div>
             <Alert tone="info">{requestedBlockedReason}</Alert>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {eligibleMilestones.length > 0 && (
                 <Button
                   type="button"
@@ -689,7 +779,6 @@ export function EvidenceCaptureClient({
                     const nextId = eligibleMilestones[0]?.milestone_id ?? "";
                     setDismissedBlocked(true);
                     setSelectedId(nextId);
-                    if (nextId) setGps({ status: "waiting" });
                     router.replace("/worker/capture", { scroll: false });
                   }}
                 >
@@ -699,7 +788,7 @@ export function EvidenceCaptureClient({
               )}
               <Link
                 href="/worker/submissions"
-                className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-canvas px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-slate-100"
+                className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#D9E2EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7]"
               >
                 View History
               </Link>
@@ -722,7 +811,7 @@ export function EvidenceCaptureClient({
             action={
               <Link
                 href="/worker"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover"
+                className="worker-btn-amber inline-flex min-h-[44px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
                 Back to My Tasks
               </Link>
@@ -730,9 +819,9 @@ export function EvidenceCaptureClient({
           />
         ) : (
           <>
-            {/* Clear 3-step progress bar */}
+            {/* Compact 3-Step Indicator */}
             <ol
-              aria-label="Photo submission steps"
+              aria-label="Photo steps"
               className="grid grid-cols-3 gap-2 text-center text-xs font-semibold"
             >
               <li className="rounded-lg border border-verified/30 bg-[var(--status-verified-bg)] px-2 py-2 text-[var(--status-verified-ink)]">
@@ -742,7 +831,9 @@ export function EvidenceCaptureClient({
                 className={`rounded-lg border px-2 py-2 ${
                   locationStepDone
                     ? "border-verified/30 bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)]"
-                    : "border-slate-200 bg-surface text-ink"
+                    : locationChecked
+                    ? "border-[#F4D685] bg-[#FEF7E0] text-[#78350F]"
+                    : "border-[#D9E2EC] bg-white text-[#102A43]"
                 }`}
               >
                 2. Location{locationStepDone ? " ✓" : ""}
@@ -751,21 +842,25 @@ export function EvidenceCaptureClient({
                 className={`rounded-lg border px-2 py-2 ${
                   photoStepDone
                     ? "border-verified/30 bg-[var(--status-verified-bg)] text-[var(--status-verified-ink)]"
-                    : "border-slate-200 bg-surface text-ink-secondary"
+                    : "border-[#D9E2EC] bg-white text-[#52677D]"
                 }`}
               >
                 3. Photo{photoStepDone ? " ✓" : ""}
               </li>
             </ol>
 
-            {/* Step 1: Task Details Card */}
-            <section className="flex flex-col gap-2.5 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+            {/* Step 1 — What to photograph */}
+            <section className="worker-card flex flex-col gap-2.5 p-4">
               {eligibleMilestones.length > 1 && (
-                <label className="space-y-1">
-                  <span className="block text-xs font-semibold tracking-wide text-ink-secondary uppercase">
-                    Choose Task
-                  </span>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="capture-task-select"
+                    className="shrink-0 text-xs font-semibold text-[#52677D]"
+                  >
+                    Task:
+                  </label>
                   <select
+                    id="capture-task-select"
                     value={selectedId}
                     onChange={(e) => {
                       stopCameraStream();
@@ -775,22 +870,22 @@ export function EvidenceCaptureClient({
                       setUploadError(null);
                       setAcknowledgeManualReview(false);
                     }}
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-surface px-3 text-sm font-medium text-ink focus:border-accent focus:outline-none"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] px-3 text-sm font-medium text-[#102A43] focus:border-[#102A43] focus:bg-white focus:outline-none"
                   >
                     {eligibleMilestones.map((m) => (
                       <option key={m.milestone_id} value={m.milestone_id}>
-                        {m.title} ({m.site_name})
+                        {m.title}
                       </option>
                     ))}
                   </select>
-                </label>
+                </div>
               )}
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-accent">
-                  {selectedMilestone.project_name}
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-semibold text-[#0F766E]">
+                  {selectedMilestone.project_name} · {selectedMilestone.site_name}
                 </span>
-                <Badge tone="warning">
+                <Badge tone="warning" className="shrink-0 whitespace-nowrap">
                   <LocalDateTime
                     iso={selectedMilestone.due_at}
                     variant="shortDate"
@@ -799,182 +894,158 @@ export function EvidenceCaptureClient({
                 </Badge>
               </div>
 
-              <h2 className="font-headline text-lg font-semibold text-ink">
+              <h2 className="font-headline text-base font-bold leading-snug text-[#102A43]">
                 {selectedMilestone.title}
               </h2>
 
-              <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-verified" aria-hidden="true" />
-                <span>
-                  {selectedMilestone.site_name} · Within{" "}
-                  <span className="telemetry font-semibold text-ink">
-                    {selectedMilestone.site_radius_meters}m
-                  </span>{" "}
-                  of site
-                </span>
-              </p>
-
-              {selectedMilestone.status === "rejected" &&
-                selectedMilestone.review_notes && (
-                  <Alert tone="danger" title="Why a retake is needed">
-                    {selectedMilestone.review_notes}
-                  </Alert>
-                )}
-
-              {selectedMilestone.description && (
-                <details open className="border-t border-slate-200/80 pt-2.5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-accent">
-                    <span>What to Photograph</span>
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </summary>
-                  <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-                    {selectedMilestone.description}
-                  </p>
-                </details>
-              )}
-            </section>
-
-            {/* Step 2: Your Location Card */}
-            <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-ink">
-                  Your Location
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <SystemVerificationPill
-                    status={
-                      gps.status === "waiting" || gps.status === "idle"
-                        ? "pending"
-                        : gps.status === "denied" ||
-                          gps.status === "unavailable" ||
-                          isOutsideAdvisory
-                        ? "failed"
-                        : isLowAccuracy
-                        ? "needs_review"
-                        : "passed"
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={requestGps}
-                    aria-label="Refresh location"
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle cursor-pointer"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Refresh
-                  </button>
-                </div>
-              </div>
-
-              {gps.status === "waiting" && (
-                <Alert tone="info" title="Finding your location...">
-                  Step outdoors or near a window for a stronger GPS signal.
+              {selectedMilestone.status === "rejected" && safeRetakeNote && (
+                <Alert tone="danger" title="Manager says">
+                  {safeRetakeNote}
                 </Alert>
               )}
 
+              {safeTaskDescription && (
+                <div className="rounded-lg border border-[#E6ECF2] bg-[#F5F7FA] px-3 py-2 text-sm text-[#334E68]">
+                  <span className="font-semibold text-[#102A43]">
+                    Show this in your photo:{" "}
+                  </span>
+                  <span>{safeTaskDescription}</span>
+                </div>
+              )}
+            </section>
+
+            {/* Step 2 — Your location (compact strip so Camera stays visible above the fold) */}
+            <section className="worker-card flex flex-col gap-2.5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-[#102A43]">
+                      Your location
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${locationBadgeInfo.cls}`}
+                    >
+                      <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {locationBadgeInfo.label}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#52677D]">
+                    We use location to confirm you&apos;re at the site.
+                  </p>
+                </div>
+
+                {gps.status === "idle" ? (
+                  <button
+                    type="button"
+                    onClick={requestGps}
+                    className="worker-btn-navy inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold cursor-pointer"
+                  >
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                    Share Location
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={requestGps}
+                    aria-label="Try again"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D9E2EC] bg-white px-3.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7] cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Try again
+                  </button>
+                )}
+              </div>
+
+              {gps.status === "waiting" && (
+                <p className="rounded-lg bg-[#EDF2F7] px-3 py-2 text-xs font-medium text-[#102A43]">
+                  Checking location... Step outdoors for a stronger signal.
+                </p>
+              )}
+
               {gps.status === "denied" && (
-                <Alert tone="danger" title="Location Access Needed">
-                  {gps.message}
+                <Alert tone="danger" title="Turn on location">
+                  <p>{gps.message}</p>
+                  {gps.permanentlyDenied && (
+                    <p className="mt-1 text-xs">
+                      Open your browser lock icon or device Location settings,
+                      allow access for this site, then tap Try again.
+                    </p>
+                  )}
                 </Alert>
               )}
 
               {gps.status === "unavailable" && (
-                <Alert tone="danger" title="GPS Signal Unavailable">
+                <Alert tone="danger" title="Location is unavailable">
                   {gps.message}
                 </Alert>
               )}
 
               {isLowAccuracy && gps.status === "locked" && (
-                <Alert tone="warning" title="Weak GPS Signal">
-                  Signal accuracy (±{gps.accuracyMeters}m) is weak for this
-                  site&apos;s {selectedMilestone.site_radius_meters}m area. Step
-                  outside and tap Refresh.
+                <Alert tone="warning" title="Weak signal">
+                  Weak signal. Move outside and try again.
                 </Alert>
               )}
 
               {isOutsideAdvisory && !isLowAccuracy && advisoryDistance !== null && (
-                <Alert tone="danger" title="Too Far from Site">
-                  You appear to be{" "}
-                  {formatDistanceCompact(advisoryDistance)} from the site (must
-                  be within {selectedMilestone.site_radius_meters}m). Move
-                  closer and tap Refresh.
+                <Alert tone="warning" title="Away from site">
+                  You appear to be {formatPlainDistance(advisoryDistance)} from{" "}
+                  {selectedMilestone.site_name} (limit{" "}
+                  {selectedMilestone.site_radius_meters} m). Move closer and tap
+                  Try again.
                 </Alert>
               )}
 
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-canvas p-3">
-                <div>
-                  <span className="text-xs text-ink-secondary">
-                    Estimated Distance
-                  </span>
-                  <p
-                    className={`telemetry mt-0.5 text-sm font-semibold ${
-                      isOutsideAdvisory ? "text-danger" : "text-ink"
-                    }`}
-                  >
-                    {gps.status === "waiting"
-                      ? "Checking..."
-                      : advisoryDistance !== null
-                      ? formatDistanceCompact(
-                          advisoryDistance,
-                          selectedMilestone.site_radius_meters
-                        )
-                      : "Unavailable"}
-                  </p>
+              <details className="text-xs text-[#334E68]">
+                <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60">
+                  <span>Location details</span>
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </summary>
+                <div className="mt-1.5 grid grid-cols-2 gap-3 rounded-lg border border-[#D9E2EC] bg-[#F5F7FA] p-3">
+                  <div>
+                    <span className="text-[#52677D]">Estimated Distance</span>
+                    <p
+                      className={`telemetry mt-0.5 text-sm font-semibold ${
+                        isOutsideAdvisory ? "text-danger" : "text-[#102A43]"
+                      }`}
+                    >
+                      {gps.status === "waiting"
+                        ? "Checking..."
+                        : advisoryDistance !== null
+                        ? formatPlainDistance(advisoryDistance)
+                        : "Location not captured"}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[#52677D]">Location accuracy</span>
+                    <p className="telemetry mt-0.5 text-sm font-semibold text-[#102A43]">
+                      {gps.status === "locked" ? `±${gps.accuracyMeters}m` : "—"}
+                    </p>
+                  </div>
+                  <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-[#D9E2EC] pt-2">
+                    <span className="telemetry text-[#52677D]">
+                      {gps.status === "locked"
+                        ? formatCoordinates(gps.latitude, gps.longitude)
+                        : "Location not captured yet"}
+                    </span>
+                    <span className="font-medium text-[#52677D]">
+                      Checked again when you submit
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-xs text-ink-secondary">
-                    GPS Accuracy
-                  </span>
-                  <p className="telemetry mt-0.5 text-sm font-semibold text-ink">
-                    {gps.status === "locked" ? `±${gps.accuracyMeters}m` : "—"}
-                  </p>
-                </div>
-                <div className="col-span-2 flex flex-wrap items-center justify-between gap-1 border-t border-slate-200/80 pt-2 text-xs">
-                  <span className="telemetry text-ink-secondary">
-                    {gps.status === "locked"
-                      ? formatCoordinates(gps.latitude, gps.longitude)
-                      : "Location not ready yet"}
-                  </span>
-                  <span className="font-medium text-ink-muted">
-                    Checked again when you submit
-                  </span>
-                </div>
-              </div>
-
-              {gpsHasWarningOrBlock && (
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200/80 bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
-                  <input
-                    type="checkbox"
-                    checked={acknowledgeManualReview}
-                    onChange={(e) => setAcknowledgeManualReview(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
-                  />
-                  <span>
-                    I understand this photo will be flagged as{" "}
-                    <strong className="text-ink">
-                      {isOutsideAdvisory
-                        ? "Outside site area"
-                        : isLowAccuracy
-                        ? "Weak GPS signal"
-                        : "Needs location check"}
-                    </strong>{" "}
-                    so my Manager can double-check it.
-                  </span>
-                </label>
-              )}
+              </details>
             </section>
 
-            {/* Step 3: Live Camera Photo */}
-            <section className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
+            {/* Step 3 — Take and send photo (camera prominent above fold) */}
+            <section className="worker-card flex flex-col gap-3 p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-ink">
-                  Take a Live Photo
-                </span>
+                <h3 className="text-sm font-bold text-[#102A43]">
+                  Take and send photo
+                </h3>
                 {camera.status === "captured" && (
                   <button
                     type="button"
                     onClick={retakePhoto}
-                    className="inline-flex min-h-[36px] items-center gap-1 px-2 text-xs font-semibold text-accent hover:underline cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F2]/60 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     Retake
@@ -996,7 +1067,7 @@ export function EvidenceCaptureClient({
 
               {camera.status === "streaming" ? (
                 <div className="space-y-3">
-                  <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-navy">
+                  <div className="relative overflow-hidden rounded-xl border border-[#D9E2EC] bg-[#102A43]">
                     <video
                       ref={attachVideoElement}
                       playsInline
@@ -1004,7 +1075,7 @@ export function EvidenceCaptureClient({
                       autoPlay
                       onLoadedMetadata={() => setCameraReady(true)}
                       onPlaying={() => setCameraReady(true)}
-                      className="h-64 w-full object-cover"
+                      className="h-64 w-full object-cover sm:h-72"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1022,6 +1093,7 @@ export function EvidenceCaptureClient({
                       size="field"
                       disabled={!cameraReady}
                       onClick={captureFrameFromCamera}
+                      className="worker-btn-amber border-0 text-[#102A43]"
                     >
                       <Camera className="h-5 w-5" aria-hidden="true" />
                       {cameraReady ? "Capture" : "Starting Camera..."}
@@ -1030,7 +1102,7 @@ export function EvidenceCaptureClient({
                 </div>
               ) : camera.status === "captured" ? (
                 <div className="space-y-2">
-                  <div className="overflow-hidden rounded-lg border border-slate-200">
+                  <div className="overflow-hidden rounded-xl border border-[#D9E2EC]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={camera.previewUrl}
@@ -1038,36 +1110,35 @@ export function EvidenceCaptureClient({
                       className="h-56 w-full object-cover"
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs text-ink-secondary">
+                  <div className="flex items-center justify-between text-xs text-[#334E68]">
                     <span className="telemetry">
                       {camera.width}×{camera.height}px ·{" "}
                       {Math.round(camera.blob.size / 1024)} KB JPEG
                     </span>
-                    <span className="font-semibold text-verified">
+                    <span className="font-semibold text-[#0F766E]">
                       Photo ready to send
                     </span>
                   </div>
                 </div>
               ) : (
-                <div className="flex h-44 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-300 bg-canvas p-4 text-center">
-                  <Camera className="h-7 w-7 text-ink-muted" aria-hidden="true" />
-                  <p className="max-w-xs text-xs leading-relaxed text-ink-secondary">
-                    Take a fresh photo using your camera (JPEG, PNG, or WebP,
-                    up to 5 MB). Saved gallery photos are not allowed.
+                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#BCCCDC] bg-[#F5F7FA] px-4 py-5 text-center">
+                  <Camera className="h-7 w-7 text-[#102A43]" aria-hidden="true" />
+                  <p className="max-w-xs text-sm font-medium leading-relaxed text-[#334E68]">
+                    Take a new photo. Gallery photos aren&apos;t allowed.
                   </p>
-                  <Button
-                    size="sm"
-                    onClick={startLiveCamera}
-                    className="worker-btn-amber min-h-[40px] border-0 text-[#102A43]"
+                  <button
+                    type="button"
+                    onClick={() => void startLiveCamera()}
+                    className="worker-btn-amber inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold cursor-pointer"
                   >
-                    <Camera className="h-4 w-4" aria-hidden="true" />
+                    <Camera className="h-5 w-5" aria-hidden="true" />
                     Open Camera
-                  </Button>
+                  </button>
                 </div>
               )}
 
               <label className="space-y-1.5">
-                <span className="block text-xs font-semibold text-ink">
+                <span className="block text-xs font-semibold text-[#102A43]">
                   Notes (Optional)
                 </span>
                 <textarea
@@ -1076,7 +1147,7 @@ export function EvidenceCaptureClient({
                   value={workerNotes}
                   onChange={(e) => setWorkerNotes(e.target.value)}
                   placeholder="Add a short note about what is shown in the photo."
-                  className="w-full rounded-lg border border-slate-200 bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                  className="w-full rounded-xl border border-[#D9E2EC] bg-white px-3.5 py-2.5 text-sm text-[#102A43] placeholder:text-[#627D98] focus:border-[#102A43] focus:outline-none"
                 />
               </label>
             </section>
@@ -1085,29 +1156,43 @@ export function EvidenceCaptureClient({
             {uploadError && (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-xl border border-danger bg-[var(--status-danger-bg)] p-4 text-xs text-[var(--status-danger-ink)]"
+                className="flex items-start gap-3 rounded-xl border border-[#B42318] bg-[#FEECEB] p-4 text-sm text-[#8A1B12]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                 <div className="space-y-1">
-                  <p className="font-semibold">Couldn&apos;t Send Photo</p>
+                  <p className="font-bold">Couldn&apos;t Send Photo</p>
                   <p>{uploadError}</p>
                 </div>
               </div>
             )}
 
-            {/* Primary Submit Dock */}
-            <div className="space-y-2 pt-1">
-              {!canSubmit && submitHelperText && (
-                <p className="text-center text-xs text-ink-secondary">
-                  {submitHelperText}
-                </p>
-              )}
-              <Button
-                size="field"
-                fullWidth
-                loading={uploading}
+            {/* Confirmation Checkbox Directly Above Send Button */}
+            {gpsHasWarningOrBlock && (
+              <label className="worker-card flex min-h-[48px] cursor-pointer items-start gap-3 p-3.5 text-sm leading-relaxed text-[#102A43]">
+                <input
+                  type="checkbox"
+                  checked={acknowledgeManualReview}
+                  onChange={(e) => setAcknowledgeManualReview(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 rounded border-[#94A3B8] accent-[#102A43]"
+                />
+                <span>
+                  Send anyway. My manager will check the location.
+                </span>
+              </label>
+            )}
+
+            {/* Primary Submit Action */}
+            <div className="space-y-2 pt-0.5">
+              <button
+                type="button"
+                aria-busy={uploading || undefined}
                 disabled={!canSubmit}
                 onClick={() => void handleSubmitEvidence()}
+                className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-base font-bold transition-colors ${
+                  canSubmit
+                    ? "worker-btn-amber cursor-pointer shadow-sm"
+                    : "cursor-not-allowed bg-[#CBD5E1] text-[#334E68]"
+                }`}
               >
                 <CloudUpload className="h-5 w-5" aria-hidden="true" />
                 <span>
@@ -1115,9 +1200,14 @@ export function EvidenceCaptureClient({
                     ? "Sending photo..."
                     : uploadError
                     ? "Try Sending Again"
-                    : "Send Photo"}
+                    : "Send photo"}
                 </span>
-              </Button>
+              </button>
+              {!canSubmit && submitHelperText && (
+                <p className="text-center text-xs font-medium text-[#52677D]">
+                  {submitHelperText}
+                </p>
+              )}
             </div>
           </>
         )}

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Eye,
+  FolderKanban,
   Image as ImageIcon,
   RefreshCw,
   Search,
@@ -32,6 +33,7 @@ export interface ClientEvidenceGalleryClientProps {
     sites: Array<{ id: string; name: string }>;
   }>;
   initialEvidence: ClientApprovedEvidenceItem[];
+  initialProjectId?: string;
 }
 
 export function ClientEvidenceGalleryClient({
@@ -40,9 +42,10 @@ export function ClientEvidenceGalleryClient({
   authorizedRoles,
   projects,
   initialEvidence,
+  initialProjectId = "",
 }: ClientEvidenceGalleryClientProps) {
   const [evidence, setEvidence] = React.useState(initialEvidence);
-  const [projectId, setProjectId] = React.useState("");
+  const [projectId, setProjectId] = React.useState(initialProjectId);
   const [siteId, setSiteId] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [loading, setLoading] = React.useState(false);
@@ -60,6 +63,26 @@ export function ClientEvidenceGalleryClient({
     );
   }, [evidence, search]);
 
+  const groupedEvidence = React.useMemo(() => {
+    const groups = new Map<
+      string,
+      { projectId: string; projectName: string; items: ClientApprovedEvidenceItem[] }
+    >();
+    for (const item of visibleEvidence) {
+      const existing = groups.get(item.projectId);
+      if (existing) {
+        existing.items.push(item);
+      } else {
+        groups.set(item.projectId, {
+          projectId: item.projectId,
+          projectName: item.projectName,
+          items: [item],
+        });
+      }
+    }
+    return Array.from(groups.values());
+  }, [visibleEvidence]);
+
   const availableSites = React.useMemo(() => {
     if (!projectId) {
       return projects.flatMap((p) => p.sites);
@@ -74,6 +97,12 @@ export function ClientEvidenceGalleryClient({
       const targetSite = nextSiteId !== undefined ? nextSiteId : siteId;
       setLoading(true);
       setLoadError(null);
+      if (typeof window !== "undefined") {
+        const urlUrl = targetProj
+          ? `/client/evidence?projectId=${encodeURIComponent(targetProj)}`
+          : "/client/evidence";
+        window.history.replaceState(null, "", urlUrl);
+      }
       try {
         const params = new URLSearchParams();
         if (targetProj) params.set("projectId", targetProj);
@@ -110,20 +139,19 @@ export function ClientEvidenceGalleryClient({
       authorizedRoles={authorizedRoles}
     >
       <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-headline text-2xl font-bold tracking-tight text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
                 Approved Photos
               </h1>
               <Badge tone="verified">
                 <Eye className="h-3 w-3" aria-hidden="true" />
-                Approved Work Only
+                View only
               </Badge>
             </div>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Browse finished work photos reviewed and approved by your Project
-              Manager.
+            <p className="text-sm text-[#52677D]">
+              Completed site photos reviewed and approved by your Project Manager.
             </p>
           </div>
 
@@ -132,9 +160,10 @@ export function ClientEvidenceGalleryClient({
             variant="secondary"
             loading={loading}
             onClick={() => void refreshGallery()}
+            className="min-h-[40px] shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Refresh Photos</span>
+            <span>Reload</span>
           </Button>
         </div>
 
@@ -142,17 +171,17 @@ export function ClientEvidenceGalleryClient({
 
         {/* Filters */}
         {projects.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)] sm:grid-cols-3">
+          <div className="client-card grid grid-cols-1 gap-3.5 p-4 sm:grid-cols-3 sm:p-5">
             <div>
               <label
                 htmlFor="client-gallery-search"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-[#334E68]"
               >
                 Search
               </label>
               <div className="relative flex items-center">
                 <Search
-                  className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
+                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#52677D]"
                   aria-hidden="true"
                 />
                 <input
@@ -160,15 +189,15 @@ export function ClientEvidenceGalleryClient({
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search milestones or sites..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-canvas pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                  placeholder="Search tasks or sites..."
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white pr-3 pl-9 text-sm text-[#102A43] placeholder:text-[#52677D] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:outline-none"
                 />
               </div>
             </div>
             <div>
               <label
                 htmlFor="client-gallery-project"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-[#334E68]"
               >
                 Project
               </label>
@@ -181,9 +210,9 @@ export function ClientEvidenceGalleryClient({
                   setSiteId("");
                   void refreshGallery(val, "");
                 }}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:outline-none"
               >
-                <option value="">All Projects</option>
+                <option value="">My Projects</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -195,7 +224,7 @@ export function ClientEvidenceGalleryClient({
             <div>
               <label
                 htmlFor="client-gallery-site"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-[#334E68]"
               >
                 Site
               </label>
@@ -207,7 +236,7 @@ export function ClientEvidenceGalleryClient({
                   setSiteId(val);
                   void refreshGallery(projectId, val);
                 }}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-canvas px-3 text-xs text-ink transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
+                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-medium text-[#102A43] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:outline-none"
               >
                 <option value="">All Sites</option>
                 {availableSites.map((s) => (
@@ -222,8 +251,11 @@ export function ClientEvidenceGalleryClient({
 
         {visibleEvidence.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-ink-secondary">
+            <p className="text-sm font-medium text-[#52677D]">
               Showing {formatClientPlural(visibleEvidence.length, "approved photo")}
+              {groupedEvidence.length > 1
+                ? ` across ${formatClientPlural(groupedEvidence.length, "project")}`
+                : ""}
             </p>
             {(search.trim() || projectId || siteId) && (
               <button
@@ -234,7 +266,7 @@ export function ClientEvidenceGalleryClient({
                   setSiteId("");
                   void refreshGallery("", "");
                 }}
-                className="text-xs font-semibold text-accent hover:underline cursor-pointer"
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-[#D9E2EC] bg-white px-3 py-1 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7] cursor-pointer"
               >
                 Clear filters
               </button>
@@ -248,7 +280,7 @@ export function ClientEvidenceGalleryClient({
             title={
               evidence.length === 0
                 ? "No approved photos yet"
-                : "No matching approved photos"
+                : "No photos match. Clear filters."
             }
             description={
               evidence.length === 0
@@ -280,69 +312,88 @@ export function ClientEvidenceGalleryClient({
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleEvidence.map((item) => (
-              <Link
-                key={item.submissionId}
-                href={`/client/evidence/${item.submissionId}`}
-                className="client-card-interactive group flex flex-col overflow-hidden"
-              >
-                <div className="relative h-52 w-full overflow-hidden bg-canvas">
-                  {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={item.signedImageUrl}
-                      alt={`Approved photo for ${item.milestoneTitle}`}
-                      onError={() =>
-                        setBrokenImageIds((prev) => ({
-                          ...prev,
-                          [item.submissionId]: true,
-                        }))
-                      }
-                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center p-4 text-center text-xs text-ink-muted">
-                      Photo preview expired — open to refresh
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-accent">
-                      {item.projectName} · {item.siteName}
-                    </p>
-                    <h2 className="font-headline text-base font-semibold text-ink group-hover:text-accent">
-                      {item.milestoneTitle}
+          <div className="space-y-8">
+            {groupedEvidence.map((group) => (
+              <section key={group.projectId} className="space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9E2EC] pb-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FolderKanban className="h-4 w-4 text-[#102A43]" aria-hidden="true" />
+                    <h2 className="font-headline text-lg font-bold text-[#102A43]">
+                      {group.projectName}
                     </h2>
-                    <p className="telemetry text-xs text-ink-muted">
-                      <LocalDateTime
-                        iso={item.receivedAt}
-                        variant="date"
-                        prefix="Submitted "
-                      />{" "}
-                      ·{" "}
-                      <LocalDateTime
-                        iso={item.approvedAt ?? item.receivedAt}
-                        variant="date"
-                        prefix="Approved "
-                      />
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-slate-200/80 pt-3">
-                    <Badge tone="verified">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      Approved
-                    </Badge>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
-                      View Photo
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="telemetry rounded-full bg-[#EDF2F7] px-2.5 py-0.5 text-xs font-semibold text-[#334E68]">
+                      {formatClientPlural(group.items.length, "photo")}
                     </span>
                   </div>
+                  <Link
+                    href={`/client?projectId=${encodeURIComponent(group.projectId)}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E] hover:underline whitespace-nowrap"
+                  >
+                    <span>Project overview</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                 </div>
-              </Link>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.submissionId}
+                      href={`/client/evidence/${item.submissionId}`}
+                      className="client-card-interactive group flex flex-col overflow-hidden"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDF2F7]">
+                        {item.signedImageUrl && !brokenImageIds[item.submissionId] ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.signedImageUrl}
+                            alt={`Approved photo for ${item.milestoneTitle}`}
+                            onError={() =>
+                              setBrokenImageIds((prev) => ({
+                                ...prev,
+                                [item.submissionId]: true,
+                              }))
+                            }
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                          />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center text-xs text-[#52677D]">
+                            <ImageIcon className="h-5 w-5 text-[#52677D]" aria-hidden="true" />
+                            <span>Tap to view photo</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold text-[#0F766E]">
+                            {item.siteName}
+                          </p>
+                          <h3 className="font-headline text-base font-bold text-[#102A43] group-hover:text-[#0F766E]">
+                            {item.milestoneTitle}
+                          </h3>
+                          <p className="telemetry text-xs font-medium text-[#52677D]">
+                            <LocalDateTime
+                              iso={item.approvedAt ?? item.receivedAt}
+                              variant="date"
+                              prefix="Approved "
+                            />
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-[#D9E2EC] pt-3">
+                          <Badge tone="verified">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            Approved
+                          </Badge>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E]">
+                            View Photo
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )}

@@ -30,6 +30,7 @@ import type {
   SubmissionReviewStatus,
   SystemVerificationStatus,
 } from "@/lib/domain/types";
+import { getSubmissionAiEvidenceSummary } from "@/lib/server/ai-evidence";
 import {
   getUserProjectMemberships,
   verifyProjectRole,
@@ -451,6 +452,7 @@ export async function getManagerSubmissionDetail(
     attemptsRes,
     historyRes,
     coordsRes,
+    aiEvidence,
   ] = await Promise.all([
     supabase
       .from("submissions")
@@ -493,6 +495,7 @@ export async function getManagerSubmissionDetail(
       .eq("milestone_id", authCheckRow.milestone_id)
       .order("created_at", { ascending: false }),
     admin.rpc("get_submission_coordinates", { p_submission_id: submissionId }),
+    getSubmissionAiEvidenceSummary({ submissionId }),
   ]);
 
   if (submissionRes.error || !submissionRes.data || !milestoneRes.data) {
@@ -837,6 +840,7 @@ export async function getManagerSubmissionDetail(
       },
       attempts,
       auditHistory,
+      aiEvidence,
     },
   };
 }

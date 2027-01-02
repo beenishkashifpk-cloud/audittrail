@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui";
@@ -92,10 +93,12 @@ interface ManagerShellFrameProps extends ManagerShellMeta {
 function ManagerNavItems({
   pathname,
   pendingReviewCount,
+  isAdmin,
   onNavigate,
 }: {
   pathname: string;
   pendingReviewCount: number;
+  isAdmin: boolean;
   onNavigate: () => void;
 }) {
   const isActive = (href: string, exact?: boolean) =>
@@ -148,6 +151,16 @@ function ManagerNavItems({
         <p className="px-3 pb-1.5 text-xs font-semibold tracking-wider text-[#9FB3C8] uppercase">
           Account
         </p>
+        {isAdmin && (
+          <Link
+            href="/admin"
+            onClick={onNavigate}
+            className="flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-[#F4B740] transition-colors duration-150 hover:bg-[#1B3A57] hover:text-white"
+          >
+            <ShieldCheck className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <span>Admin Console</span>
+          </Link>
+        )}
         {accountNavItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
@@ -176,9 +189,11 @@ function ManagerNavItems({
 
 function ManagerSidebarNavWithPathname({
   pendingReviewCount,
+  isAdmin,
   onNavigate,
 }: {
   pendingReviewCount: number;
+  isAdmin: boolean;
   onNavigate: () => void;
 }) {
   const pathname = usePathname();
@@ -186,6 +201,7 @@ function ManagerSidebarNavWithPathname({
     <ManagerNavItems
       pathname={pathname}
       pendingReviewCount={pendingReviewCount}
+      isAdmin={isAdmin}
       onNavigate={onNavigate}
     />
   );
@@ -220,6 +236,19 @@ function ManagerShellFrame({
   const [signingOut, setSigningOut] = React.useState(false);
   const [signOutError, setSignOutError] = React.useState<string | null>(null);
   const accountRef = React.useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const drawerCloseRef = React.useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (mobileOpen) {
+      wasMobileOpenRef.current = true;
+      drawerCloseRef.current?.focus();
+    } else if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [mobileOpen]);
 
   React.useEffect(() => {
     if (!accountOpen && !mobileOpen) return;
@@ -277,6 +306,7 @@ function ManagerShellFrame({
   };
 
   const initials = getInitials(userName);
+  const isAdmin = authorizedRoles.includes("Admin");
   const closeMobile = React.useCallback(() => setMobileOpen(false), []);
 
   const sidebarContent = (
@@ -291,6 +321,7 @@ function ManagerShellFrame({
             <BrandLogo size="md" tone="dark" />
           </Link>
           <button
+            ref={drawerCloseRef}
             type="button"
             onClick={closeMobile}
             aria-label="Close navigation menu"
@@ -305,12 +336,14 @@ function ManagerShellFrame({
             <ManagerNavItems
               pathname=""
               pendingReviewCount={pendingReviewCount}
+              isAdmin={isAdmin}
               onNavigate={closeMobile}
             />
           }
         >
           <ManagerSidebarNavWithPathname
             pendingReviewCount={pendingReviewCount}
+            isAdmin={isAdmin}
             onNavigate={closeMobile}
           />
         </React.Suspense>
@@ -334,6 +367,13 @@ function ManagerShellFrame({
 
   return (
     <div className="manager-portal flex min-h-screen bg-[#F5F7FA]">
+      <a
+        href="#manager-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:border focus:border-[#F4B740] focus:bg-[#102A43] focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Persistent 256px Navy Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#102A43] lg:flex lg:flex-col">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
@@ -342,6 +382,7 @@ function ManagerShellFrame({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
+          id="manager-mobile-drawer"
           className="fixed inset-0 z-50 flex bg-[#102A43]/60 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileOpen(false)}
         >
@@ -359,26 +400,35 @@ function ManagerShellFrame({
 
       {/* Main Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-[#D9E2EC] bg-white/95 px-3 backdrop-blur-xs sm:gap-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-1.5 border-b border-[#CBD5E1] bg-white px-2.5 shadow-[0_1px_2px_rgba(16,42,67,0.04)] sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMobileOpen(true)}
+              aria-expanded={mobileOpen}
+              aria-controls="manager-mobile-drawer"
               aria-label="Open navigation menu"
-              className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-[#D9E2EC] bg-white text-[#102A43] transition-colors hover:bg-[#EDF2F7] lg:hidden cursor-pointer"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#102A43] transition-colors hover:bg-[#EDF2F7] lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="truncate font-headline text-base font-semibold tracking-tight text-[#102A43] sm:text-xl">
+            <h1 className="truncate font-headline text-[13.5px] min-[390px]:text-[15px] font-bold tracking-tight text-[#102A43] sm:text-xl">
               {pageTitle}
             </h1>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {headerAction ? (
-              <div className="flex min-h-[40px] items-center gap-2">
-                {headerAction}
-              </div>
+              <>
+                <div className="flex h-10 items-center gap-1.5 sm:gap-2">
+                  {headerAction}
+                </div>
+                <div
+                  className="hidden h-6 w-px bg-[#D9E2EC] sm:block"
+                  aria-hidden="true"
+                />
+              </>
             ) : null}
             {showNotifications && <NotificationBell tone="light" />}
 
@@ -388,13 +438,13 @@ function ManagerShellFrame({
                 onClick={() => setAccountOpen((prev) => !prev)}
                 aria-expanded={accountOpen}
                 aria-label="Account menu"
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#D9E2EC] bg-white px-2.5 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#EDF2F7] cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-0 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#94A3B8] hover:bg-[#EDF2F7] cursor-pointer sm:w-auto sm:justify-start sm:gap-2 sm:px-3"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#102A43] text-[11px] font-bold text-[#F4B740]">
                   {initials}
                 </span>
                 <span className="hidden max-w-32 truncate sm:inline">{userName}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#52677D]" aria-hidden="true" />
+                <ChevronDown className="hidden h-3.5 w-3.5 text-[#486581] sm:block" aria-hidden="true" />
               </button>
 
               {accountOpen && (
@@ -416,6 +466,16 @@ function ManagerShellFrame({
                     </p>
                   )}
                   <div className="mt-2 flex flex-col gap-1">
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex min-h-[38px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#102A43] transition-colors hover:bg-[#FEF6DF]"
+                      >
+                        <ShieldCheck className="h-4 w-4 text-[#A16207]" aria-hidden="true" />
+                        Admin Console
+                      </Link>
+                    )}
                     <Link
                       href="/settings"
                       onClick={() => setAccountOpen(false)}
@@ -440,7 +500,11 @@ function ManagerShellFrame({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6">
+        <main
+          id="manager-main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6 lg:px-8"
+        >
           {children}
         </main>
       </div>
@@ -569,12 +633,12 @@ export function ManagerShell({
     });
   }, [layout, pageTitle, userName, userEmail, rolesKey, pendingReviewCount]);
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!layout) return;
     layout.setHeaderAction(headerAction ?? null);
   }, [layout, headerAction]);
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!layout) return;
     return () => {
       layout.setHeaderAction(null);

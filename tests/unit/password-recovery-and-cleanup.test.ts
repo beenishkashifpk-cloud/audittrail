@@ -19,13 +19,21 @@ vi.mock("@/lib/server/rate-limit", () => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createServerSupabaseClient: () => mockCreateServerSupabaseClient(),
+  createServerSupabaseClient: (...args: unknown[]) =>
+    mockCreateServerSupabaseClient(...args),
 }));
 
 import { POST as updatePasswordRoute } from "@/app/api/auth/password/route";
 import { GET as authCallbackRoute } from "@/app/auth/callback/route";
+import { proxy } from "@/proxy";
 import { updatePasswordSchema } from "@/lib/domain/schemas";
 import { sanitizeRedirectPath } from "@/lib/domain/routing";
+
+function makeFakeJwt(payload: Record<string, unknown>): string {
+  const header = Buffer.from(JSON.stringify({ alg: "ES256", typ: "JWT" })).toString("base64url");
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${header}.${body}.sig`;
+}
 
 const USER_1 = "77777777-7777-4777-8777-777777777777";
 
@@ -289,6 +297,161 @@ describe("Release Hardening: Password Recovery, Update Route & Legacy Cleanup", 
     expect(openRedirectRes.headers.get("location")).toBe(
       "https://audittrail-one.vercel.app/welcome"
     );
+  });
+
+  it("detects recovery from PKCE redirectType or JWT amr claim even without ?type=recovery and attaches cookies to redirect", async () => {
+    const recoveryJwt = makeFakeJwt({
+      amr: [{ method: "recovery", timestamp: 1735560000 }],
+    });
+    const passwordJwt = makeFakeJwt({
+      amr: [{ method: "password", timestamp: 1735560000 }],
+    });
+
+    mockCreateServerSupabaseClient.mockImplementationOnce(
+      async (
+        onCookiesSet?: (
+          cookies: Array<{
+            name: string;
+            value: string;
+            options: Record<string, unknown>;
+          }>
+        ) => void
+      ) => ({
+        auth: {
+          exchangeCodeForSession: vi.fn(async () => {
+            onCookiesSet?.([
+              {
+                name: "sb-test-auth-token",
+                value: "session-cookie-value",
+                options: { path: "/", httpOnly: false, sameSite: "lax" },
+              },
+            ]);
+            return {
+              data: {
+                redirectType: "recovery",
+                session: { access_token: passwordJwt },
+              },
+              error: null,
+            };
+          }),
+        },
+      })
+    );
+
+    const pkceRes = await authCallbackRoute(
+      new NextRequest("https://audittrail-one.vercel.app/auth/callback?code=pkce_123")
+    );
+    expect(pkceRes.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/reset-password?recovery=1"
+    );
+    expect(pkceRes.headers.get("cache-control")).toContain("no-store");
+    expect(pkceRes.cookies.get("sb-test-auth-token")?.value).toBe(
+      "session-cookie-value"
+    );
+
+    mockCreateServerSupabaseClient.mockResolvedValueOnce({
+      auth: {
+        exchangeCodeForSession: vi.fn(async () => ({
+          data: {
+            redirectType: null,
+            session: { access_token: recoveryJwt },
+          },
+          error: null,
+        })),
+      },
+    });
+    const amrRes = await authCallbackRoute(
+      new NextRequest("https://audittrail-one.vercel.app/auth/callback?code=amr_123")
+    );
+    expect(amrRes.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/reset-password?recovery=1"
+    );
+
+    mockCreateServerSupabaseClient.mockResolvedValueOnce({
+      auth: {
+        exchangeCodeForSession: vi.fn(async () => ({
+          data: {
+            redirectType: null,
+            session: { access_token: passwordJwt },
+          },
+          error: null,
+        })),
+      },
+    });
+    const nonRecoveryRes = await authCallbackRoute(
+      new NextRequest("https://audittrail-one.vercel.app/auth/callback?code=login_123")
+    );
+    expect(nonRecoveryRes.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/welcome"
+    );
+
+    const untypedOtpExpired = await authCallbackRoute(
+      new NextRequest(
+        "https://audittrail-one.vercel.app/auth/callback?error=access_denied&error_code=otp_expired"
+      )
+    );
+    expect(untypedOtpExpired.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/login?error=auth_callback_failed"
+    );
+  });
+
+  it("forwards Site-URL fallback auth params on / to /auth/callback via proxy.ts and uses exact callback URLs", async () => {
+    const codeFallback = await proxy(
+      new NextRequest(
+        "https://audittrail-one.vercel.app/?code=fb_123&extra_ignored=nope"
+      )
+    );
+    expect(codeFallback.status).toBe(307);
+    expect(codeFallback.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/auth/callback?code=fb_123"
+    );
+
+    const otpFallback = await proxy(
+      new NextRequest(
+        "https://audittrail-one.vercel.app/?token_hash=th_1&type=recovery"
+      )
+    );
+    expect(otpFallback.status).toBe(307);
+    expect(otpFallback.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/auth/callback?token_hash=th_1&type=recovery"
+    );
+
+    const expiredFallback = await proxy(
+      new NextRequest(
+        "https://audittrail-one.vercel.app/?error=access_denied&error_code=otp_expired"
+      )
+    );
+    expect(expiredFallback.status).toBe(307);
+    expect(expiredFallback.headers.get("location")).toBe(
+      "https://audittrail-one.vercel.app/auth/callback?error=access_denied&error_code=otp_expired"
+    );
+
+    const normalHome = await proxy(
+      new NextRequest("https://audittrail-one.vercel.app/")
+    );
+    expect(normalHome.headers.get("location")).toBeNull();
+
+    const authPortalSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "components/auth/auth-portal.tsx"),
+      "utf8"
+    );
+    expect(authPortalSrc).toContain(
+      "redirectTo: `${window.location.origin}/auth/callback`"
+    );
+    expect(authPortalSrc).not.toContain("/auth/callback?type=recovery");
+
+    const adminServerSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "lib/server/admin.ts"),
+      "utf8"
+    );
+    expect(adminServerSrc).toContain("redirectTo: `${baseUrl}/auth/callback`");
+    expect(adminServerSrc).not.toContain("/auth/callback?type=invite");
+
+    const resetPageSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "app/reset-password/page.tsx"),
+      "utf8"
+    );
+    expect(resetPageSrc).toContain("await connection()");
   });
 
   it("confirms legacy transitional lib/supabase.ts is removed with zero remaining code imports", () => {

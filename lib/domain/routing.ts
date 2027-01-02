@@ -24,11 +24,12 @@ export function sanitizeRedirectPath(
 export function resolveWorkspaceForMemberships(
   memberships: RoleMembership[],
   accountRole?: "member" | "admin" | null
-): "/manager" | "/worker" | "/client" | "/welcome" {
+): "/admin" | "/manager" | "/worker" | "/client" | "/welcome" {
+  // Global Admins always land on /admin first — even when they also hold a project Manager membership.
+  if (accountRole === "admin") return "/admin";
   const roles = new Set(memberships.map((m) => m.role));
   if (roles.has("manager")) return "/manager";
   if (roles.has("worker")) return "/worker";
   if (roles.has("client")) return "/client";
-  if (accountRole === "admin") return "/manager";
   return "/welcome";
 }

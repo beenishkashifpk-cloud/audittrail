@@ -208,58 +208,73 @@ export function ProjectsListClient({
           </Alert>
         )}
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="font-headline text-lg font-semibold text-ink">
-              Your Projects
-            </h2>
-            <p className="text-xs text-ink-secondary">
-              Open a project to manage sites, milestones, team members, and
-              project settings.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="relative flex items-center sm:w-56">
-              <Search
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-muted"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search projects..."
-                aria-label="Search projects"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-surface pr-3 pl-8 text-xs text-ink placeholder:text-ink-muted transition-colors hover:border-slate-300 focus:border-accent focus:outline-none"
-              />
+        <div className="manager-section-panel p-4 sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <h2 className="font-headline text-lg font-bold text-[#102A43]">
+                Your Projects
+              </h2>
+              <p className="text-xs text-[#486581]">
+                {visible.length === projects.length
+                  ? `Showing all ${pluralize(projects.length, "project")}`
+                  : `Showing ${visible.length} of ${pluralize(projects.length, "project")}`}
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {(["all", "active", "completed", "archived"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={statusFilter === tab}
-                  onClick={() => setStatusFilter(tab)}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === tab
-                      ? "bg-[#102A43] text-white"
-                      : "border border-[#D9E2EC] bg-white text-ink-secondary hover:bg-[#EDF2F7] hover:text-ink"
-                  }`}
-                >
-                  <span>{tab === "all" ? "All" : formatProjectStatusLabel(tab)}</span>
-                  <span
-                    className={`telemetry rounded-full px-1.5 py-0.5 text-xs ${
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative flex h-10 items-center sm:w-64">
+                <Search
+                  className="pointer-events-none absolute left-3 h-4 w-4 text-[#627D98]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search projects..."
+                  aria-label="Search projects"
+                  className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] pr-3 pl-9 text-xs font-medium text-[#102A43] placeholder:text-[#627D98] transition-colors hover:border-[#94A3B8] focus:border-[#102A43] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {(["all", "active", "completed", "archived"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-pressed={statusFilter === tab}
+                    onClick={() => setStatusFilter(tab)}
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer ${
                       statusFilter === tab
-                        ? "bg-[#F4B740] text-[#102A43]"
-                        : "bg-[#F5F7FA] text-ink-muted"
+                        ? "bg-[#102A43] text-white shadow-xs"
+                        : "border border-[#CBD5E1] bg-white text-[#334E68] hover:bg-[#F1F5F9] hover:text-[#102A43]"
                     }`}
                   >
-                    {counts[tab]}
-                  </span>
-                </button>
-              ))}
+                    <span>{tab === "all" ? "All" : formatProjectStatusLabel(tab)}</span>
+                    <span
+                      className={`telemetry rounded-full px-1.5 py-0.5 text-xs ${
+                        statusFilter === tab
+                          ? "bg-[#F4B740] text-[#102A43]"
+                          : "bg-[#F1F5F9] text-[#486581]"
+                      }`}
+                    >
+                      {counts[tab]}
+                    </span>
+                  </button>
+                ))}
+                {(statusFilter !== "all" || search.trim() !== "") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setSearch("");
+                    }}
+                    className="inline-flex h-10 items-center rounded-lg px-2.5 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#E6F4F2]/70 cursor-pointer"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -272,11 +287,15 @@ export function ProjectsListClient({
             title={
               projects.length === 0
                 ? "No projects yet"
+                : statusFilter === "archived" && !search.trim()
+                ? "No archived projects"
                 : "No matching projects"
             }
             description={
               projects.length === 0
                 ? "Create your first project to add sites, set due dates, and invite your team."
+                : statusFilter === "archived" && !search.trim()
+                ? "Archived projects keep all photos and history here."
                 : "Try clearing your search or choosing another status filter."
             }
             action={
@@ -303,8 +322,10 @@ export function ProjectsListClient({
           <div
             className={
               visible.length === 1
-                ? "grid max-w-xl grid-cols-1 gap-4"
-                : "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+                ? "grid max-w-xl grid-cols-1 gap-5"
+                : visible.length === 2 || visible.length === 4
+                ? "grid grid-cols-1 gap-5 md:grid-cols-2"
+                : "grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
             }
           >
             {visible.map((p) => {
@@ -315,12 +336,12 @@ export function ProjectsListClient({
               return (
                 <article
                   key={p.id}
-                  className={`manager-card-interactive flex flex-col justify-between gap-4 border-t-2 p-5 ${
+                  className={`manager-project-card flex h-full flex-col justify-between gap-4 border-t-[3px] p-5 ${
                     p.status === "active"
                       ? "border-t-[#0F766E]"
                       : p.status === "completed"
                       ? "border-t-[#102A43]"
-                      : "border-t-[#BCCCDC]"
+                      : "border-t-[#94A3B8]"
                   }`}
                 >
                   <div className="space-y-3">
@@ -337,7 +358,7 @@ export function ProjectsListClient({
                         {formatProjectStatusLabel(p.status)}
                       </Badge>
                       {p.code && (
-                        <span className="telemetry rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                        <span className="telemetry rounded-md border border-[#E6ECF2] bg-[#F8FAFC] px-2 py-0.5 text-xs font-semibold text-[#486581]">
                           {p.code}
                         </span>
                       )}
@@ -346,27 +367,26 @@ export function ProjectsListClient({
                     <div>
                       <Link
                         href={`/manager/projects/${p.id}`}
-                        className="font-headline text-base font-semibold text-ink transition-colors hover:text-[#0F766E]"
+                        className="font-headline text-base font-bold leading-snug text-[#102A43] transition-colors hover:text-[#0F766E]"
                       >
                         {p.name}
                       </Link>
-                      {p.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                      {p.description && (
+                        <p
+                          title={p.description}
+                          className="mt-1 line-clamp-1 text-sm leading-relaxed text-[#486581]"
+                        >
                           {p.description}
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-xs text-ink-muted">
-                          No description added yet.
                         </p>
                       )}
                     </div>
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-ink-secondary">
+                        <span className="text-[#486581]">
                           {p.approvedCount} of {pluralize(p.milestoneCount, "milestone")} approved
                         </span>
-                        <span className="telemetry font-semibold text-ink">
+                        <span className="telemetry font-semibold text-[#102A43]">
                           {pct}%
                         </span>
                       </div>
@@ -376,7 +396,7 @@ export function ProjectsListClient({
                         aria-valuenow={pct}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        className="manager-progress-track h-2 w-full"
+                        className="manager-progress-track h-2.5 w-full"
                       >
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
@@ -389,15 +409,15 @@ export function ProjectsListClient({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-                      <span className="telemetry">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#627D98]">
+                      <span className="telemetry font-medium text-[#486581]">
                         {pluralize(p.siteCount, "site")}
                         {p.pendingCount > 0
                           ? ` · ${p.pendingCount} awaiting review`
                           : ""}
                       </span>
-                      {p.nextDueAt && (
-                        <span className="inline-flex items-center gap-1 telemetry text-ink-secondary">
+                      {p.nextDueAt ? (
+                        <span className="inline-flex items-center gap-1 telemetry font-medium text-[#334E68]">
                           <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
                           <LocalDateTime
                             iso={p.nextDueAt}
@@ -405,16 +425,22 @@ export function ProjectsListClient({
                             prefix="Next "
                           />
                         </span>
+                      ) : p.milestoneCount > 0 && p.approvedCount === p.milestoneCount ? (
+                        <span className="font-semibold text-[#0F766E]">
+                          All milestones approved
+                        </span>
+                      ) : (
+                        <span>No upcoming due date</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-                    <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between gap-2 border-t border-[#E6ECF2] pt-3 text-xs">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="font-semibold text-ink-secondary transition-colors hover:text-[#102A43] cursor-pointer"
+                        className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 font-semibold text-[#334E68] transition-colors hover:bg-[#F1F5F9] hover:text-[#102A43] cursor-pointer"
                       >
                         Edit
                       </button>
@@ -425,7 +451,7 @@ export function ProjectsListClient({
                             setModalError(null);
                             setArchiving(p);
                           }}
-                          className="font-semibold text-danger transition-colors hover:underline cursor-pointer"
+                          className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 font-semibold text-[#B42318] transition-colors hover:bg-[#FEF2F2] cursor-pointer"
                         >
                           Archive
                         </button>
@@ -433,7 +459,7 @@ export function ProjectsListClient({
                     </div>
                     <Link
                       href={`/manager/projects/${p.id}`}
-                      className="manager-btn-navy inline-flex min-h-[34px] items-center rounded-lg px-3.5 py-1.5"
+                      className="manager-btn-navy inline-flex min-h-[38px] items-center rounded-lg px-3.5 py-2"
                     >
                       Manage Project &rarr;
                     </Link>
@@ -489,7 +515,7 @@ export function ProjectsListClient({
             }}
           />
           <Input
-            label="Project Code (Optional)"
+            label="Short code (optional)"
             value={editCode}
             onChange={(e) => setEditCode(e.target.value)}
             placeholder="e.g. SG-250"

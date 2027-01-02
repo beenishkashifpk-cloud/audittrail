@@ -28,8 +28,20 @@ function GalleryFallback() {
   );
 }
 
-async function ClientEvidenceGalleryLoader() {
+async function ClientEvidenceGalleryLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[] }>;
+}) {
   const ctx = await requireAuthenticatedPage();
+  const params = await searchParams;
+  const rawProjectId =
+    typeof params.projectId === "string"
+      ? params.projectId.trim() || undefined
+      : Array.isArray(params.projectId)
+      ? params.projectId[0]?.trim() || undefined
+      : undefined;
+
   const memberships = await getUserProjectMemberships(ctx.userId);
   const rolesSet = new Set(memberships.map((m) => m.role));
 
@@ -57,14 +69,30 @@ async function ClientEvidenceGalleryLoader() {
     );
   }
 
-  const overviewRes = await getClientPortalOverview(ctx.userId);
+  const overviewRes = await getClientPortalOverview(ctx.userId, rawProjectId);
   if (!overviewRes.ok) {
+    const isForbiddenProject = overviewRes.code === "FORBIDDEN_PROJECT";
+    const isInvalidProject = overviewRes.code === "INVALID_PROJECT_ID";
     return (
       <UnauthorizedState
-        title="Couldn't Load Approved Photos"
-        description={overviewRes.message}
-        returnHref="/client"
-        returnLabel="Back to Overview"
+        title={
+          isForbiddenProject
+            ? "Project Access Denied"
+            : isInvalidProject
+            ? "Project Not Found"
+            : "Couldn't Load Approved Photos"
+        }
+        description={
+          isInvalidProject
+            ? "We could not find that project. Return to Approved Photos to continue."
+            : overviewRes.message
+        }
+        returnHref={isForbiddenProject || isInvalidProject ? "/client/evidence" : "/client"}
+        returnLabel={
+          isForbiddenProject || isInvalidProject
+            ? "Back to Approved Photos"
+            : "Back to My Projects"
+        }
       />
     );
   }
@@ -75,6 +103,7 @@ async function ClientEvidenceGalleryLoader() {
 
   return (
     <ClientEvidenceGalleryClient
+      key={rawProjectId ?? "my-projects"}
       userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
@@ -85,14 +114,19 @@ async function ClientEvidenceGalleryLoader() {
         sites: p.sites.map((s) => ({ id: s.id, name: s.name })),
       }))}
       initialEvidence={overviewRes.data.approvedEvidence}
+      initialProjectId={rawProjectId ?? ""}
     />
   );
 }
 
-export default function ClientEvidenceGalleryPage() {
+export default function ClientEvidenceGalleryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<GalleryFallback />}>
-      <ClientEvidenceGalleryLoader />
+      <ClientEvidenceGalleryLoader searchParams={searchParams} />
     </Suspense>
   );
 }

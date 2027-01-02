@@ -1,3 +1,4 @@
+import type { AiEvidenceSummary } from "./ai-evidence";
 import { hammingToSimilarityPercent } from "./phash";
 import type {
   DuplicateCheckScope,
@@ -177,6 +178,7 @@ export interface ManagerSubmissionDetail {
   };
   attempts: MilestoneAttemptSummary[];
   auditHistory: AuditHistoryEntry[];
+  aiEvidence?: AiEvidenceSummary;
 }
 
 export interface ManagerDecisionResult {

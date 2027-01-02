@@ -104,24 +104,28 @@ export async function verifyProjectRole(
   return allowedRoles.includes(role) ? role : null;
 }
 
+export function isGlobalAdmin(ctx: AuthenticatedContext): boolean {
+  return ctx.profile?.account_role === "admin";
+}
+
 export function canCreateProjects(
   ctx: AuthenticatedContext,
   memberships: ProjectMembershipSummary[]
 ): boolean {
   return (
-    ctx.profile?.account_role === "admin" ||
+    isGlobalAdmin(ctx) ||
     memberships.some((m) => m.role === "manager")
   );
 }
 
 /**
  * Resolves the best default workspace path for a signed-in user based on
- * their actual project memberships (never client-supplied role claims).
- * Unassigned member accounts land on the neutral /welcome Pending Access page.
+ * their actual account role and project memberships (never client-supplied role claims).
+ * Global Admins land on /admin; unassigned member accounts land on /welcome.
  */
 export function resolveDefaultWorkspacePath(
   memberships: ProjectMembershipSummary[],
   accountRole?: "member" | "admin" | null
-): "/manager" | "/worker" | "/client" | "/welcome" {
+): "/admin" | "/manager" | "/worker" | "/client" | "/welcome" {
   return resolveWorkspaceForMemberships(memberships, accountRole);
 }

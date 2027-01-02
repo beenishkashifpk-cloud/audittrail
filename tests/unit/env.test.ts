@@ -48,6 +48,8 @@ describe("Environment validation", () => {
       serviceRoleConfigured: false,
       appUrlConfigured: false,
       resendConfigured: false,
+      aiConfigured: false,
+      aiEnabled: false,
     });
 
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://realproject.supabase.co";
@@ -60,6 +62,8 @@ describe("Environment validation", () => {
       serviceRoleConfigured: true,
       appUrlConfigured: true,
       resendConfigured: false,
+      aiConfigured: false,
+      aiEnabled: false,
     });
   });
 });

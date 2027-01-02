@@ -7,7 +7,38 @@ import { NextResponse, type NextRequest } from "next/server";
  * Note: Full route-level authorization & project membership checks are always
  * enforced server-side inside pages, Route Handlers, and PostgreSQL RLS.
  */
+const ALLOWED_AUTH_CALLBACK_PARAMS = [
+  "code",
+  "token_hash",
+  "type",
+  "next",
+  "error",
+  "error_code",
+  "sb_flow_id",
+] as const;
+
 export async function proxy(request: NextRequest) {
+  // Forward auth callback params that Supabase fell back onto the bare Site URL (`/`)
+  // straight to `/auth/callback` so recovery and confirmation links are never dropped.
+  if (request.nextUrl.pathname === "/") {
+    const sp = request.nextUrl.searchParams;
+    const hasAuthCode = sp.has("code");
+    const hasOtp = sp.has("token_hash") && sp.has("type");
+    const hasAuthError =
+      sp.get("error_code") === "otp_expired" ||
+      sp.get("error") === "access_denied";
+    if (hasAuthCode || hasOtp || hasAuthError) {
+      const callbackUrl = new URL("/auth/callback", request.nextUrl.origin);
+      for (const key of ALLOWED_AUTH_CALLBACK_PARAMS) {
+        const value = sp.get(key);
+        if (value !== null) {
+          callbackUrl.searchParams.set(key, value);
+        }
+      }
+      return NextResponse.redirect(callbackUrl);
+    }
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 

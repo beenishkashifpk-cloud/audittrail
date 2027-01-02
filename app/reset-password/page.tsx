@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { AuthPortal } from "@/components/auth/auth-portal";
 import { CardSkeleton } from "@/components/ui";
 import { isSupabasePublicEnvConfigured } from "@/lib/env";
@@ -14,6 +15,7 @@ async function ResetPasswordLoader({
 }: {
   searchParams: Promise<{ recovery?: string }>;
 }) {
+  await connection();
   const configured = isSupabasePublicEnvConfigured();
   const [params, ctx] = await Promise.all([
     searchParams,

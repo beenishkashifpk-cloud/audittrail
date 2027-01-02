@@ -20,13 +20,13 @@ export function isMilestoneStatus(status: string): status is MilestoneStatus {
 export function formatMilestoneStatusLabel(status: string): string {
   switch (status) {
     case "pending":
-      return "Waiting for Photo";
+      return "To do";
     case "submitted":
-      return "Waiting for Review";
+      return "Waiting for approval";
     case "approved":
       return "Approved";
     case "rejected":
-      return "Rejected";
+      return "Needs retake";
     default:
       return humanizeToken(status);
   }

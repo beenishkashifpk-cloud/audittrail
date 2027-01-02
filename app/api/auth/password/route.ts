@@ -15,8 +15,16 @@ export async function POST(request: Request) {
     endpoint: "POST:/api/auth/password",
     limit: 10,
     windowSeconds: 300,
+    failClosed: true,
   });
   if (!rl.allowed) {
+    if (rl.unavailable) {
+      return apiError(
+        "RATE_LIMIT_UNAVAILABLE",
+        "Password updates are temporarily unavailable. Please try again shortly.",
+        503
+      );
+    }
     return apiError(
       "RATE_LIMITED",
       "Too many password update attempts. Please wait a few minutes.",

@@ -4,6 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { Bell, Check, RefreshCw } from "lucide-react";
 import { LocalDateTime } from "@/components/ui/formatted-date";
+import {
+  formatCustomerNotificationBody,
+  formatCustomerNotificationSubject,
+} from "@/lib/domain/display-text";
 import { cn } from "@/lib/utils/cn";
 
 interface InAppNotificationItem {
@@ -148,12 +152,7 @@ export function NotificationBell({
       {open && (
         <div className="absolute right-0 top-12 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface text-ink shadow-[var(--shadow-elevated)]">
           <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
-            <div>
-              <p className="text-xs font-semibold text-ink">Notifications</p>
-              <p className="text-[11px] text-ink-muted">
-                Submission, review &amp; weather alerts
-              </p>
-            </div>
+            <p className="text-sm font-semibold text-ink">Notifications</p>
             <button
               type="button"
               onClick={() => void loadNotifications()}
@@ -188,10 +187,7 @@ export function NotificationBell({
               </div>
             ) : items.length === 0 ? (
               <div className="px-4 py-6 text-center">
-                <p className="text-xs font-semibold text-ink">No alerts yet</p>
-                <p className="mt-1 text-[11px] text-ink-secondary">
-                  Project updates appear here automatically.
-                </p>
+                <p className="text-sm font-semibold text-ink">Nothing new.</p>
               </div>
             ) : (
               items.map((item) => {
@@ -201,6 +197,13 @@ export function NotificationBell({
                   !item.payload.actionPath.startsWith("//")
                     ? item.payload.actionPath
                     : null;
+                const displaySubject = formatCustomerNotificationSubject(
+                  item.subject,
+                  item.event_type
+                );
+                const displayBody = formatCustomerNotificationBody(
+                  item.payload?.summaryText
+                );
 
                 return (
                   <div
@@ -211,7 +214,7 @@ export function NotificationBell({
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-semibold text-ink">{item.subject}</p>
+                      <p className="font-semibold text-ink">{displaySubject}</p>
                       {!item.read_at && (
                         <button
                           type="button"
@@ -224,9 +227,9 @@ export function NotificationBell({
                         </button>
                       )}
                     </div>
-                    {item.payload?.summaryText && (
-                      <p className="line-clamp-2 text-[11px] text-ink-secondary leading-relaxed">
-                        {item.payload.summaryText}
+                    {displayBody && (
+                      <p className="line-clamp-2 text-xs text-ink-secondary leading-relaxed">
+                        {displayBody}
                       </p>
                     )}
                     <div className="flex items-center justify-between pt-0.5">

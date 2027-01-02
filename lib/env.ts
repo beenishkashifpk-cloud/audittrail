@@ -11,6 +11,11 @@ export interface ServerEnv extends PublicEnv {
   EMAIL_DEMO_OVERRIDE_TO?: string;
   OPEN_METEO_ARCHIVE_URL: string;
   OPEN_METEO_FORECAST_URL: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_API_TOKEN?: string;
+  AI_EVIDENCE_ENABLED?: string;
+  AI_MODEL_ID?: string;
+  AI_DAILY_CALL_LIMIT?: string;
 }
 
 function readRequired(name: string, value: string | undefined): string {
@@ -75,7 +80,17 @@ export function getHealthReadinessFlags() {
       !appUrl.includes("127.0.0.1"),
     resendConfigured:
       Boolean(resendKey) && !resendKey.startsWith("re_placeholder"),
+    aiConfigured: Boolean(
+      process.env.CLOUDFLARE_ACCOUNT_ID?.trim() &&
+        process.env.CLOUDFLARE_API_TOKEN?.trim()
+    ),
+    aiEnabled: process.env.AI_EVIDENCE_ENABLED?.trim() === "true",
   };
+}
+
+export function isAiEvidenceFeatureActive(): boolean {
+  const flags = getHealthReadinessFlags();
+  return flags.aiConfigured && flags.aiEnabled;
 }
 
 export function getServerEnv(): ServerEnv {
@@ -101,5 +116,12 @@ export function getServerEnv(): ServerEnv {
     OPEN_METEO_FORECAST_URL:
       process.env.OPEN_METEO_FORECAST_URL?.trim() ||
       "https://api.open-meteo.com/v1/forecast",
+    CLOUDFLARE_ACCOUNT_ID:
+      process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || undefined,
+    CLOUDFLARE_API_TOKEN:
+      process.env.CLOUDFLARE_API_TOKEN?.trim() || undefined,
+    AI_EVIDENCE_ENABLED: process.env.AI_EVIDENCE_ENABLED?.trim() || undefined,
+    AI_MODEL_ID: process.env.AI_MODEL_ID?.trim() || undefined,
+    AI_DAILY_CALL_LIMIT: process.env.AI_DAILY_CALL_LIMIT?.trim() || undefined,
   };
 }

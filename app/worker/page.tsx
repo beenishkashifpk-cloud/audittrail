@@ -5,40 +5,20 @@ import {
   type WorkerAssignedMilestone,
   type WorkerSubmissionHistoryItem,
 } from "@/components/worker/worker-dashboard-client";
-import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { WorkerContentSkeleton } from "@/components/worker/worker-content-skeleton";
+import { UnauthorizedState } from "@/components/ui";
 import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
-import type {
-  DuplicateStatus,
-  LocationStatus,
-  SubmissionReviewStatus,
-} from "@/lib/domain/types";
+import type { SubmissionReviewStatus } from "@/lib/domain/types";
 import {
   getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
+import { loadWorkerOwnSubmissions } from "@/lib/server/worker-history";
 
 export const metadata: Metadata = {
   title: "My Tasks — Worker",
 };
-
-function WorkerDashboardFallback() {
-  return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="h-14 border-b border-navy-border bg-navy md:h-16" />
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
-    </div>
-  );
-}
 
 async function WorkerDashboardLoader() {
   const ctx = await requireAuthenticatedPage();
@@ -47,7 +27,9 @@ async function WorkerDashboardLoader() {
 
   if (!rolesSet.has("worker")) {
     const returnHref =
-      rolesSet.has("manager") || ctx.profile?.account_role === "admin"
+      ctx.profile?.account_role === "admin"
+        ? "/admin"
+        : rolesSet.has("manager")
         ? "/manager"
         : rolesSet.has("client")
         ? "/client"
@@ -71,23 +53,14 @@ async function WorkerDashboardLoader() {
   }
 
   const supabase = await getRequestSupabaseClient();
-  const [assignedRes, subsRes] = await Promise.all([
-    supabase.rpc("get_worker_assigned_milestones"),
-    supabase
-      .from("submissions")
-      .select(
-        "id, milestone_id, attempt_number, received_at, distance_from_site_meters, location_status, duplicate_status, review_status"
-      )
-      .eq("worker_id", ctx.userId)
-      .order("received_at", { ascending: false })
-      .limit(20),
-  ]);
+  const workerProjectIds = memberships
+    .filter((m) => m.role === "worker")
+    .map((m) => m.project_id);
 
-  const loadError = Boolean(assignedRes.error || subsRes.error);
-  if (loadError) {
-    console.error("[worker-dashboard:LOAD_FAILED]", {
-      milestones: Boolean(assignedRes.error),
-      submissions: Boolean(subsRes.error),
+  const assignedRes = await supabase.rpc("get_worker_assigned_milestones");
+  if (assignedRes.error) {
+    console.error("[worker-dashboard:MILESTONES_LOAD_FAILED]", {
+      hasError: true,
     });
   }
 
@@ -106,31 +79,35 @@ async function WorkerDashboardLoader() {
     })
   );
 
-  const milestoneById = new Map(milestones.map((m) => [m.milestone_id, m]));
+  const { rows: submissionRows, loadError: subsLoadError } =
+    await loadWorkerOwnSubmissions({
+      supabase,
+      userId: ctx.userId,
+      workerProjectIds,
+      limit: 20,
+      assignedMilestones: milestones,
+    });
 
-  const history: WorkerSubmissionHistoryItem[] = (subsRes.data ?? []).map((s) => {
-    const m = milestoneById.get(s.milestone_id);
+  const loadError = Boolean(assignedRes.error || subsLoadError);
 
-    return {
-      id: s.id as string,
-      milestoneId: s.milestone_id as string,
-      milestoneTitle: m?.title ?? "Assigned Task",
-      siteName: m?.site_name ?? "Site",
-      attemptNumber: Number(s.attempt_number),
-      receivedAt: s.received_at as string,
-      distanceMeters:
-        s.distance_from_site_meters !== null
-          ? Number(s.distance_from_site_meters)
-          : null,
-      siteRadiusMeters: m?.site_radius_meters ?? null,
-      systemVerificationStatus: deriveSystemVerificationStatus({
-        locationStatus: s.location_status as LocationStatus,
-        duplicateStatus: s.duplicate_status as DuplicateStatus,
-      }),
-      reviewStatus:
-        (s.review_status as SubmissionReviewStatus | null) ?? "pending_review",
-    };
-  });
+  const history: WorkerSubmissionHistoryItem[] = submissionRows.map((s) => ({
+    id: s.id,
+    milestoneId: s.milestoneId,
+    milestoneTitle: s.milestoneTitle,
+    projectName: s.projectName,
+    siteName: s.siteName,
+    attemptNumber: s.attemptNumber,
+    receivedAt: s.receivedAt,
+    distanceMeters: s.distanceMeters,
+    siteRadiusMeters: s.siteRadiusMeters,
+    locationStatus: s.locationStatus,
+    signedImageUrl: s.signedImageUrl,
+    systemVerificationStatus: deriveSystemVerificationStatus({
+      locationStatus: s.locationStatus,
+      duplicateStatus: s.duplicateStatus,
+    }),
+    reviewStatus: s.reviewStatus satisfies SubmissionReviewStatus,
+  }));
 
   const authorizedRoles = Array.from(rolesSet).map(
     (r) => r[0].toUpperCase() + r.slice(1)
@@ -150,7 +127,7 @@ async function WorkerDashboardLoader() {
 
 export default function WorkerDashboardPage() {
   return (
-    <Suspense fallback={<WorkerDashboardFallback />}>
+    <Suspense fallback={<WorkerContentSkeleton variant="dashboard" />}>
       <WorkerDashboardLoader />
     </Suspense>
   );

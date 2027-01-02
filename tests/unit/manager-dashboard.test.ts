@@ -111,4 +111,85 @@ describe("Manager Dashboard redesign invariants", () => {
     expect(page).toContain("id !== ctx.userId");
     expect(page).toContain("deriveSystemVerificationStatus");
   });
+
+  it("applies the 5-tier Manager card design system while preserving the Navy/Amber/Canvas theme", () => {
+    const theme = readRepoFile("components/manager/manager-theme.css");
+    const dashboard = readRepoFile(
+      "components/manager/manager-dashboard-client.tsx"
+    );
+    const aiPanel = readRepoFile("components/manager/ai-evidence-panel.tsx");
+
+    // Theme tokens locked
+    expect(theme).toContain("--navy: #102a43;");
+    expect(theme).toContain("--manager-amber: #f4b740;");
+    expect(theme).toContain("--surface-canvas: #f5f7fa;");
+    expect(theme).toContain("--brand-primary: #0f766e;");
+
+    // All 5 card surface classes + semantic KPI accents defined without glass blur
+    expect(theme).toContain(".manager-kpi-card-interactive");
+    expect(theme).not.toContain("backdrop-filter:");
+    expect(theme).toContain(".manager-kpi-accent-amber");
+    expect(theme).toContain(".manager-kpi-accent-teal");
+    expect(theme).toContain(".manager-kpi-accent-navy");
+    expect(theme).toContain(".manager-section-panel");
+    expect(theme).toContain(".manager-project-card");
+    expect(theme).toContain(".manager-review-card");
+    expect(theme).toContain(".manager-review-card-footer");
+    expect(theme).toContain(".manager-ai-card");
+    expect(theme).toContain(".manager-ai-header");
+    expect(theme).toContain(".manager-support-card");
+
+    // All card tiers + single clear review action + AI boundary applied on Dashboard
+    expect(dashboard).toContain("manager-kpi-card-interactive");
+    expect(dashboard).toContain("manager-section-panel");
+    expect(dashboard).toContain("manager-project-card");
+    expect(dashboard).toContain("manager-review-card");
+    expect(dashboard).toContain("manager-review-card-footer");
+    expect(dashboard).toContain("manager-ai-card");
+    expect(dashboard).toContain("manager-ai-header");
+    expect(dashboard).toContain("manager-support-card");
+    expect(dashboard).toContain("Advice only");
+    expect(dashboard).toContain("Automated Checks");
+    expect(dashboard).not.toContain("Verified Checks");
+    // No sub-12px text on the Dashboard; project/review/AI titles use semantic h3
+    expect(dashboard).not.toMatch(/text-\[(?:9|10|11)px\]/);
+    expect(dashboard).toContain('<h3 className="text-sm leading-snug font-bold');
+    // KPI hover must not override the semantic top accent color
+    expect(theme).not.toMatch(
+      /\.manager-kpi-card-interactive:hover\s*\{[^}]*\bborder-color:/
+    );
+    expect(dashboard).toContain("Review submission");
+    expect(dashboard).toContain("View submission");
+    expect(aiPanel).toContain("manager-ai-card");
+  });
+
+  it("enforces WCAG 2.2 accessibility, target sizes, landmarks, and progress contrast", () => {
+    const shell = readRepoFile("components/layout/manager-shell.tsx");
+    const theme = readRepoFile("components/manager/manager-theme.css");
+    const dashboard = readRepoFile(
+      "components/manager/manager-dashboard-client.tsx"
+    );
+    const badge = readRepoFile("components/ui/badge.tsx");
+
+    expect(shell).toContain('href="#manager-main-content"');
+    expect(shell).toContain('id="manager-main-content"');
+    expect(shell).toContain('aria-controls="manager-mobile-drawer"');
+    expect(theme).toContain("border: 1px solid #7a8ea3;");
+    expect(badge).toContain("sm:whitespace-nowrap");
+    expect(dashboard).toContain('aria-labelledby="heading-project-progress"');
+    expect(dashboard).toContain('aria-labelledby="heading-milestones-attention"');
+    expect(dashboard).toContain('aria-labelledby="heading-recent-activity"');
+    expect(dashboard).toContain('aria-labelledby="heading-submissions-review"');
+    expect(dashboard).toContain('aria-labelledby="heading-ai-insights"');
+    expect(dashboard).toContain('aria-labelledby="heading-weather-delays"');
+    expect(dashboard).toContain("min-h-[32px]");
+    // Plain-English customer-friendly wording instead of internal/technical jargon
+    expect(dashboard).toContain("Recent Photo Submissions");
+    expect(dashboard).toContain("Rain notes only");
+    expect(dashboard).not.toContain("Open queue");
+    expect(dashboard).not.toContain("Verified log");
+    expect(dashboard).not.toContain("Workspaces currently");
+    expect(dashboard).not.toContain("Informational mode");
+    expect(dashboard).not.toContain("Advisory visual summary only");
+  });
 });

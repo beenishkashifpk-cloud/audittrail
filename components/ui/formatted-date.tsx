@@ -33,12 +33,10 @@ function formatIsoDate(
     }).format(date);
   }
   return new Intl.DateTimeFormat("en-US", {
-    month: "numeric",
+    month: "short",
     day: "numeric",
-    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    second: "2-digit",
     ...tzOption,
   }).format(date);
 }

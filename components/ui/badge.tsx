@@ -50,7 +50,7 @@ export function Badge({
     <span
       className={cn(
         !hasDisplayOverride && "inline-flex",
-        "items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        "max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs leading-snug font-semibold sm:whitespace-nowrap [&>svg]:shrink-0",
         toneClasses[tone],
         className
       )}
@@ -91,7 +91,7 @@ export function SystemVerificationPill({
       return (
         <Badge tone="warning">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          Needs Review{suffix}
+          Needs check{suffix}
         </Badge>
       );
     case "pending":
@@ -118,14 +118,14 @@ export function MilestoneStatusPill({ status }: { status: MilestoneStatus }) {
       return (
         <Badge tone="warning">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Pending Review
+          Waiting for approval
         </Badge>
       );
     case "rejected":
       return (
         <Badge tone="danger">
           <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Rejected
+          Needs retake
         </Badge>
       );
     case "pending":
@@ -133,7 +133,7 @@ export function MilestoneStatusPill({ status }: { status: MilestoneStatus }) {
       return (
         <Badge tone="neutral">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Awaiting Evidence
+          To do
         </Badge>
       );
   }
@@ -145,28 +145,28 @@ export function LocationStatusPill({ status }: { status: LocationStatus }) {
       return (
         <Badge tone="verified">
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          Inside Radius
+          At site
         </Badge>
       );
     case "borderline":
       return (
         <Badge tone="warning">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          Borderline GPS
+          Near site edge
         </Badge>
       );
     case "poor_accuracy":
       return (
         <Badge tone="warning">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          Low GPS Accuracy
+          Weak location signal
         </Badge>
       );
     case "outside":
       return (
         <Badge tone="danger">
           <MapPinOff className="h-3.5 w-3.5" aria-hidden="true" />
-          Outside Radius
+          Away from site
         </Badge>
       );
     case "unavailable":
@@ -175,7 +175,7 @@ export function LocationStatusPill({ status }: { status: LocationStatus }) {
       return (
         <Badge tone="warning">
           <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-          GPS Manual Review
+          Location needs checking
         </Badge>
       );
   }
@@ -187,14 +187,14 @@ export function DuplicateStatusPill({ status }: { status: DuplicateStatus }) {
       return (
         <Badge tone="danger">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Exact Duplicate Photo
+          Same photo used before
         </Badge>
       );
     case "similar_match":
       return (
         <Badge tone="warning">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Similar Photo Alert
+          Looks like an earlier photo
         </Badge>
       );
     case "none":
@@ -202,7 +202,7 @@ export function DuplicateStatusPill({ status }: { status: DuplicateStatus }) {
       return (
         <Badge tone="verified">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          No Reuse Flag
+          No repeat found
         </Badge>
       );
   }
@@ -229,14 +229,14 @@ export function SubmissionReviewStatusPill({
       return (
         <Badge tone="danger">
           <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Rejected
+          Needs retake
         </Badge>
       );
     case "superseded":
       return (
         <Badge tone="neutral">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Replaced
+          Older photo
         </Badge>
       );
     case "pending_review":
@@ -244,7 +244,7 @@ export function SubmissionReviewStatusPill({
       return (
         <Badge tone="warning">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-          Pending Review
+          Waiting for approval
         </Badge>
       );
   }

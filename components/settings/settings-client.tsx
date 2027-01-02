@@ -17,7 +17,6 @@ import {
   Input,
 } from "@/components/ui";
 import { PasswordPolicyChecklist } from "@/components/auth/password-policy-checklist";
-import { PASSWORD_EXAMPLE_PLACEHOLDER } from "@/lib/domain/password-policy";
 import { updatePasswordSchema } from "@/lib/domain/schemas";
 import type { ProjectRole } from "@/lib/domain/types";
 
@@ -41,6 +40,8 @@ export interface SettingsClientProps {
   recoveryMode?: boolean;
   supabaseConfigured?: boolean;
   inManagerShell?: boolean;
+  inWorkerShell?: boolean;
+  inClientShell?: boolean;
 }
 
 interface PasswordFieldProps {
@@ -84,13 +85,13 @@ function PasswordField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full min-h-[44px] rounded-lg border border-border-strong bg-surface py-2.5 pr-11 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
+          className="w-full min-h-[44px] rounded-lg border border-border-strong bg-surface py-2.5 pr-12 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
         />
         <button
           type="button"
           onClick={onToggleShow}
           aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-          className="absolute right-1.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
+          className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
         >
           {show ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -112,6 +113,8 @@ export function SettingsClient({
   recoveryMode = false,
   supabaseConfigured = true,
   inManagerShell = false,
+  inWorkerShell = false,
+  inClientShell = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
@@ -251,14 +254,43 @@ export function SettingsClient({
   }
 
   const settingsBody = (
-    <div className={inManagerShell ? "space-y-6" : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"}>
+    <div
+      className={
+        inManagerShell || inClientShell
+          ? "space-y-6"
+          : inWorkerShell
+          ? "mx-auto max-w-2xl space-y-5"
+          : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"
+      }
+    >
       {inManagerShell ? (
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-secondary">
+        <div className="manager-context-strip flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <p className="text-sm text-[#334E68]">
             Manage your display name, password, and assigned project access.
           </p>
+          {memberships.length > 0 && (
+            <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#102A43]">
+              {memberships.length} assigned {memberships.length === 1 ? "project" : "projects"}
+            </span>
+          )}
         </div>
-      ) : (
+      ) : inClientShell ? (
+        <div className="client-context-strip flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div>
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
+              Profile &amp; Account
+            </h1>
+            <p className="mt-0.5 text-sm text-[#334E68]">
+              Update your name, change your password, and check your shared projects.
+            </p>
+          </div>
+          {memberships.length > 0 && (
+            <span className="telemetry rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold text-[#102A43]">
+              {memberships.length} {memberships.length === 1 ? "project" : "projects"} shared
+            </span>
+          )}
+        </div>
+      ) : inWorkerShell ? null : (
         <div>
           <h1 className="font-headline text-2xl font-semibold text-ink">
             Profile &amp; Account
@@ -284,126 +316,184 @@ export function SettingsClient({
       <div
         className={
           inManagerShell
-            ? "grid grid-cols-1 items-start gap-6 xl:grid-cols-2"
+            ? "grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2"
+            : inClientShell
+            ? "grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2"
             : "space-y-6"
         }
       >
-        <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+        <Card
+          className={
+            inManagerShell
+              ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inClientShell
+              ? "client-card flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inWorkerShell
+              ? "worker-card border-t-[3px] border-t-[#102A43]"
+              : undefined
+          }
+        >
           <CardHeader>
             <CardTitle>Profile Details</CardTitle>
             <CardDescription>
-              Update your name shown on submissions, reviews, and project team lists.
+              Your team sees this name.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSave} className="max-w-md space-y-4">
-              <Input
-                label="Display Name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-              />
-              <Input
-                label="Registered Email"
-                value={email}
-                disabled
-                hint="Your sign-in email is verified and locked for account security."
-              />
-              <Button
-                type="submit"
-                loading={saving}
-                className={
-                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
-                }
-              >
-                Save Changes
-              </Button>
+          <CardContent className="flex flex-1 flex-col">
+            <form
+              onSubmit={handleSave}
+              className="flex max-w-md flex-1 flex-col justify-between space-y-4"
+            >
+              <div className="space-y-4">
+                <Input
+                  label="Display Name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+                <Input
+                  label="Registered Email"
+                  value={email}
+                  disabled
+                  hint="Email can’t be changed."
+                  className="disabled:bg-[#F1F5F9] disabled:text-[#334E68] disabled:opacity-100"
+                />
+              </div>
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="accent"
+                  loading={saving}
+                  className={
+                    inWorkerShell
+                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                      : "min-h-[44px]"
+                  }
+                >
+                  Save Changes
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
 
-        <Card id="password" className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+        <Card
+          id="password"
+          className={
+            inManagerShell
+              ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inClientShell
+              ? "client-card flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inWorkerShell
+              ? "worker-card border-t-[3px] border-t-[#102A43]"
+              : undefined
+          }
+        >
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-accent" aria-hidden="true" />
+              <KeyRound className="h-4 w-4 text-[#102A43]" aria-hidden="true" />
               Password &amp; Account
             </CardTitle>
             <CardDescription>
-              Set a new password (8–128 characters) after a reset email or anytime while signed in.
+              Change your password.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handlePasswordSave} className="max-w-md space-y-4">
-              {passwordStatus && (
-                <Alert tone={passwordStatus.tone}>
-                  <p>{passwordStatus.message}</p>
-                  {passwordNeedsFreshReset && (
-                    <Link
-                      href="/reset-password"
-                      className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
-                    >
-                      Request a new reset link
-                    </Link>
-                  )}
-                </Alert>
-              )}
+          <CardContent className="flex flex-1 flex-col">
+            <form
+              onSubmit={handlePasswordSave}
+              className="flex max-w-md flex-1 flex-col justify-between space-y-4"
+            >
+              <div className="space-y-4">
+                {passwordStatus && (
+                  <Alert tone={passwordStatus.tone}>
+                    <p>{passwordStatus.message}</p>
+                    {passwordNeedsFreshReset && (
+                      <Link
+                        href="/reset-password"
+                        className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
+                      >
+                        Request a new reset link
+                      </Link>
+                    )}
+                  </Alert>
+                )}
 
-              <div className="space-y-1.5">
-                <PasswordField
-                  id="settings-new-password"
-                  label="New Password"
-                  value={newPassword}
-                  show={showNewPassword}
-                  onToggleShow={() => setShowNewPassword((v) => !v)}
-                  onChange={setNewPassword}
-                  disabled={!supabaseConfigured}
-                  placeholder={PASSWORD_EXAMPLE_PLACEHOLDER}
-                />
-                <PasswordPolicyChecklist
-                  id="settings-password-policy"
-                  password={newPassword}
-                  showErrors={passwordStatus?.tone === "danger"}
-                />
+                <div className="space-y-1.5">
+                  <PasswordField
+                    id="settings-new-password"
+                    label="New Password"
+                    value={newPassword}
+                    show={showNewPassword}
+                    onToggleShow={() => setShowNewPassword((v) => !v)}
+                    onChange={setNewPassword}
+                    disabled={!supabaseConfigured}
+                    placeholder="Enter a new password"
+                  />
+                  {(newPassword.length > 0 || passwordStatus?.tone === "danger") && (
+                    <PasswordPolicyChecklist
+                      id="settings-password-policy"
+                      password={newPassword}
+                      showErrors={passwordStatus?.tone === "danger"}
+                    />
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <PasswordField
+                    id="settings-confirm-password"
+                    label="Confirm New Password"
+                    value={confirmPassword}
+                    show={showConfirmPassword}
+                    onToggleShow={() => setShowConfirmPassword((v) => !v)}
+                    onChange={setConfirmPassword}
+                    disabled={!supabaseConfigured}
+                    placeholder="Re-enter your new password"
+                  />
+                  {confirmPassword.length > 0 &&
+                    confirmPassword !== newPassword && (
+                      <p className="text-xs text-danger">Passwords do not match.</p>
+                    )}
+                  <p className="text-xs text-[#486581]">
+                    Use at least 8 characters with letters, numbers, or a symbol.
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <PasswordField
-                  id="settings-confirm-password"
-                  label="Confirm New Password"
-                  value={confirmPassword}
-                  show={showConfirmPassword}
-                  onToggleShow={() => setShowConfirmPassword((v) => !v)}
-                  onChange={setConfirmPassword}
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="accent"
+                  loading={updatingPassword}
                   disabled={!supabaseConfigured}
-                  placeholder="Re-enter your new password"
-                />
-                {confirmPassword.length > 0 &&
-                  confirmPassword !== newPassword && (
-                    <p className="text-xs text-danger">Passwords do not match.</p>
-                  )}
+                  className={
+                    inWorkerShell
+                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                      : "min-h-[44px]"
+                  }
+                >
+                  Update Password
+                </Button>
               </div>
-
-              <Button
-                type="submit"
-                loading={updatingPassword}
-                disabled={!supabaseConfigured}
-                className={
-                  inManagerShell ? "manager-btn-navy border-0 text-white" : undefined
-                }
-              >
-                Update Password
-              </Button>
             </form>
           </CardContent>
         </Card>
       </div>
 
-      <Card className={inManagerShell ? "border-[#D9E2EC]" : undefined}>
+      <Card
+        className={
+          inManagerShell
+            ? "manager-section-panel border-t-[3px] border-t-[#0F766E]"
+            : inClientShell
+            ? "client-card border-t-[3px] border-t-[#0F766E]"
+            : inWorkerShell
+            ? "worker-card border-t-[3px] border-t-[#0F766E]"
+            : undefined
+        }
+      >
         <CardHeader>
-          <CardTitle>Your Project Access</CardTitle>
+          <CardTitle>Your projects</CardTitle>
           <CardDescription>
-            Access roles apply per project and are assigned by project
-            managers.
+            Projects and roles assigned to your account.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -449,33 +539,34 @@ export function SettingsClient({
     </div>
   );
 
-  if (inManagerShell) {
+  if (inManagerShell || inWorkerShell || inClientShell) {
     return settingsBody;
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link href={defaultWorkspace}>
-            <BrandLogo size="sm" />
+    <div className="min-h-screen bg-[#F5F7FA]">
+      <header className="sticky top-0 z-30 border-b border-[#2C4E6E] bg-[#102A43] text-white">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href={defaultWorkspace} className="shrink-0">
+            <BrandLogo size="sm" tone="dark" />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               href={defaultWorkspace}
-              className="text-xs font-semibold text-accent hover:underline"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap text-[#F4B740] transition-colors hover:bg-[#1B3A57]"
             >
-              Return to Workspace
+              Back to Workspace
             </Link>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={signingOut}
+            <button
+              type="button"
+              disabled={signingOut}
+              aria-busy={signingOut || undefined}
               onClick={handleSignOut}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-[#2C4E6E] bg-[#1B3A57] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#244B6E] cursor-pointer disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sign Out
-            </Button>
+              <span>{signingOut ? "Signing out..." : "Sign Out"}</span>
+            </button>
           </div>
         </div>
       </header>

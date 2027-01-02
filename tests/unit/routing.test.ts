@@ -42,6 +42,12 @@ describe("Safe redirect & role workspace routing", () => {
 
     expect(resolveWorkspaceForMemberships([])).toBe("/welcome");
     expect(resolveWorkspaceForMemberships([], "member")).toBe("/welcome");
-    expect(resolveWorkspaceForMemberships([], "admin")).toBe("/manager");
+    expect(resolveWorkspaceForMemberships([], "admin")).toBe("/admin");
+    expect(
+      resolveWorkspaceForMemberships(
+        [{ project_id: "p1", role: "manager" }],
+        "admin"
+      )
+    ).toBe("/admin");
   });
 });

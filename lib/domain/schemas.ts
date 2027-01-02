@@ -254,3 +254,65 @@ export const overridePenaltySchema = z.object({
     .min(8, "Idempotency key must be at least 8 characters.")
     .max(128),
 });
+
+/**
+ * Admin Console schemas.
+ * SECURITY: None of these schemas accept `accountRole` or `account_role` from the client.
+ * New/invited accounts are ALWAYS created as global `member`.
+ */
+export const adminCreateUserSchema = z
+  .object({
+    mode: z.enum(["create", "invite"]),
+    fullName: z
+      .string()
+      .trim()
+      .min(1, "Enter the user's full name.")
+      .max(100, "Full name is too long."),
+    email: z.string().trim().email("Enter a valid email address."),
+    password: z.string().optional(),
+    confirmPassword: z.string().optional(),
+    emailConfirmed: z.boolean().optional().default(true),
+  })
+  .superRefine((val, ctx) => {
+    if (val.mode === "create") {
+      const pwResult = strongPasswordSchema.safeParse(val.password ?? "");
+      if (!pwResult.success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["password"],
+          message:
+            pwResult.error.issues[0]?.message ??
+            "Password does not meet security requirements.",
+        });
+      }
+      if (!val.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["confirmPassword"],
+          message: "Please confirm the password.",
+        });
+      } else if (val.password !== val.confirmPassword) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["confirmPassword"],
+          message: "Passwords do not match.",
+        });
+      }
+    }
+  });
+
+export const adminUserStatusSchema = z.object({
+  action: z.enum(["suspend", "activate"]),
+  reason: z.string().trim().max(500, "Reason must be 500 characters or fewer.").optional().default(""),
+});
+
+export const adminAssignMembershipSchema = z.object({
+  projectId: z.string().uuid("Invalid project ID."),
+  userId: z.string().uuid("Invalid user ID."),
+  role: z.enum(["manager", "worker", "client"]),
+});
+
+export const adminRemoveMembershipSchema = z.object({
+  projectId: z.string().uuid("Invalid project ID."),
+  userId: z.string().uuid("Invalid user ID."),
+});

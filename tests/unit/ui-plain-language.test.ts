@@ -86,9 +86,10 @@ describe("Phase 9 UI plain-language and API error-sanitization invariants", () =
     expect(landing).toContain('id="solution"');
 
     expect(badge).toContain("export function SubmissionReviewStatusPill");
-    expect(badge).toContain("Replaced");
-    expect(badge).toContain("Exact Duplicate Photo");
-    expect(badge).toContain("Similar Photo Alert");
+    expect(badge).toContain("Older photo");
+    expect(badge).toContain("Same photo used before");
+    expect(badge).toContain("Looks like an earlier photo");
+    expect(badge).toContain("No repeat found");
 
     expect(inspector).toContain("Technical Reference Details");
     expect(inspector).not.toContain(

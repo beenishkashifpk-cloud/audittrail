@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ManagerShell } from "@/components/layout";
+import { AiEvidencePanel } from "@/components/manager/ai-evidence-panel";
 import {
   Alert,
   Badge,
@@ -31,6 +32,10 @@ import {
   SystemVerificationPill,
   Textarea,
 } from "@/components/ui";
+import {
+  getApproveModalAiWarning,
+  hasRejectionLikeNoteWording,
+} from "@/lib/domain/ai-evidence";
 import { formatCoordinates } from "@/lib/domain/geofence";
 import {
   formatImageFormatLabel,
@@ -266,7 +271,7 @@ export function EvidenceInspectorClient({
   const distanceText =
     detail.telemetry.distanceFromSiteMeters !== null
       ? `${detail.telemetry.distanceFromSiteMeters}m of ${detail.site.radiusMeters}m allowed`
-      : "Unavailable (GPS not captured)";
+      : "Location not captured";
 
   const capturedCoordsText =
     detail.telemetry.capturedLatitude !== null &&
@@ -275,7 +280,7 @@ export function EvidenceInspectorClient({
           detail.telemetry.capturedLatitude,
           detail.telemetry.capturedLongitude
         )
-      : "Unavailable";
+      : "Not captured";
 
   const siteCoordsText =
     detail.site.latitude !== null && detail.site.longitude !== null
@@ -331,13 +336,41 @@ export function EvidenceInspectorClient({
               </span>
               <SubmissionReviewStatusPill status={detail.reviewStatus} />
             </div>
+            {detail.policy.canDecide && !detail.policy.selfApprovalBlocked && (
+              <>
+                <div className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    disabled={submitting}
+                    onClick={openRejectDialog}
+                  >
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
+                    Ask for retake
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    disabled={submitting}
+                    onClick={() => setApproveModalOpen(true)}
+                    className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Approve
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
         {/* Primary Split Panel */}
         <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left: Photo Viewer & Comparison */}
-          <div className="flex flex-col gap-4 lg:col-span-7">
+          {/* Left: Sticky Photo Viewer & Comparison */}
+          <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:col-span-7">
             <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]">
               <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-navy/5">
                 {detail.signedImageUrl && !imageBroken ? (
@@ -755,12 +788,25 @@ export function EvidenceInspectorClient({
                 review.
               </p>
             </div>
+
+            {Boolean(detail.aiEvidence?.enabled && detail.aiEvidence?.configured) && (
+              <AiEvidencePanel
+                submissionId={detail.submissionId}
+                initialSummary={detail.aiEvidence}
+                onSummaryChange={(nextAi) =>
+                  setDetail((prev) => ({ ...prev, aiEvidence: nextAi }))
+                }
+              />
+            )}
           </div>
         </section>
 
         {/* Bottom Decision Card + Decision History */}
         <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7">
+          <div
+            id="decision-controls"
+            className="scroll-mt-24 space-y-4 rounded-xl border border-slate-200/90 bg-surface p-5 shadow-[var(--shadow-card)] lg:col-span-7"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-headline text-base font-semibold text-ink">
@@ -832,13 +878,42 @@ export function EvidenceInspectorClient({
               </div>
             ) : (
               <>
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink-secondary">
+                    Quick retake reasons
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["Blurry", "Too dark", "Wrong item", "Too far"] as const).map(
+                      (reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() =>
+                            setManagerNote((prev) => {
+                              const clean = prev.trim();
+                              if (!clean) return `${reason} — please retake.`;
+                              if (clean.toLowerCase().includes(reason.toLowerCase())) {
+                                return prev;
+                              }
+                              return `${clean} ${reason} — please retake.`;
+                            })
+                          }
+                          className="min-h-[32px] rounded-full border border-[#D9E2EC] bg-canvas px-3 py-1 text-xs font-medium text-ink transition-colors hover:border-[#102A43] hover:bg-subtle cursor-pointer"
+                        >
+                          + {reason}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+
                 <Textarea
                   label="Review Note or Rejection Reason"
                   rows={3}
                   value={managerNote}
                   onChange={(e) => setManagerNote(e.target.value)}
-                  placeholder="Optional when approving. Required when rejecting (for example, 'Photo is blurry — please retake with mounting bolts clearly visible')."
-                  hint="Your note is saved permanently in the decision history."
+                  placeholder="Optional when approving. Required when asking for a retake."
+                  hint="Saved permanently in the decision history."
                 />
 
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
@@ -849,7 +924,7 @@ export function EvidenceInspectorClient({
                     onClick={openRejectDialog}
                   >
                     <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Reject Photo
+                    Ask for retake
                   </Button>
                   <Button
                     type="button"
@@ -859,7 +934,7 @@ export function EvidenceInspectorClient({
                     className="border-0 bg-[#0F766E] text-white hover:bg-[#0B5F59]"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Approve Photo
+                    Approve
                   </Button>
                 </div>
               </>
@@ -1017,25 +1092,45 @@ export function EvidenceInspectorClient({
                   </strong>{" "}
                   (Location:{" "}
                   {detail.telemetry.locationStatus === "inside"
-                    ? "Inside site area"
+                    ? "At site"
                     : detail.telemetry.locationStatus === "borderline"
                     ? "Near site edge"
                     : detail.telemetry.locationStatus === "outside"
-                    ? "Outside site area"
+                    ? "Away from site"
                     : detail.telemetry.locationStatus === "poor_accuracy"
-                    ? "Weak GPS signal"
+                    ? "Weak location signal"
                     : detail.telemetry.locationStatus === "unavailable"
-                    ? "GPS unavailable"
-                    : "Manual location check needed"}
+                    ? "Location not captured"
+                    : "Location needs checking"}
                   , Photo:{" "}
                   {detail.integrity.duplicateStatus === "exact_match"
-                    ? "Exact duplicate match"
+                    ? "Same photo used before"
                     : detail.integrity.duplicateStatus === "similar_match"
-                    ? "Similar photo match"
-                    : "No duplicate found"}
+                    ? "Looks like an earlier photo"
+                    : "No repeat found"}
                   ). Please confirm you reviewed this photo before approving.
                 </span>
               </div>
+            </Alert>
+          )}
+
+          {(() => {
+            const aiWarning = getApproveModalAiWarning(detail.aiEvidence);
+            return aiWarning ? (
+              <Alert tone={aiWarning.tone} title={aiWarning.title}>
+                {aiWarning.message}
+              </Alert>
+            ) : null;
+          })()}
+
+          {hasRejectionLikeNoteWording(managerNote) && (
+            <Alert
+              tone="warning"
+              title="Note Sounds Like a Retake or Rejection Request"
+            >
+              Your note mentions a retake, rejection, or photo issue. Double-check
+              whether you meant to click <strong>Reject Photo</strong> instead of
+              approving this milestone.
             </Alert>
           )}
 

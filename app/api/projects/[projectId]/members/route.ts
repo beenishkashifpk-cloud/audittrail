@@ -53,8 +53,16 @@ export async function POST(
     endpoint: "POST:/api/projects/members",
     limit: 30,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!rate.allowed) {
+    if (rate.unavailable) {
+      return apiError(
+        "RATE_LIMIT_UNAVAILABLE",
+        "Team member updates are temporarily unavailable. Please try again shortly.",
+        503
+      );
+    }
     return apiError(
       "RATE_LIMITED",
       "Too many member lookup requests. Wait a moment and try again.",

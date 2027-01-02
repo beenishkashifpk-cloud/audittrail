@@ -118,7 +118,7 @@ describe("Chunk 8: Cross-Role Security Matrix, RLS Coverage & Merge Integrity", 
       rlsEnabledTables.add(match[1]);
     }
 
-    expect(createdTables.size).toBe(16);
+    expect(createdTables.size).toBe(17);
     for (const tableName of createdTables) {
       expect(
         rlsEnabledTables.has(tableName),

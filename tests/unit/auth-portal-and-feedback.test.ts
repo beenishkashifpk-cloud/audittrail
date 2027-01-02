@@ -183,7 +183,8 @@ describe("Auth feedback mapping, callback hardening, and portal accessibility in
     expect(portal).toContain('aria-labelledby="auth-tab-reset"');
     expect(portal).toContain("aria-pressed={showPassword}");
     expect(portal).toContain("supabase.auth.resend(");
-    expect(portal).toContain("type=recovery");
+    expect(portal).toContain("redirectTo: `${window.location.origin}/auth/callback`");
+    expect(portal).not.toContain("/auth/callback?type=recovery");
     expect(portal).toContain("if (loading || resending) return;");
     expect(portal).not.toContain("Rida Hassan");
     expect(portal).not.toContain("setFeedback(signInError.message)");
@@ -195,7 +196,12 @@ describe("Auth feedback mapping, callback hardening, and portal accessibility in
     expect(portal).toContain("confirmPassword");
     expect(portal).toContain("e.g. Alex Rivera");
     expect(portal).toContain("PASSWORD_EXAMPLE_PLACEHOLDER");
-    expect(portal).toContain("/reset-password?recovery=1");
+    expect(portal).toContain("resetPasswordForEmail");
+    const callbackRoute = fs.readFileSync(
+      path.resolve(process.cwd(), "app/auth/callback/route.ts"),
+      "utf8"
+    );
+    expect(callbackRoute).toContain("/reset-password?recovery=1");
     expect(portal).toContain('fetch("/api/auth/password"');
   });
 
