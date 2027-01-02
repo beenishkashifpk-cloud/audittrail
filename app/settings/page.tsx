@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ManagerShell } from "@/components/layout/manager-shell";
+import { WorkerLayoutProvider, WorkerShell } from "@/components/layout/worker-shell";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { CardSkeleton } from "@/components/ui";
 import { resolveWorkspaceForMemberships } from "@/lib/domain/routing";
@@ -14,7 +15,7 @@ import {
 import { getManagerPendingReviewCount } from "@/lib/server/reviews";
 
 export const metadata: Metadata = {
-  title: "Account & Settings",
+  title: "Profile & Account",
 };
 
 async function SettingsLoader({
@@ -30,6 +31,8 @@ async function SettingsLoader({
   const rolesSet = new Set(memberships.map((m) => m.role));
   const isManagerOrAdmin =
     rolesSet.has("manager") || ctx.profile?.account_role === "admin";
+  const isWorkerOnlyShell = !isManagerOrAdmin && rolesSet.has("worker");
+
   const defaultWorkspace = resolveWorkspaceForMemberships(
     memberships,
     ctx.profile?.account_role
@@ -71,6 +74,7 @@ async function SettingsLoader({
       recoveryMode={params.recovery === "1"}
       supabaseConfigured={supabaseConfigured}
       inManagerShell={isManagerOrAdmin}
+      inWorkerShell={isWorkerOnlyShell}
     />
   );
 
@@ -98,6 +102,26 @@ async function SettingsLoader({
     );
   }
 
+  if (isWorkerOnlyShell) {
+    const roleLabels = Array.from(rolesSet).map(
+      (r) => r[0].toUpperCase() + r.slice(1)
+    );
+
+    return (
+      <WorkerLayoutProvider>
+        <WorkerShell
+          pageTitle="Profile"
+          backHref="/worker"
+          userName={ctx.profile?.full_name ?? ctx.email.split("@")[0]}
+          userEmail={ctx.email}
+          authorizedRoles={roleLabels.length > 0 ? roleLabels : ["Worker"]}
+        >
+          {settingsContent}
+        </WorkerShell>
+      </WorkerLayoutProvider>
+    );
+  }
+
   return settingsContent;
 }
 
@@ -120,7 +144,7 @@ export default function SettingsPage(props: {
               <div className="h-8 w-24 animate-pulse rounded-lg bg-[#1B3A57]" />
             </div>
           </header>
-          <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+          <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
             <div className="space-y-2">
               <div className="h-7 w-48 animate-pulse rounded bg-subtle" />
               <div className="h-4 w-72 max-w-full animate-pulse rounded bg-subtle" />
@@ -128,7 +152,7 @@ export default function SettingsPage(props: {
             <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
-          </main>
+          </div>
         </div>
       }
     >

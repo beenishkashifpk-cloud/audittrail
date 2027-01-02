@@ -1,51 +1,32 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, History } from "lucide-react";
+import { Camera, ChevronDown, History } from "lucide-react";
 import { WorkerShell } from "@/components/layout";
+import { WorkerContentSkeleton } from "@/components/worker/worker-content-skeleton";
 import {
   Alert,
-  CardSkeleton,
   EmptyState,
   LocalDateTime,
   SubmissionReviewStatusPill,
   UnauthorizedState,
 } from "@/components/ui";
-import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
+import {
+  canSubmitForMilestone,
+  deriveSystemVerificationStatus,
+} from "@/lib/domain/state-machine";
 import { formatWorkerHistoryCheckLine } from "@/lib/domain/display-text";
-import type {
-  DuplicateStatus,
-  LocationStatus,
-  MilestoneStatus,
-  SubmissionReviewStatus,
-} from "@/lib/domain/types";
+import type { MilestoneStatus } from "@/lib/domain/types";
 import {
   getRequestSupabaseClient,
   getUserProjectMemberships,
   requireAuthenticatedPage,
 } from "@/lib/server/auth";
+import { loadWorkerOwnSubmissions } from "@/lib/server/worker-history";
 
 export const metadata: Metadata = {
   title: "History — Worker",
 };
-
-function WorkerHistoryFallback() {
-  return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <div className="h-14 border-b border-navy-border bg-navy md:h-16" />
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
-    </div>
-  );
-}
 
 async function WorkerSubmissionsLoader() {
   const ctx = await requireAuthenticatedPage();
@@ -78,51 +59,48 @@ async function WorkerSubmissionsLoader() {
   }
 
   const supabase = await getRequestSupabaseClient();
-  const [subsRes, assignedRes] = await Promise.all([
-    supabase
-      .from("submissions")
-      .select(
-        "id, milestone_id, attempt_number, received_at, captured_at, distance_from_site_meters, gps_accuracy_meters, location_status, duplicate_status, review_status, sha256"
-      )
-      .eq("worker_id", ctx.userId)
-      .order("received_at", { ascending: false })
-      .limit(50),
-    supabase.rpc("get_worker_assigned_milestones"),
-  ]);
+  const workerProjectIds = memberships
+    .filter((m) => m.role === "worker")
+    .map((m) => m.project_id);
 
-  const loadError = Boolean(subsRes.error || assignedRes.error);
-  if (loadError) {
-    console.error("[worker-submissions:LOAD_FAILED]", {
-      submissions: Boolean(subsRes.error),
-      milestones: Boolean(assignedRes.error),
+  const assignedRes = await supabase.rpc("get_worker_assigned_milestones");
+  if (assignedRes.error) {
+    console.error("[worker-submissions:MILESTONES_FAILED]", {
+      hasError: true,
     });
   }
 
-  const metaByMilestone = new Map<
-    string,
-    { title: string; site: string; radius: number; status: MilestoneStatus }
-  >();
-  for (const m of (assignedRes.data as Array<{
-    milestone_id: string;
-    title: string;
-    site_name: string;
-    site_radius_meters: number;
-    status: MilestoneStatus;
-  }> | null) ?? []) {
-    metaByMilestone.set(m.milestone_id, {
-      title: m.title,
-      site: m.site_name,
-      radius: Number(m.site_radius_meters),
-      status: m.status,
-    });
-  }
+  const assignedMilestones = (
+    (assignedRes.data as Array<{
+      milestone_id: string;
+      project_name: string;
+      title: string;
+      site_name: string;
+      site_radius_meters: number;
+      status: MilestoneStatus;
+      submission_count: number;
+      review_notes: string | null;
+      max_resubmissions: number | null;
+    }> | null) ?? []
+  ).map((m) => ({
+    ...m,
+    site_radius_meters: Number(m.site_radius_meters),
+  }));
 
-  const rows = subsRes.data ?? [];
+  const { rows, loadError: subsLoadError } = await loadWorkerOwnSubmissions({
+    supabase,
+    userId: ctx.userId,
+    workerProjectIds,
+    limit: 50,
+    assignedMilestones,
+  });
+
+  const loadError = Boolean(assignedRes.error || subsLoadError);
   const counts = {
     total: rows.length,
-    waiting: rows.filter((r) => (r.review_status ?? "pending_review") === "pending_review").length,
-    approved: rows.filter((r) => r.review_status === "approved").length,
-    rejected: rows.filter((r) => r.review_status === "rejected").length,
+    waiting: rows.filter((r) => r.reviewStatus === "pending_review").length,
+    approved: rows.filter((r) => r.reviewStatus === "approved").length,
+    rejected: rows.filter((r) => r.reviewStatus === "rejected").length,
   };
 
   const authorizedRoles = Array.from(rolesSet).map(
@@ -150,25 +128,27 @@ async function WorkerSubmissionsLoader() {
             aria-label="Submission totals"
             className="grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
-            <div className="worker-card border-t-2 border-t-[#102A43] p-3.5">
+            <div className="worker-card border-t-[3px] border-t-[#102A43] p-3.5">
               <span className="text-xs font-semibold text-ink-secondary">Total</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
                 {counts.total}
               </p>
             </div>
-            <div className="worker-card border-t-2 border-t-[#F4B740] p-3.5">
-              <span className="text-xs font-semibold text-[var(--status-warning-ink)]">Sent</span>
+            <div className="worker-card border-t-[3px] border-t-[#F4B740] p-3.5">
+              <span className="text-xs font-semibold text-[var(--status-warning-ink)]">
+                Sent
+              </span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-ink">
                 {counts.waiting}
               </p>
             </div>
-            <div className="worker-card border-t-2 border-t-[#0F766E] p-3.5">
+            <div className="worker-card border-t-[3px] border-t-[#0F766E] p-3.5">
               <span className="text-xs font-semibold text-verified">Done</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-verified">
                 {counts.approved}
               </p>
             </div>
-            <div className="worker-card border-t-2 border-t-[#B42318] p-3.5">
+            <div className="worker-card border-t-[3px] border-t-[#B42318] p-3.5">
               <span className="text-xs font-semibold text-danger">Needs retake</span>
               <p className="telemetry mt-1 font-headline text-2xl font-bold text-danger">
                 {counts.rejected}
@@ -180,12 +160,12 @@ async function WorkerSubmissionsLoader() {
         {rows.length === 0 ? (
           <EmptyState
             icon={<History className="h-5 w-5" />}
-            title="No photos sent yet"
+            title="No photos sent yet."
             description="Your sent photos and manager decisions will appear here."
             action={
               <Link
                 href="/worker/capture"
-                className="worker-btn-amber inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
+                className="worker-btn-amber inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
                 Take Photo
@@ -195,85 +175,140 @@ async function WorkerSubmissionsLoader() {
         ) : (
           <div className="space-y-3">
             {rows.map((s) => {
-              const meta = metaByMilestone.get(s.milestone_id);
               const verStatus = deriveSystemVerificationStatus({
-                locationStatus: s.location_status as LocationStatus,
-                duplicateStatus: s.duplicate_status as DuplicateStatus,
+                locationStatus: s.locationStatus,
+                duplicateStatus: s.duplicateStatus,
               });
-              const revStatus: SubmissionReviewStatus =
-                (s.review_status as SubmissionReviewStatus | null) ??
-                "pending_review";
-              const canRetake = meta?.status === "rejected" && revStatus === "rejected";
+              const canRetake =
+                s.reviewStatus === "rejected" &&
+                canSubmitForMilestone({
+                  status: s.milestoneStatus,
+                  submissionCount: s.submissionCount,
+                  maxResubmissions: s.maxResubmissions,
+                }).allowed;
               const checkSummary = formatWorkerHistoryCheckLine({
-                locationStatus: s.location_status as LocationStatus,
-                distanceMeters:
-                  s.distance_from_site_meters !== null
-                    ? Number(s.distance_from_site_meters)
-                    : null,
-                radiusMeters: meta?.radius ?? null,
-                duplicateStatus: s.duplicate_status as DuplicateStatus,
+                locationStatus: s.locationStatus,
+                distanceMeters: s.distanceMeters,
+                radiusMeters: s.siteRadiusMeters,
+                duplicateStatus: s.duplicateStatus,
               });
+              const receiptCode = `#${String(s.id).slice(0, 8).toUpperCase()}`;
 
               return (
                 <article
                   key={s.id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-surface p-4 shadow-[var(--shadow-card)]"
+                  className={`worker-card flex flex-col gap-3 p-4 ${
+                    s.reviewStatus === "rejected"
+                      ? "border-l-4 border-l-[#B42318]"
+                      : ""
+                  }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="text-sm font-semibold text-ink">
-                        {meta?.title ?? "Task photo"}
-                      </h2>
-                      <p className="text-xs text-ink-secondary">
-                        {meta?.site ?? "Site"} · Photo #{s.attempt_number}
-                      </p>
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D9E2EC] bg-[#F5F7FA]">
+                      {s.signedImageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={s.signedImageUrl}
+                          alt={`Work photo for ${s.milestoneTitle}`}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Camera
+                          className="h-6 w-6 text-[#52677D]"
+                          aria-hidden="true"
+                        />
+                      )}
                     </div>
-                    <LocalDateTime
-                      iso={s.received_at}
-                      variant="dateTime"
-                      className="telemetry shrink-0 text-xs text-ink-muted"
-                    />
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h2 className="line-clamp-2 text-base font-semibold leading-snug text-ink">
+                          {s.milestoneTitle}
+                        </h2>
+                        <SubmissionReviewStatusPill status={s.reviewStatus} />
+                      </div>
+                      <p className="text-xs font-medium text-ink-secondary">
+                        {s.projectName} · {s.siteName}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-ink-muted">
+                        <span>{checkSummary}</span>
+                        <LocalDateTime
+                          iso={s.receivedAt}
+                          variant="dateTime"
+                          className="telemetry shrink-0"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <SubmissionReviewStatusPill status={revStatus} />
-                    <span className="text-xs text-ink-secondary">
-                      {checkSummary}
-                    </span>
-                  </div>
+                  {s.reviewStatus === "rejected" && s.retakeNote && (
+                    <div className="rounded-lg bg-[var(--status-danger-bg)] px-3 py-2.5 text-sm leading-relaxed text-[var(--status-danger-ink)]">
+                      <span className="font-semibold">Manager says: </span>
+                      {s.retakeNote}
+                    </div>
+                  )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 text-xs">
-                    <details className="text-ink-secondary">
-                      <summary className="cursor-pointer font-semibold text-accent">
-                        Details
+                  {s.reviewStatus === "rejected" &&
+                    !canRetake &&
+                    s.milestoneStatus === "approved" && (
+                      <p className="rounded-lg bg-[var(--status-verified-bg)] px-3 py-2 text-xs font-medium text-[var(--status-verified-ink)]">
+                        A newer photo for this task has since been approved.
+                      </p>
+                    )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 text-xs">
+                    <details className="min-w-0 flex-1 text-ink-secondary">
+                      <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 -mx-2 text-sm font-semibold text-accent hover:bg-[#E6F4F2]/60">
+                        <span>Details</span>
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
                       </summary>
-                      <div className="mt-2 space-y-1 text-xs">
+                      <div className="mt-2 space-y-1.5 rounded-lg border border-slate-200/80 bg-[#F5F7FA] p-3 text-xs">
                         <p>
-                          Receipt no.:{" "}
+                          Receipt number:{" "}
                           <span className="telemetry font-semibold text-ink">
-                            #{String(s.id).slice(0, 8).toUpperCase()}
+                            {receiptCode}
                           </span>
                         </p>
                         <p>
-                          Location:{" "}
+                          Location result:{" "}
                           <span className="font-medium text-ink">
                             {checkSummary}
                           </span>
                         </p>
-                        {verStatus !== "passed" && (
-                          <p className="text-ink-muted">
-                            Manager will double-check this photo.
+                        <p>
+                          Location accuracy:{" "}
+                          <span className="telemetry font-medium text-ink">
+                            {s.gpsAccuracyMeters !== null
+                              ? `±${Math.round(s.gpsAccuracyMeters)} m`
+                              : "Not captured"}
+                          </span>
+                        </p>
+                        <p>
+                          Sent at:{" "}
+                          <LocalDateTime
+                            iso={s.receivedAt}
+                            variant="dateTime"
+                            className="telemetry font-medium text-ink"
+                          />
+                        </p>
+                        <p className="text-ink-muted">
+                          Photo upload #{s.attemptNumber}
+                        </p>
+                        {s.reviewStatus !== "approved" && verStatus !== "passed" && (
+                          <p className="font-medium text-[var(--status-warning-ink)]">
+                            Manager will double-check this location or photo note.
                           </p>
                         )}
                       </div>
                     </details>
+
                     {canRetake && (
                       <Link
-                        href={`/worker/capture?milestoneId=${s.milestone_id}`}
-                        className="worker-btn-amber inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold"
+                        href={`/worker/capture?milestoneId=${s.milestoneId}`}
+                        className="worker-btn-amber inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
                       >
-                        <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                        Redo
+                        <Camera className="h-4 w-4" aria-hidden="true" />
+                        Retake Photo
                       </Link>
                     )}
                   </div>
@@ -289,7 +324,7 @@ async function WorkerSubmissionsLoader() {
 
 export default function WorkerSubmissionsPage() {
   return (
-    <Suspense fallback={<WorkerHistoryFallback />}>
+    <Suspense fallback={<WorkerContentSkeleton variant="submissions" />}>
       <WorkerSubmissionsLoader />
     </Suspense>
   );

@@ -1,6 +1,6 @@
 import { CardSkeleton } from "@/components/ui";
 
-export type WorkerSkeletonVariant = "dashboard" | "capture" | "submissions";
+export type WorkerSkeletonVariant = "dashboard" | "capture" | "submissions" | "profile";
 
 /**
  * Content-only route skeleton rendered inside the persistent Worker layout.
@@ -60,6 +60,14 @@ export function WorkerContentSkeleton({
             <CardSkeleton />
             <CardSkeleton />
           </div>
+          <CardSkeleton />
+          <CardSkeleton />
+        </>
+      )}
+
+      {variant === "profile" && (
+        <>
+          <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
         </>

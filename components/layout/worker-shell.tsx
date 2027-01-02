@@ -62,6 +62,9 @@ function getDefaultTitleForPath(pathname: string): {
   if (pathname === "/worker/submissions") {
     return { title: "History", backHref: "/worker" };
   }
+  if (pathname === "/settings") {
+    return { title: "Profile", backHref: "/worker" };
+  }
   return { title: "My Tasks", backHref: undefined };
 }
 
@@ -70,7 +73,7 @@ function WorkerDesktopNavItems({ pathname }: { pathname: string }) {
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <nav aria-label="Worker Navigation" className="hidden items-center gap-1 md:flex">
+    <nav aria-label="Worker Navigation" className="hidden items-center gap-1.5 md:flex">
       {workerTabs.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.href, item.exact);
@@ -80,7 +83,7 @@ function WorkerDesktopNavItems({ pathname }: { pathname: string }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-[40px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
               active
                 ? "bg-[#F4B740] text-[#102A43]"
                 : "text-[#D9E2EC] hover:bg-[#1B3A57] hover:text-white"
@@ -102,7 +105,7 @@ function WorkerMobileDockItems({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Mobile Field Navigation"
-      className="fixed right-0 bottom-0 left-0 z-30 grid h-16 grid-cols-3 border-t border-[#D9E2EC] bg-white/95 backdrop-blur-xs md:hidden"
+      className="fixed right-0 bottom-0 left-0 z-30 grid h-16 grid-cols-3 border-t border-[#D9E2EC] bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(16,42,67,0.06)] backdrop-blur-xs md:hidden"
     >
       {workerTabs.map((item) => {
         const Icon = item.icon;
@@ -115,7 +118,7 @@ function WorkerMobileDockItems({ pathname }: { pathname: string }) {
             className={cn(
               "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors",
               active
-                ? "border-t-2 border-t-[#F4B740] bg-[#FEF6DF]/50 text-[#102A43]"
+                ? "border-t-[3px] border-t-[#F4B740] bg-[#FEF6DF]/65 text-[#102A43]"
                 : "text-[#334E68] hover:text-[#102A43]"
             )}
           >
@@ -243,17 +246,17 @@ function WorkerShellFrame({
               <Link
                 href={backHref}
                 aria-label="Go back"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#D9E2EC] transition-colors hover:bg-[#1B3A57] hover:text-white"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#D9E2EC] transition-colors hover:bg-[#1B3A57] hover:text-white"
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Link>
             ) : (
               <Link
                 href="/worker"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white"
                 aria-label="AuditTrail Worker Home"
               >
-                <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </Link>
             )}
             <h1 className="truncate font-headline text-base font-semibold tracking-tight text-white sm:text-lg">
@@ -300,7 +303,7 @@ function WorkerShellFrame({
                   <Link
                     href="/settings"
                     onClick={() => setAccountOpen(false)}
-                    className="flex min-h-[40px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] transition-colors hover:bg-[#EDF2F7] hover:text-[#102A43]"
+                    className="flex min-h-[44px] items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#334E68] transition-colors hover:bg-[#EDF2F7] hover:text-[#102A43]"
                   >
                     <User className="h-4 w-4" aria-hidden="true" />
                     Profile &amp; Settings
@@ -309,7 +312,7 @@ function WorkerShellFrame({
                     type="button"
                     disabled={signingOut}
                     onClick={() => void handleSignOut()}
-                    className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] transition-colors hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
+                    className="flex min-h-[44px] w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#B42318] transition-colors hover:bg-[#FEECEB] cursor-pointer disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
                     {signingOut ? "Signing out..." : "Sign Out"}

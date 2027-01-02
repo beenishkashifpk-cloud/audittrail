@@ -40,6 +40,7 @@ export interface SettingsClientProps {
   recoveryMode?: boolean;
   supabaseConfigured?: boolean;
   inManagerShell?: boolean;
+  inWorkerShell?: boolean;
 }
 
 interface PasswordFieldProps {
@@ -83,13 +84,13 @@ function PasswordField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full min-h-[44px] rounded-lg border border-border-strong bg-surface py-2.5 pr-11 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
+          className="w-full min-h-[44px] rounded-lg border border-border-strong bg-surface py-2.5 pr-12 pl-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-ink-muted focus:border-accent disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-muted"
         />
         <button
           type="button"
           onClick={onToggleShow}
           aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-          className="absolute right-1.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
+          className="absolute right-0.5 flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-subtle hover:text-ink"
         >
           {show ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -111,6 +112,7 @@ export function SettingsClient({
   recoveryMode = false,
   supabaseConfigured = true,
   inManagerShell = false,
+  inWorkerShell = false,
 }: SettingsClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(initialFullName);
@@ -250,7 +252,15 @@ export function SettingsClient({
   }
 
   const settingsBody = (
-    <div className={inManagerShell ? "space-y-6" : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"}>
+    <div
+      className={
+        inManagerShell
+          ? "space-y-6"
+          : inWorkerShell
+          ? "mx-auto max-w-2xl space-y-5"
+          : "mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6"
+      }
+    >
       {inManagerShell ? (
         <div className="manager-context-strip flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <p className="text-sm text-[#334E68]">
@@ -262,7 +272,7 @@ export function SettingsClient({
             </span>
           )}
         </div>
-      ) : (
+      ) : inWorkerShell ? null : (
         <div>
           <h1 className="font-headline text-2xl font-semibold text-ink">
             Profile &amp; Account
@@ -296,6 +306,8 @@ export function SettingsClient({
           className={
             inManagerShell
               ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inWorkerShell
+              ? "worker-card border-t-[3px] border-t-[#102A43]"
               : undefined
           }
         >
@@ -328,8 +340,13 @@ export function SettingsClient({
               <div className="pt-2">
                 <Button
                   type="submit"
+                  variant="accent"
                   loading={saving}
-                  className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                  className={
+                    inWorkerShell
+                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                      : "min-h-[44px]"
+                  }
                 >
                   Save Changes
                 </Button>
@@ -343,6 +360,8 @@ export function SettingsClient({
           className={
             inManagerShell
               ? "manager-section-panel flex h-full flex-col border-t-[3px] border-t-[#102A43]"
+              : inWorkerShell
+              ? "worker-card border-t-[3px] border-t-[#102A43]"
               : undefined
           }
         >
@@ -419,9 +438,14 @@ export function SettingsClient({
               <div className="pt-2">
                 <Button
                   type="submit"
+                  variant="accent"
                   loading={updatingPassword}
                   disabled={!supabaseConfigured}
-                  className="border-0 bg-[#102A43] text-white hover:bg-[#1B3A57]"
+                  className={
+                    inWorkerShell
+                      ? "min-h-[44px] w-full rounded-xl sm:w-auto"
+                      : "min-h-[44px]"
+                  }
                 >
                   Update Password
                 </Button>
@@ -435,6 +459,8 @@ export function SettingsClient({
         className={
           inManagerShell
             ? "manager-section-panel border-t-[3px] border-t-[#0F766E]"
+            : inWorkerShell
+            ? "worker-card border-t-[3px] border-t-[#0F766E]"
             : undefined
         }
       >
@@ -487,7 +513,7 @@ export function SettingsClient({
     </div>
   );
 
-  if (inManagerShell) {
+  if (inManagerShell || inWorkerShell) {
     return settingsBody;
   }
 
@@ -498,23 +524,23 @@ export function SettingsClient({
           <Link href={defaultWorkspace} className="shrink-0">
             <BrandLogo size="sm" tone="dark" />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               href={defaultWorkspace}
-              className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-semibold text-[#F4B740] transition-colors hover:bg-[#1B3A57]"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2.5 text-xs font-semibold whitespace-nowrap text-[#F4B740] transition-colors hover:bg-[#1B3A57]"
             >
               Back to Workspace
             </Link>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={signingOut}
+            <button
+              type="button"
+              disabled={signingOut}
+              aria-busy={signingOut || undefined}
               onClick={handleSignOut}
-              className="border-[#2C4E6E] bg-[#1B3A57] text-white hover:bg-[#244B6E]"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-[#2C4E6E] bg-[#1B3A57] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#244B6E] cursor-pointer disabled:opacity-60"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sign Out
-            </Button>
+              <span>{signingOut ? "Signing out..." : "Sign Out"}</span>
+            </button>
           </div>
         </div>
       </header>
