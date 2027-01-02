@@ -132,3 +132,43 @@
     transform: none;
   }
 }
+
+.client-ai-card {
+  background-color: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.client-ai-header {
+  background: linear-gradient(135deg, #102a43 0%, #1b3a57 100%);
+  border-bottom: 2px solid #f4b740;
+}
+
+@media print {
+  body.printing-client-weekly-report .client-no-print,
+  body.printing-client-weekly-report header,
+  body.printing-client-weekly-report nav {
+    display: none !important;
+  }
+
+  body.printing-client-weekly-report,
+  body.printing-client-weekly-report .client-portal,
+  body.printing-client-weekly-report main {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-client-weekly-report .client-ai-card,
+  body.printing-client-weekly-report .client-printable-report {
+    border: none !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ClientDashboardClient } from "@/components/client/client-dashboard-client";
 import { CardSkeleton, UnauthorizedState } from "@/components/ui";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import {
   getUserProjectMemberships,
   requireAuthenticatedPage,
@@ -109,6 +110,8 @@ async function ClientDashboardLoader({
     (r) => r[0].toUpperCase() + r.slice(1)
   );
 
+  const aiEnabled = isAiEvidenceFeatureActive();
+
   return (
     <ClientDashboardClient
       key={rawProjectId ?? "my-projects"}
@@ -116,6 +119,7 @@ async function ClientDashboardLoader({
       userEmail={ctx.email}
       authorizedRoles={authorizedRoles}
       initialOverview={overviewRes.data}
+      aiEnabled={aiEnabled}
     />
   );
 }

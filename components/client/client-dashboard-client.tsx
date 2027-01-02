@@ -13,7 +13,13 @@ import {
   Image as ImageIcon,
   MapPin,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
+import {
+  ClientAiHub,
+  type ClientAiTab,
+} from "@/components/client/client-ai-hub";
+import { ClientMilestoneAiCard } from "@/components/client/client-milestone-ai-panel";
 import { ClientShell } from "@/components/layout";
 import {
   Alert,
@@ -24,6 +30,7 @@ import {
   MetricCard,
   ProgressBar,
 } from "@/components/ui";
+import type { ClientMilestoneUpdateResponse } from "@/lib/domain/client-ai";
 import {
   formatClientPlural,
   formatClientProjectStatus,
@@ -36,6 +43,7 @@ export interface ClientDashboardClientProps {
   userEmail: string;
   authorizedRoles: string[];
   initialOverview: ClientPortalOverview;
+  aiEnabled?: boolean;
 }
 
 function projectStatusTone(status: string) {
@@ -64,6 +72,7 @@ export function ClientDashboardClient({
   userEmail,
   authorizedRoles,
   initialOverview,
+  aiEnabled = false,
 }: ClientDashboardClientProps) {
   const [overview, setOverview] = React.useState(initialOverview);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string>(
@@ -73,6 +82,81 @@ export function ClientDashboardClient({
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const [brokenImageIds, setBrokenImageIds] = React.useState<Record<string, boolean>>({});
   const [activeBottomTab, setActiveBottomTab] = React.useState<"timeline" | "updates">("timeline");
+
+  // Client AI state (Features A–D)
+  const [aiTab, setAiTab] = React.useState<ClientAiTab>("summary");
+  const aiPromptSeqRef = React.useRef(0);
+  const [externalAssistantPrompt, setExternalAssistantPrompt] = React.useState<{
+    seq: number;
+    text: string;
+  } | null>(null);
+  const [expandedMilestoneAiId, setExpandedMilestoneAiId] = React.useState<
+    string | null
+  >(null);
+  const [milestoneAiCache, setMilestoneAiCache] = React.useState<
+    Record<string, ClientMilestoneUpdateResponse>
+  >({});
+  const [milestoneAiLoadingId, setMilestoneAiLoadingId] = React.useState<
+    string | null
+  >(null);
+  const [milestoneAiErrors, setMilestoneAiErrors] = React.useState<
+    Record<string, string | null>
+  >({});
+
+  async function loadMilestoneAiUpdate(
+    milestoneId: string,
+    forceRegenerate = false
+  ) {
+    setExpandedMilestoneAiId(milestoneId);
+    if (!forceRegenerate && milestoneAiCache[milestoneId]) {
+      return;
+    }
+    setMilestoneAiLoadingId(milestoneId);
+    setMilestoneAiErrors((prev) => ({ ...prev, [milestoneId]: null }));
+    try {
+      const res = await fetch("/api/ai/client/milestone-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ milestoneId, forceRegenerate }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok || !json.data) {
+        setMilestoneAiErrors((prev) => ({
+          ...prev,
+          [milestoneId]:
+            typeof json?.message === "string"
+              ? json.message
+              : "Could not load milestone explanation right now.",
+        }));
+        return;
+      }
+      setMilestoneAiCache((prev) => ({
+        ...prev,
+        [milestoneId]: json.data as ClientMilestoneUpdateResponse,
+      }));
+    } catch {
+      setMilestoneAiErrors((prev) => ({
+        ...prev,
+        [milestoneId]: "Could not reach the server. Please try again.",
+      }));
+    } finally {
+      setMilestoneAiLoadingId((prev) => (prev === milestoneId ? null : prev));
+    }
+  }
+
+  function handleAskAssistantFromMilestone(question: string) {
+    aiPromptSeqRef.current += 1;
+    setExternalAssistantPrompt({
+      seq: aiPromptSeqRef.current,
+      text: question,
+    });
+    setAiTab("assistant");
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("client-ai-insights")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   async function handleSelectProject(nextProjectId: string) {
     setSelectedProjectId(nextProjectId);
@@ -132,7 +216,7 @@ export function ClientDashboardClient({
     >
       <div className="flex flex-col gap-6">
         {/* Top Header & Project Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="client-no-print flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-headline text-2xl font-bold tracking-tight text-[#102A43]">
               Project Overview
@@ -183,7 +267,7 @@ export function ClientDashboardClient({
         ) : (
           <>
             {/* Hero Progress Card */}
-            <section className="client-card grid grid-cols-1 gap-6 border-t-[3px] border-t-[#102A43] p-5 sm:p-6 lg:grid-cols-12 lg:items-center">
+            <section className="client-no-print client-card grid grid-cols-1 gap-6 border-t-[3px] border-t-[#102A43] p-5 sm:p-6 lg:grid-cols-12 lg:items-center">
               <div className="space-y-3 lg:col-span-7">
                 <div className="flex flex-wrap items-center gap-2">
                   {isSingleProjectFocused && focusedProject && (
@@ -273,7 +357,7 @@ export function ClientDashboardClient({
             {/* 3 Genuine Project Metrics */}
             <section
               aria-label="Progress summary"
-              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+              className="client-no-print grid grid-cols-1 gap-4 sm:grid-cols-3"
             >
               <MetricCard
                 label="Completed Stages"
@@ -309,8 +393,19 @@ export function ClientDashboardClient({
               />
             </section>
 
+            {/* Client Project AI Insights (Summary, Assistant, Weekly Report) */}
+            {aiEnabled && (
+              <ClientAiHub
+                overview={overview}
+                selectedProjectId={selectedProjectId}
+                activeTab={aiTab}
+                onTabChange={setAiTab}
+                externalAssistantPrompt={externalAssistantPrompt}
+              />
+            )}
+
             {/* Your Projects */}
-            <section className="space-y-3">
+            <section className="client-no-print space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-headline text-lg font-bold text-[#102A43]">
                   {overview.projects.length === 1 ? "Project Sites & Details" : "Your Projects"}
@@ -437,7 +532,7 @@ export function ClientDashboardClient({
             </section>
 
             {/* Recent Approved Photos */}
-            <section className="space-y-3">
+            <section className="client-no-print space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-headline text-lg font-bold text-[#102A43]">
@@ -519,7 +614,7 @@ export function ClientDashboardClient({
             </section>
 
             {/* Timeline & Recent Updates Tabs */}
-            <section className="space-y-4">
+            <section className="client-no-print space-y-4">
               <div
                 role="tablist"
                 aria-label="Project schedule and updates"
@@ -564,61 +659,95 @@ export function ClientDashboardClient({
                   <>
                     {/* Mobile stacked cards — prevents horizontal scrollbars on narrow viewports */}
                     <div className="space-y-3 md:hidden">
-                      {overview.milestones.map((m) => (
-                        <div
-                          key={m.id}
-                          className="client-card flex flex-col gap-2.5 p-4"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              {m.approvedSubmissionId ? (
-                                <Link
-                                  href={`/client/evidence/${m.approvedSubmissionId}`}
-                                  className="text-sm font-bold text-[#0F766E] hover:underline"
-                                >
-                                  {m.title}
-                                </Link>
-                              ) : (
-                                <p className="text-sm font-bold text-[#102A43]">
-                                  {m.title}
+                      {overview.milestones.map((m) => {
+                        const isExpanded = expandedMilestoneAiId === m.id;
+                        return (
+                          <div
+                            key={m.id}
+                            className="client-card flex flex-col gap-2.5 p-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                {m.approvedSubmissionId ? (
+                                  <Link
+                                    href={`/client/evidence/${m.approvedSubmissionId}`}
+                                    className="text-sm font-bold text-[#0F766E] hover:underline"
+                                  >
+                                    {m.title}
+                                  </Link>
+                                ) : (
+                                  <p className="text-sm font-bold text-[#102A43]">
+                                    {m.title}
+                                  </p>
+                                )}
+                                <p className="mt-0.5 text-xs text-[#52677D]">
+                                  {m.projectName} · {m.siteName}
                                 </p>
+                              </div>
+                              {m.status === "approved" ? (
+                                <Badge tone="verified">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                  Approved
+                                </Badge>
+                              ) : (
+                                <Badge tone="warning">
+                                  <Clock className="h-3 w-3" aria-hidden="true" />
+                                  In progress
+                                </Badge>
                               )}
-                              <p className="mt-0.5 text-xs text-[#52677D]">
-                                {m.projectName} · {m.siteName}
-                              </p>
                             </div>
-                            {m.status === "approved" ? (
-                              <Badge tone="verified">
-                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                                Approved
-                              </Badge>
-                            ) : (
-                              <Badge tone="warning">
-                                <Clock className="h-3 w-3" aria-hidden="true" />
-                                In progress
-                              </Badge>
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D9E2EC] pt-2 text-xs text-[#52677D]">
+                              <span>
+                                Due{" "}
+                                <LocalDateTime
+                                  iso={m.dueAt}
+                                  variant="date"
+                                  className="telemetry font-medium text-[#334E68]"
+                                />
+                              </span>
+                              <div className="flex flex-wrap items-center gap-3">
+                                {aiEnabled && (
+                                  <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    onClick={() =>
+                                      isExpanded
+                                        ? setExpandedMilestoneAiId(null)
+                                        : void loadMilestoneAiUpdate(m.id)
+                                    }
+                                    className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#102A43] hover:border-[#0F766E] cursor-pointer"
+                                  >
+                                    <Sparkles className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+                                    {isExpanded ? "Hide AI Update" : "AI Update"}
+                                  </button>
+                                )}
+                                {m.approvedSubmissionId && (
+                                  <Link
+                                    href={`/client/evidence/${m.approvedSubmissionId}`}
+                                    className="font-semibold text-[#0F766E] hover:underline"
+                                  >
+                                    View photo &rarr;
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+
+                            {aiEnabled && isExpanded && (
+                              <div className="pt-1">
+                                <ClientMilestoneAiCard
+                                  milestoneTitle={m.title}
+                                  loading={milestoneAiLoadingId === m.id}
+                                  errorMsg={milestoneAiErrors[m.id] ?? null}
+                                  data={milestoneAiCache[m.id] ?? null}
+                                  onRetry={() => void loadMilestoneAiUpdate(m.id, true)}
+                                  onRefresh={() => void loadMilestoneAiUpdate(m.id, true)}
+                                  onAskAssistant={handleAskAssistantFromMilestone}
+                                />
+                              </div>
                             )}
                           </div>
-                          <div className="flex items-center justify-between border-t border-[#D9E2EC] pt-2 text-xs text-[#52677D]">
-                            <span>
-                              Due{" "}
-                              <LocalDateTime
-                                iso={m.dueAt}
-                                variant="date"
-                                className="telemetry font-medium text-[#334E68]"
-                              />
-                            </span>
-                            {m.approvedSubmissionId && (
-                              <Link
-                                href={`/client/evidence/${m.approvedSubmissionId}`}
-                                className="font-semibold text-[#0F766E] hover:underline"
-                              >
-                                View photo &rarr;
-                              </Link>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     {/* Desktop clean table */}
@@ -638,49 +767,94 @@ export function ClientDashboardClient({
                             <th className="px-4 py-3 text-xs font-semibold tracking-wide text-[#52677D] uppercase">
                               Status
                             </th>
+                            {aiEnabled && (
+                              <th className="px-4 py-3 text-right text-xs font-semibold tracking-wide text-[#52677D] uppercase">
+                                Milestone Update
+                              </th>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#D9E2EC]">
-                          {overview.milestones.map((m) => (
-                            <tr key={m.id} className="hover:bg-[#F8FAFC]">
-                              <td className="px-4 py-3.5">
-                                {m.approvedSubmissionId ? (
-                                  <Link
-                                    href={`/client/evidence/${m.approvedSubmissionId}`}
-                                    className="font-semibold text-[#0F766E] hover:underline"
-                                  >
-                                    {m.title}
-                                  </Link>
-                                ) : (
-                                  <span className="font-semibold text-[#102A43]">
-                                    {m.title}
-                                  </span>
+                          {overview.milestones.map((m) => {
+                            const isExpanded = expandedMilestoneAiId === m.id;
+                            return (
+                              <React.Fragment key={m.id}>
+                                <tr className="hover:bg-[#F8FAFC]">
+                                  <td className="px-4 py-3.5">
+                                    {m.approvedSubmissionId ? (
+                                      <Link
+                                        href={`/client/evidence/${m.approvedSubmissionId}`}
+                                        className="font-semibold text-[#0F766E] hover:underline"
+                                      >
+                                        {m.title}
+                                      </Link>
+                                    ) : (
+                                      <span className="font-semibold text-[#102A43]">
+                                        {m.title}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3.5 text-[#334E68]">
+                                    {m.projectName} · {m.siteName}
+                                  </td>
+                                  <td className="telemetry whitespace-nowrap px-4 py-3.5 text-[#52677D]">
+                                    <LocalDateTime iso={m.dueAt} variant="date" />
+                                  </td>
+                                  <td className="px-4 py-3.5">
+                                    {m.status === "approved" ? (
+                                      <Badge tone="verified">
+                                        <CheckCircle2
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                        Approved
+                                      </Badge>
+                                    ) : (
+                                      <Badge tone="warning">
+                                        <Clock className="h-3 w-3" aria-hidden="true" />
+                                        In progress
+                                      </Badge>
+                                    )}
+                                  </td>
+                                  {aiEnabled && (
+                                    <td className="px-4 py-3.5 text-right">
+                                      <button
+                                        type="button"
+                                        aria-expanded={isExpanded}
+                                        onClick={() =>
+                                          isExpanded
+                                            ? setExpandedMilestoneAiId(null)
+                                            : void loadMilestoneAiUpdate(m.id)
+                                        }
+                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#0F766E] hover:bg-[#E6F4F2]/60 cursor-pointer"
+                                      >
+                                        <Sparkles
+                                          className="h-3.5 w-3.5 text-[#0F766E]"
+                                          aria-hidden="true"
+                                        />
+                                        {isExpanded ? "Hide AI Update" : "Explain Stage"}
+                                      </button>
+                                    </td>
+                                  )}
+                                </tr>
+                                {aiEnabled && isExpanded && (
+                                  <tr>
+                                    <td colSpan={5} className="bg-[#F8FAFC]/80 px-4 py-4">
+                                      <ClientMilestoneAiCard
+                                        milestoneTitle={m.title}
+                                        loading={milestoneAiLoadingId === m.id}
+                                        errorMsg={milestoneAiErrors[m.id] ?? null}
+                                        data={milestoneAiCache[m.id] ?? null}
+                                        onRetry={() => void loadMilestoneAiUpdate(m.id, true)}
+                                        onRefresh={() => void loadMilestoneAiUpdate(m.id, true)}
+                                        onAskAssistant={handleAskAssistantFromMilestone}
+                                      />
+                                    </td>
+                                  </tr>
                                 )}
-                              </td>
-                              <td className="px-4 py-3.5 text-[#334E68]">
-                                {m.projectName} · {m.siteName}
-                              </td>
-                              <td className="telemetry whitespace-nowrap px-4 py-3.5 text-[#52677D]">
-                                <LocalDateTime iso={m.dueAt} variant="date" />
-                              </td>
-                              <td className="px-4 py-3.5">
-                                {m.status === "approved" ? (
-                                  <Badge tone="verified">
-                                    <CheckCircle2
-                                      className="h-3 w-3"
-                                      aria-hidden="true"
-                                    />
-                                    Approved
-                                  </Badge>
-                                ) : (
-                                  <Badge tone="warning">
-                                    <Clock className="h-3 w-3" aria-hidden="true" />
-                                    In progress
-                                  </Badge>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                              </React.Fragment>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

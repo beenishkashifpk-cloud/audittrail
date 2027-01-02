@@ -10,6 +10,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export const AI_ASSISTANT_QUOTA_ENDPOINT = "ai:provider:assistant";
 export const AI_WORKER_QUOTA_ENDPOINT = "ai:provider:worker";
+export const AI_CLIENT_QUOTA_ENDPOINT = "ai:provider:client";
 const DEFAULT_AI_TIMEOUT_MS = 30_000;
 
 export interface AiRuntimeConfig {
@@ -111,7 +112,11 @@ export async function countTotalDailyAiCalls(): Promise<number> {
         admin
           .from("api_rate_limits")
           .select("id", { count: "exact", head: true })
-          .in("endpoint", [AI_ASSISTANT_QUOTA_ENDPOINT, AI_WORKER_QUOTA_ENDPOINT])
+          .in("endpoint", [
+            AI_ASSISTANT_QUOTA_ENDPOINT,
+            AI_WORKER_QUOTA_ENDPOINT,
+            AI_CLIENT_QUOTA_ENDPOINT,
+          ])
           .gte("created_at", dayStartIso)
       ),
     ]);
