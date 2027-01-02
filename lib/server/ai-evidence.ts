@@ -440,6 +440,14 @@ export async function getSubmissionAiEvidenceSummary(params: {
     history: [],
   });
 
+  if (!cfg.enabled || !cfg.configured) {
+    return unavailableBase(
+      !cfg.enabled
+        ? "AI visual inspection is currently turned off in this environment."
+        : "Cloudflare Workers AI credentials are not configured in this environment."
+    );
+  }
+
   try {
     const supabase = await createServerSupabaseClient();
     const [rowsRes, dailyUsed] = await Promise.all([

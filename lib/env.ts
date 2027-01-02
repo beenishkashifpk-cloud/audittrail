@@ -88,6 +88,11 @@ export function getHealthReadinessFlags() {
   };
 }
 
+export function isAiEvidenceFeatureActive(): boolean {
+  const flags = getHealthReadinessFlags();
+  return flags.aiConfigured && flags.aiEnabled;
+}
+
 export function getServerEnv(): ServerEnv {
   if (typeof window !== "undefined") {
     throw new Error("getServerEnv() must never be called in browser code.");

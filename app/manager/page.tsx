@@ -10,6 +10,7 @@ import { ManagerContentSkeleton } from "@/components/manager/manager-content-ske
 import { UnauthorizedState } from "@/components/ui";
 import { aiAnalysisResultSchema } from "@/lib/domain/ai-evidence";
 import { formatSubmissionCode } from "@/lib/domain/reviews";
+import { isAiEvidenceFeatureActive } from "@/lib/env";
 import { deriveSystemVerificationStatus } from "@/lib/domain/state-machine";
 import type {
   DuplicateStatus,
@@ -68,6 +69,7 @@ async function ManagerDashboardLoader() {
     .map((m) => m.project_id);
 
   const supabase = await getRequestSupabaseClient();
+  const showAiInsights = isAiEvidenceFeatureActive();
 
   const [
     projectsRes,
@@ -116,16 +118,18 @@ async function ManagerDashboardLoader() {
             .in("review_status", ["pending_review", "rejected", "approved"])
             .order("received_at", { ascending: false })
             .limit(20),
-          supabase
-            .from("ai_evidence_analyses")
-            .select(
-              "id, submission_id, project_id, milestone_id, status, result, created_at"
-            )
-            .in("project_id", managerProjectIds)
-            .eq("is_current", true)
-            .eq("status", "completed")
-            .order("created_at", { ascending: false })
-            .limit(3),
+          showAiInsights
+            ? supabase
+                .from("ai_evidence_analyses")
+                .select(
+                  "id, submission_id, project_id, milestone_id, status, result, created_at"
+                )
+                .in("project_id", managerProjectIds)
+                .eq("is_current", true)
+                .eq("status", "completed")
+                .order("created_at", { ascending: false })
+                .limit(3)
+            : Promise.resolve({ data: [], error: null }),
           supabase
             .from("penalty_assessments")
             .select("id, status, rain_exempt_days")
@@ -393,6 +397,7 @@ async function ManagerDashboardLoader() {
       hasAnyProjects={projectsList.length > 0}
       reviewItems={reviewItems}
       aiInsights={aiInsights}
+      showAiInsights={showAiInsights}
       weatherSummary={weatherSummary}
       milestonesNeedingAttention={milestonesNeedingAttention}
       recentActivity={recentActivity}

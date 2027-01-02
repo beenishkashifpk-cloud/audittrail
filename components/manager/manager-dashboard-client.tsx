@@ -147,6 +147,7 @@ export interface ManagerDashboardClientProps {
   hasAnyProjects?: boolean;
   reviewItems?: DashboardReviewCardItem[];
   aiInsights?: DashboardAiInsightItem[];
+  showAiInsights?: boolean;
   weatherSummary?: DashboardWeatherSummary;
   milestonesNeedingAttention: DashboardAttentionMilestoneItem[];
   recentActivity: DashboardActivityItem[];
@@ -220,6 +221,7 @@ export function ManagerDashboardClient({
   hasAnyProjects = false,
   reviewItems = [],
   aiInsights = [],
+  showAiInsights = false,
   weatherSummary,
   milestonesNeedingAttention,
   recentActivity,
@@ -1079,6 +1081,7 @@ export function ManagerDashboardClient({
             </section>
 
             {/* 2. AI Photo Insights (Restrained Navy Header + Slate-Tinted Advisory Body) */}
+            {showAiInsights && (
             <section
               aria-labelledby="heading-ai-insights"
               className="manager-ai-card"
@@ -1172,6 +1175,7 @@ export function ManagerDashboardClient({
                 </p>
               </div>
             </section>
+            )}
           </div>
         </div>
 

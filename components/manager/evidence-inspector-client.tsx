@@ -789,13 +789,15 @@ export function EvidenceInspectorClient({
               </p>
             </div>
 
-            <AiEvidencePanel
-              submissionId={detail.submissionId}
-              initialSummary={detail.aiEvidence}
-              onSummaryChange={(nextAi) =>
-                setDetail((prev) => ({ ...prev, aiEvidence: nextAi }))
-              }
-            />
+            {Boolean(detail.aiEvidence?.enabled && detail.aiEvidence?.configured) && (
+              <AiEvidencePanel
+                submissionId={detail.submissionId}
+                initialSummary={detail.aiEvidence}
+                onSummaryChange={(nextAi) =>
+                  setDetail((prev) => ({ ...prev, aiEvidence: nextAi }))
+                }
+              />
+            )}
           </div>
         </section>
 
